@@ -242,7 +242,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
-    <View style={styles.mapStatus} accessibilityLiveRegion="polite">
+    <View accessibilityLiveRegion="polite">
       {updatingMap && <View style={styles.loading}>
         <ActivityIndicator size="small" />
         <ThemedText type="small">Updating map…</ThemedText>
@@ -263,7 +263,6 @@ const styles = StyleSheet.create({
   locationButtonActive: { borderColor: '#76B4FF' },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
-  mapStatus: { minHeight: 44 },
   hiddenStatus: { opacity: 0 },
   loading: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   error: { gap: 6 },
