@@ -4,7 +4,7 @@
 
 ### Added
 - Show city company fuel prices on nearby station pins in My location, with tap-to-view prices and directions for clustered stations.
-- Mark the device’s reported position with a blue dot and zoom in on it with My location. Use City view to return to the whole detected city.
+- Mark the device’s reported position with a blue dot and a pulsing ring. My location zooms in on the dot, and City view returns to the whole detected city.
 - Show a temporary Weekly Changes tab with confirmed fuel adjustments while the matching DOE notice is pending.
 - Show clickable dots for overlapping city and province fuel price cards on desktop web when there is room at the location.
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.

@@ -249,6 +249,19 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     </Marker>;
   });
   const reduceMotion = useReducedMotion();
+  const locationPulse = useSharedValue(0);
+  const showLocationPulse = !!userPosition && active !== false && !reduceMotion;
+  const locationPulseStyle = useAnimatedStyle(() => {
+    const progress = locationPulse.get();
+    return { opacity: 0.45 * (1 - progress), transform: [{ scale: 1 + 1.1 * progress }] };
+  });
+  useEffect(() => {
+    if (!showLocationPulse) return;
+    locationPulse.set(0);
+    locationPulse.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1));
+    return () => cancelAnimation(locationPulse);
+  }, [showLocationPulse, locationPulse]);
+
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
     label.pending && !label.position.pin);
@@ -360,7 +373,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         </Fragment>;
       })}
       {userPosition && <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel="Your location"
-        style={[styles.userLocationDot, { left: userPosition[0] - 8, top: userPosition[1] - 8, zIndex: 4 * labels.length + 1 }]} />}
+        style={[styles.userLocationMarker, { left: userPosition[0] - 8, top: userPosition[1] - 8, zIndex: 4 * labels.length + 1 }]}>
+        {showLocationPulse
+          ? <Animated.View style={[styles.userLocationRing, locationPulseStyle]} />
+          : <View style={[styles.userLocationRing, styles.userLocationRingStill]} />}
+        <View style={styles.userLocationDot} />
+      </View>}
     </View>
     {failure && <View style={styles.warning}><Text style={styles.notice}>The map could not update. Check your connection.</Text>
       <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.notice}>Retry map</Text></Pressable>
@@ -382,7 +400,11 @@ const styles = StyleSheet.create({
   labelName: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
-  userLocationDot: { position: 'absolute', width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: '#1a73e8' },
+  userLocationMarker: { position: 'absolute', width: 16, height: 16 },
+  userLocationRing: { position: 'absolute', left: -2, top: -2, width: 20, height: 20,
+    borderRadius: 10, borderWidth: 2, borderColor: '#1a73e8' },
+  userLocationRingStill: { opacity: 0.25 },
+  userLocationDot: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: '#1a73e8' },
   cityLeader: { position: 'absolute', height: 2 },
   cityAnchor: { position: 'absolute', left: -2, top: -1, width: 4, height: 4, borderRadius: 2 },
   edgeLabel: { borderRadius: edgeMarker.diameter / 2, padding: edgeMarker.padding },
