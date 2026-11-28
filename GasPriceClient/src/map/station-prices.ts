@@ -10,7 +10,6 @@ export type StationPriceSource = {
 };
 export type StationPricing = {
   source?: StationPriceSource;
-  atMyLocation?: boolean;
   lookup: ReturnType<typeof stationPriceLookup>;
   open(station: StationMarker): void;
 };
@@ -80,6 +79,6 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
   };
 }
 
-export function showStationCards(count: number, zoom: number, atMyLocation?: boolean) {
-  return count > 0 && (count <= 3 || (!!atMyLocation && zoom >= 15));
+export function stationHasCard({ count }: StationMarker) {
+  return count > 0 && count <= 3;
 }

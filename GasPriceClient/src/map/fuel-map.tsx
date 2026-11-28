@@ -240,8 +240,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
   const stationPricing = useMemo<StationPricing | undefined>(() => selected
-    ? { source: authenticated ? source : undefined, atMyLocation: positionView && !browsingOtherArea, lookup, open: openStation }
-    : undefined, [selected, authenticated, source, positionView, browsingOtherArea, lookup, openStation]);
+    ? { source: authenticated ? source : undefined, lookup, open: openStation }
+    : undefined, [selected, authenticated, source, lookup, openStation]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);

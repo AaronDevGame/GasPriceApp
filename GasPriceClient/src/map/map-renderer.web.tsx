@@ -7,7 +7,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
-import { hasStationPrices, showStationCards } from './station-prices';
+import { hasStationPrices, stationHasCard } from './station-prices';
 import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -360,9 +360,9 @@ export default function MapRenderer(props: MapRendererProps) {
         }
         latest.current.onSelect(label.id);
       }, frame => {
-        const stations = updateStations(frame.viewport);
+        const stations = updateStations(frame.viewport).filter(stationHasCard);
         drawStationCards(frame, stations, pricing, latest.current.locationControlWidth);
-        return !!pricing;
+        return !!pricing && stations.length > 0;
       }, (frame, cards) => {
         for (const { marker, station } of markers.values()) {
           const point = cards.length ? frame.projectPoint([station.lng, station.lat]) : null;
@@ -381,8 +381,7 @@ export default function MapRenderer(props: MapRendererProps) {
         const wanted = active !== false && mapLevel(index, viewport) === 'city'
           ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
           : [];
-        pricing = stationPricing && showStationCards(wanted.length, viewport.zoom, stationPricing.atMyLocation)
-          ? stationPricing : undefined;
+        pricing = stationPricing;
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
           remaining.delete(station.id);
@@ -412,7 +411,7 @@ export default function MapRenderer(props: MapRendererProps) {
           markers.set(station.id, entry);
           marker.addListener('click', () => {
             const current = entry.station;
-            if (current.count === 1 || (pricing && hasStationPrices(current, pricing))) {
+            if (current.count === 1 || (pricing && stationHasCard(current) && hasStationPrices(current, pricing))) {
               latest.current.stationPricing?.open(current);
             } else {
               instance.setCenter({ lat: current.lat, lng: current.lng });

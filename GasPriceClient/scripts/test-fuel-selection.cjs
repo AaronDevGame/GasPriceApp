@@ -81,6 +81,8 @@ function harness(options = {}) {
   const overrides = {
     react, 'expo-router': { useIsFocused: () => true },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
+    './driving-route': { routingConfigured: false },
+    '@/fuel/location': { requestLocation: async () => { throw new Error('Unexpected location request'); } },
     './controller': { MapController: class {
       snapshot = options.snapshot;
       subscribe() { return () => {}; } setActive() { return false; } setAuthenticated() {} resetPriceRequests() {} async start() {}
@@ -415,7 +417,7 @@ function harness(options = {}) {
   assert.equal(myLocation().accessibilityState.selected, true);
   assert.equal(myLocation().children[0].props.color, selectedColor, 'Both controls share the selected blue');
   assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
-  assert.equal(renderer().stationPricing.atMyLocation, true, 'My location retains street-level station cards');
+  assert(renderer().stationPricing, 'The highlighted city supports station cards');
   mapProps.location = null;
   mapProps.userLocation = null;
   mapHarness.render(); await mapHarness.settle();
@@ -430,12 +432,12 @@ function harness(options = {}) {
   renderer().stationPricing.open(group); await mapHarness.settle();
   const stationDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails');
   assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
-  assert.equal(stationDetails.props.pricing.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
+  assert.equal(stationDetails.props.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
   assert.equal(camera(), preciseFocus, 'Viewing station prices does not move the camera');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'City view fits the detected city again');
   assert.equal(myLocation().accessibilityState.selected, false);
-  assert.equal(renderer().stationPricing.atMyLocation, false, 'City view uses the visible station count');
+  assert(renderer().stationPricing, 'City view keeps station cards available');
   assert.equal(mapHarness.nodes().find(n => n.type === 'StationPriceDetails'), undefined);
   mapSnapshot.viewport = null;
   mapProps.location = cebu;
@@ -443,7 +445,7 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   assert.equal(myLocation().disabled, true, 'Do not enable the pin outside map coverage');
   assert.equal(camera(), null);
-  assert.equal(renderer().userPoint, null);
+  assert.equal(renderer().userPoint, undefined);
   mapProps.userCoordinates = null;
   mapHarness.render(); await mapHarness.settle();
   assert.equal(myLocation().disabled, true, 'Clearing the location disables the pin');
@@ -456,7 +458,7 @@ function harness(options = {}) {
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
-  assert.equal(renderer().stationPricing.atMyLocation, false, 'A highlighted city supports station cards without GPS');
+  assert(renderer().stationPricing, 'A highlighted city supports station cards without GPS');
   assert.equal(selectedCity.id, imus.id, 'A city without cached prices still updates the screen selection');
   assert(selection.sameLocation(selectedCity.location, imusLocation));
   mapHarness.setMapPrice(imus.id, { ...cityPrices, cityId: imus.id });

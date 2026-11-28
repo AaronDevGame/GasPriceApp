@@ -11,7 +11,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
-- Show station cards in a highlighted city when one to three station pins are visible, even outside My location.
+- Show station cards in a highlighted city for pins representing one to three stations, regardless of zoom or how many pins are visible.
 - Align the icons and labels in the City view and My location buttons.
 - Match the My location pin to City view’s blue and gray states, and keep it disabled until the map has a usable location.
 - Move nearby station cards with the map during a drag and show station names with a non-interactive Prices unavailable label when company prices are missing.

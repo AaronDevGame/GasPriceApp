@@ -10,7 +10,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { hasStationPrices, showStationCards } from './station-prices';
+import { hasStationPrices, stationHasCard } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -188,13 +188,13 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
     ? stationMarkers(stationView, boundary, index.cities.find(city => city.id === selected)?.bbox)
     : [], [active, boundary, index, selected, stationView]);
-  const priceMode = !!stationPricing && !!stationView &&
-    showStationCards(stations.length, stationView.zoom, stationPricing.atMyLocation);
+  const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
+  const priceMode = !!stationPricing && cardStations.length > 0;
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
-    if (station.count === 1 || (priceMode && hasStationPrices(station, stationPricing))) stationPricing?.open(station);
+    if (station.count === 1 || (stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing))) stationPricing?.open(station);
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },
       zoom: stationClusterZoom(stationViewport?.zoom ?? 10) });
-  }, [priceMode, stationPricing, stationViewport?.zoom]);
+  }, [stationPricing, stationViewport?.zoom]);
   // Native Maps needs one overlay per separate island. Mount only the visible parts.
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
@@ -242,7 +242,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     }
     const { width, height, anchor } = stationPin;
     const isCluster = station.count > 1;
-    const canOpenPrices = priceMode && hasStationPrices(station, stationPricing);
+    const canOpenPrices = stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing);
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
       accessibilityLabel={canOpenPrices ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. View prices`
@@ -322,7 +322,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         strokeColor={routeColor} strokeWidth={5} zIndex={5} />)}
       {stationOverlays}
     </MapView>
-    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={stations} userPoint={userPoint}
+    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={cardStations} userPoint={userPoint}
       locationControlWidth={locationControlWidth} hasZoomControl={Platform.OS === 'android'} pricing={stationPricing} />}
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
