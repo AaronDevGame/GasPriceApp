@@ -1,6 +1,6 @@
 import { boundsCenter, project } from './geometry';
 import { areaPrices, fuelCardAreas, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
-import { cityPinSize, type CityLabelControl } from './mobile-city-labels';
+import { cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelColors = {
@@ -8,8 +8,8 @@ export const mapLabelColors = {
   neutral: { background: 'rgba(60, 68, 77, 0.87)', border: '#9AA5B1' },
   unavailableText: '#E7EBF0',
   skeleton: { background: 'rgba(17, 31, 48, 0.92)', border: '#7997B5' },
-  textShadow: '#071322',
 };
+export const mapLabelCard = { borderWidth: 2, borderRadius: 7, lineHeight: 16, padding: 4, contentPaddingX: 8, contentPaddingY: 5, loadingPaddingY: 3 };
 export const mapLabelShimmer = {
   durationMs: 1400,
   gradient: 'linear-gradient(105deg, transparent 20%, rgba(175, 212, 239, 0.28) 50%, transparent 80%)',
@@ -54,7 +54,8 @@ export type MapLabel = {
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
 type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number; scale: number };
-type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; scale?: number; pin?: boolean };
+type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; scale?: number;
+  pin?: boolean; leader?: CityLabelPosition['leader'] };
 const cardInset = 8;
 const edgeMarkerInset = 4;
 const labelGap = 8;
@@ -270,11 +271,58 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
 export function placeLabels(labels: readonly MapLabel[], viewport: Viewport | null) {
   if (!viewport) return [];
   const projectPoint = (point: Point) => project(point, viewport);
-  const placed: LabelRectangle[] = [];
+  const positions = placeAnchoredLabels(labels, viewport, projectPoint);
   return labels.flatMap(label => {
-    const position = labelPosition(label, viewport, projectPoint, placed);
-    if (!position) return [];
-    if (!position.atEdge) placed.push(position);
-    return [{ ...label, position }];
+    const position = positions.get(label.id);
+    return position ? [{ ...label, position }] : [];
   });
+}
+
+function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, projectPoint: (point: Point) => Point | null) {
+  const positions = new Map<string, LabelPosition>();
+  const placed: LabelRectangle[] = [];
+  for (const label of labels) {
+    const position = labelPosition(label, viewport, projectPoint, placed);
+    if (!position) continue;
+    if (!position.atEdge) placed.push(position);
+    positions.set(label.id, position);
+  }
+  return positions;
+}
+
+export function placeFuelMapLabels({ labels, viewport, projectPoint, level, screenWidth, selected, sizes,
+  hasLocationControl, hasZoomControl, collisionHidden }: {
+  labels: readonly MapLabel[]; viewport: LabelSize; projectPoint: (point: Point) => Point | null;
+  level: ReturnType<typeof mapLevel>; screenWidth: number; selected: string | null;
+  sizes: ReadonlyMap<string, LabelSize>; hasLocationControl: boolean; hasZoomControl: boolean;
+  collisionHidden: Set<string>;
+}) {
+  const narrow = screenWidth < 900;
+  if (narrow || level !== 'city') {
+    collisionHidden.clear();
+  } else if (collisionHidden.size) {
+    const currentIds = new Set(labels.map(label => label.id));
+    for (const id of collisionHidden) {
+      if (!currentIds.has(id)) collisionHidden.delete(id);
+    }
+  }
+  const measured = labels.map(label => ({ ...label, ...sizes.get(label.id) }));
+  const controls = cityLabelControls(viewport, hasLocationControl, hasZoomControl);
+  if (level === 'city') {
+    if (!narrow) {
+      // An estimate can hide neighboring cards and leave them hidden after measurement.
+      return placeDesktopCityLabels(measured.filter(label => sizes.has(label.id)),
+        viewport, projectPoint, controls, collisionHidden, selected);
+    }
+    return new Map<string, LabelPosition>(Array.from(
+      placeMobileCityLabels(measured, viewport, projectPoint, selected, sizes, controls),
+      ([id, position]) => [id, { ...position, atEdge: false }],
+    ));
+  }
+  if (level === 'province' && !narrow) return placeDesktopProvinceLabels(measured, viewport, projectPoint, controls);
+  return placeAnchoredLabels(measured, viewport, projectPoint);
+}
+
+export function mapLabelLayer(position: LabelPosition) {
+  return position.pin ? 1 : position.tailAngle !== undefined ? 2 : position.atEdge ? 3 : 4;
 }

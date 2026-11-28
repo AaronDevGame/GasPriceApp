@@ -1,7 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker, Polygon, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
@@ -11,8 +11,9 @@ import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeMarker, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
-import { cityCardInset, cityLabelControls, cityPinDotSize, placeMobileCityLabels } from './mobile-city-labels';
+import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { fuelMapBaseStyle } from './map-style';
+import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const coordinate = ([longitude, latitude]: Point) => ({ latitude, longitude });
@@ -36,6 +37,8 @@ export default function MapRenderer(props: MapRendererProps) {
 }
 function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, hasLocationControl, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
+  const { width: screenWidth } = useWindowDimensions();
+  const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
   const map = useRef<MapView | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [ready, setReady] = useState(false);
@@ -177,13 +180,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
       tappable onPress={() => onSelect(shape.areaId)} strokeWidth={shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={highlighted ? '#D38B00' : '#3F83BE'}
-      fillColor={highlighted ? '#FFD16655' : '#348EF020'} />;
+      fillColor={highlighted ? 'rgba(255, 209, 102, 0.33)' : 'rgba(52, 142, 240, 0.12)'} />;
   }), [shapes, visibleBounds, selected, onSelect]);
   const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
   const contentSized = !!labelViewport && (level === 'city' || level === 'province');
-  const mobile = level === 'city' && !!labelViewport;
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const measuredSizes = new Map<string, { width: number; height: number }>();
   const toMeasure: { label: MapLabel; key: string }[] = [];
@@ -195,13 +197,21 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       else toMeasure.push({ label, key });
     }
   }
-  const mobilePositions = mobile ? placeMobileCityLabels(candidates, labelViewport, point => project(point, labelViewport),
-    selected, measuredSizes, cityLabelControls(labelViewport, !!hasLocationControl, Platform.OS === 'android')) : undefined;
-  const labels = mobilePositions ? candidates.flatMap(label => {
-    const position = mobilePositions.get(label.id);
-    return position ? [{ ...label, position: { ...position, atEdge: position.pin, tailAngle: undefined } }] : [];
-  }) : placeLabels(candidates.map(label => ({ ...label, ...measuredSizes.get(label.id) })), labelViewport);
-  const cityCards = labels.filter(label => !label.position.atEdge).map(label => label.position);
+  const collisionHidden = new Set(hiddenCityCards);
+  const positions = labelViewport ? placeFuelMapLabels({
+    labels: candidates, viewport: labelViewport, projectPoint: point => project(point, labelViewport),
+    level, screenWidth, selected, sizes: measuredSizes, hasLocationControl: !!hasLocationControl,
+    hasZoomControl: Platform.OS === 'android', collisionHidden,
+  }) : null;
+  if (collisionHidden.size !== hiddenCityCards.size || [...collisionHidden].some(id => !hiddenCityCards.has(id))) {
+    setHiddenCityCards(collisionHidden);
+  }
+  const labels = candidates.flatMap(label => {
+    const position = positions?.get(label.id);
+    return position ? [{ ...label, position }] : [];
+  });
+  const cityCards = level === 'city' ? labels.filter(({ position }) => !position.atEdge && !position.pin)
+    .map(({ position }) => position) : [];
   const stationOverlays = stations.map(station => {
     if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
       return null;
@@ -227,7 +237,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
-    label.pending && !mobilePositions?.get(label.id)?.pin);
+    label.pending && !label.position.pin);
   const shimmerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: `${shimmerOffset.get()}%` as const }],
   }));
@@ -244,7 +254,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const muted = !highlighted && !hasPrices && !pending;
     const priceStyle = [styles.price, edge
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
-      : { fontSize: label.fontSize, lineHeight: label.fontSize + 4 }];
+      : { fontSize: label.fontSize, lineHeight: mapLabelCard.lineHeight }];
     return <>
       <Text numberOfLines={contentSized && !edge ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
         contentSized && !edge && styles.labelName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
@@ -257,7 +267,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             </View>
           ))}
         </View>}
-        {!edge && !!label.coverage && <Text allowFontScaling={false} style={[styles.price, styles.coverage,
+        {!edge && !!label.coverage && <Text allowFontScaling={false} style={[priceStyle, styles.labelName,
           muted && styles.unavailableText, !hasPrices && styles.noReport]}>{label.coverage}</Text>}
       </>}
     </>;
@@ -269,7 +279,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.fill}
       initialRegion={{ ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
-      toolbarEnabled={false} showsPointsOfInterests={false} showsBuildings={false}
+      toolbarEnabled={false} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
       {stationOverlays}
@@ -290,26 +300,25 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const { position } = label;
         const edge = position.tailAngle !== undefined;
         const scale = edge ? position.scale ?? 1 : 1;
-        const city = mobilePositions?.get(label.id);
         const fullContentCard = contentSized && !edge;
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
         const pending = label.pending;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
-        const leader = city?.leader;
+        const { leader, pin } = position;
         const surfaceStyle = [styles.label, edge && styles.edgeLabel, fullContentCard && styles.contentCard,
           fullContentCard && pending && styles.loadingCard, { width, height,
-            backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin];
+            backgroundColor: colors.background, borderColor: colors.border }, pin && styles.cityPin];
         const contents = <>
           {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
             <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
           </View>}
-          {pending && showShimmer && !city?.pin && <View pointerEvents="none"
+          {pending && showShimmer && !pin && <View pointerEvents="none"
             style={[styles.loadingSurface, edge && styles.edgeLabel]}>
             <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
           </View>}
-          {city?.pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
+          {pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
             : renderContents(label, edge)}
         </>;
         return <Fragment key={label.id}>
@@ -325,8 +334,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
               onSelect(label.id);
             }}
             style={[!edge && surfaceStyle, { position: 'absolute', left, top, width, height,
-              zIndex: (edge ? 1 : position.atEdge ? 2 : 3) * labels.length - priority,
-              opacity: position.tailAngle === undefined ? 1 : position.opacity }]}>
+              zIndex: mapLabelLayer(position) * labels.length - priority,
+              opacity: position.opacity ?? 1 }]}>
             {edge ? <View pointerEvents="none" style={[surfaceStyle,
               { transform: [{ scale }] }]}>
               {contents}
@@ -346,29 +355,29 @@ const styles = StyleSheet.create({
   stationCount: { color: 'white', fontSize: 10, lineHeight: 14, fontWeight: '700', includeFontPadding: false },
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },
-  label: { height: 46, paddingVertical: 5, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  contentCard: { paddingHorizontal: 8 },
+  label: { padding: mapLabelCard.padding, borderRadius: mapLabelCard.borderRadius, alignItems: 'center',
+    justifyContent: 'center', borderWidth: mapLabelCard.borderWidth },
+  contentCard: { paddingHorizontal: mapLabelCard.contentPaddingX, paddingVertical: mapLabelCard.contentPaddingY },
   measurements: { opacity: 0 },
   measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
-  loadingCard: { paddingVertical: 3 },
+  loadingCard: { paddingVertical: mapLabelCard.loadingPaddingY },
   labelName: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
   cityLeader: { position: 'absolute', height: 2 },
   cityAnchor: { position: 'absolute', left: -2, top: -1, width: 4, height: 4, borderRadius: 2 },
-  edgeLabel: { borderRadius: edgeMarker.diameter / 2, paddingHorizontal: edgeMarker.padding },
+  edgeLabel: { borderRadius: edgeMarker.diameter / 2, padding: edgeMarker.padding },
   edgeName: { fontSize: edgeMarker.nameFontSize },
   edgeTail: {
-    position: 'absolute', width: 0, height: 0, left: edgeMarker.diameter - edgeMarker.tailOverlap - 1,
-    top: edgeMarker.diameter / 2 - edgeMarker.tailHalfWidth - 1, borderLeftWidth: edgeMarker.tailLength,
+    position: 'absolute', width: 0, height: 0, left: edgeMarker.diameter - edgeMarker.tailOverlap - mapLabelCard.borderWidth,
+    top: edgeMarker.diameter / 2 - edgeMarker.tailHalfWidth - mapLabelCard.borderWidth, borderLeftWidth: edgeMarker.tailLength,
     borderTopWidth: edgeMarker.tailHalfWidth, borderBottomWidth: edgeMarker.tailHalfWidth,
     borderTopColor: 'transparent', borderBottomColor: 'transparent',
   },
-  loadingSurface: { ...StyleSheet.absoluteFill, borderRadius: 7, overflow: 'hidden' },
+  loadingSurface: { ...StyleSheet.absoluteFill, borderRadius: mapLabelCard.borderRadius, overflow: 'hidden' },
   skeletonHighlight: { ...StyleSheet.absoluteFill, experimental_backgroundImage: mapLabelShimmer.gradient },
   unavailableText: { color: mapLabelColors.unavailableText },
   noReport: { fontStyle: 'italic' },
-  coverage: { fontSize: 10, textAlign: 'center' },
   retry: { padding: 10, marginTop: 6, borderRadius: 8, backgroundColor: '#354B64' },
   priceRows: { alignItems: 'center' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: mapLabelNozzle.gap },
@@ -377,6 +386,5 @@ const styles = StyleSheet.create({
   edgeDiesel: { marginLeft: 'auto' },
   edgeNozzle: { width: edgeMarker.nozzleSize, height: edgeMarker.nozzleSize },
   nozzle: { width: mapLabelNozzle.size, height: mapLabelNozzle.size },
-  price: { fontSize: 11, lineHeight: 17, color: '#FFFFFF', fontWeight: '600', fontVariant: ['tabular-nums'],
-    textShadowColor: mapLabelColors.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  price: { color: '#FFFFFF', fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
 });

@@ -14,6 +14,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Match iOS and Android fuel map overlays to the responsive web layout, including card sizing, city dots and leader lines, and wide-screen edge circles.
 - Use the same map-edge spacing for desktop city circles on all four sides.
 - Let edge circles finish fading and shrinking according to the fuel card's distance offscreen, even after the area's geographic bounds leave the map.
 - Fit province and city fuel price cards to their content so cards with the same text have the same size across both views.

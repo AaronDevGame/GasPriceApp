@@ -3,7 +3,7 @@
   min-width: min-content;
   max-width: var(--content-card-max-width);
   height: auto !important;
-  padding: 5px 8px !important;
+  padding: var(--content-card-padding-y) var(--content-card-padding-x) !important;
 }
 
 .contentCard .labelName,
@@ -14,7 +14,7 @@
 }
 
 .contentCard button[aria-busy='true'] {
-  padding-block: 3px !important;
+  padding-block: var(--loading-card-padding-y) !important;
 }
 
 .cityPin button {

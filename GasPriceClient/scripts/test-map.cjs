@@ -467,7 +467,8 @@ function lifecycle(h, initial = {}) {
   }
   assert(navigationBounds[0] < index.bbox[0] && navigationBounds[1] < index.bbox[1]);
   assert(navigationBounds[2] > index.bbox[2] && navigationBounds[3] > index.bbox[3]);
-  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels, placeDesktopProvinceLabels } = h.load('labels');
+  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels, placeDesktopProvinceLabels,
+    placeFuelMapLabels } = h.load('labels');
   const placeLabels = (snapshot, selected) => layout(mapLabels(snapshot, selected), snapshot.viewport);
   assert.equal(rangeText(h.feed([imus.id]).items[0].gasoline), '₱58.20–₱62.40/L');
   assert.equal(rangeText(null), '—');
@@ -614,6 +615,19 @@ function lifecycle(h, initial = {}) {
   const pannedCity = [screenLabel('edge', 25, 180)];
   assert.equal(positionCities(pannedCity, null, -36).get('edge').pin, true);
   assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
+
+  const responsivePlacement = (screenWidth, offset) => placeFuelMapLabels({
+    labels: [screenLabel('edge', 25, 180, { width: 130 })], viewport: mobileFrame,
+    projectPoint: ([x, y]) => [x + offset, -y], level: 'city', screenWidth, selected: null, sizes: mobileSizes,
+    hasLocationControl: true, hasZoomControl: true, collisionHidden: new Set(),
+  }).get('edge');
+  const narrowCard = responsivePlacement(899, 0);
+  assert.equal(narrowCard.width, 110, 'Use the measured card width on a narrow screen');
+  assert.deepEqual(Array.from(narrowCard.leader.anchor), [25, 180]);
+  assert.equal(responsivePlacement(899, -36).pin, true, 'Keep a city dot at the edge on a narrow screen');
+  assert.equal(responsivePlacement(900, -36).x, -11, 'Let the card clip at its anchor on a wide screen');
+  assert(responsivePlacement(900, -80).tailAngle !== undefined,
+    'Use the measured width to switch to a wide-screen edge circle as soon as the card leaves the map');
 
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
   const hiddenCaviteCards = new Set();

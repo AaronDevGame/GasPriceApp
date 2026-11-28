@@ -9,9 +9,10 @@ import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers 
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
-import { edgeMarker, labelPosition, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeDesktopCityLabels, placeDesktopProvinceLabels } from './labels';
-import { cityCardInset, cityLabelControls, cityPinDotSize, cityPinSize, placeMobileCityLabels } from './mobile-city-labels';
+import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
+import { fuelMapBaseStyle } from './map-style';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const literalBounds = (bounds: Bounds) => ({ west: bounds[0], south: bounds[1], east: bounds[2], north: bounds[3] });
@@ -49,10 +50,10 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   button.style.width = `${edge ? edgeMarker.diameter : label.width}px`;
   button.style.height = `${edge ? edgeMarker.diameter : label.height}px`;
   if (!edge) button.style.transform = 'translate(-50%,-50%)';
-  button.style.borderRadius = edge ? '50%' : '7px';
-  button.style.padding = edge ? `${edgeMarker.padding}px` : '4px';
+  button.style.borderRadius = edge ? '50%' : `${mapLabelCard.borderRadius}px`;
+  button.style.padding = edge ? `${edgeMarker.padding}px` : `${mapLabelCard.padding}px`;
   button.style.fontSize = `${edge ? edgeMarker.fontSize : label.fontSize}px`;
-  button.style.lineHeight = edge ? `${edgeMarker.lineHeight}px` : '16px';
+  button.style.lineHeight = edge ? `${edgeMarker.lineHeight}px` : `${mapLabelCard.lineHeight}px`;
   name.textContent = edge ? label.edgeName : label.name;
   name.style.fontSize = edge ? `${edgeMarker.nameFontSize}px` : '';
   regular.style.display = edge ? 'none' : 'contents';
@@ -100,8 +101,11 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const colors = selected ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
             card.setAttribute('aria-label', label.accessibilityLabel);
             if (selected) card.setAttribute('aria-current', 'true');
-            card.style.cssText = `appearance:none;box-sizing:border-box;padding:4px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelColors.unavailableText};border:2px solid ${colors.border};border-radius:7px;font:600 ${label.fontSize}px/16px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
+            card.style.cssText = `appearance:none;box-sizing:border-box;padding:${mapLabelCard.padding}px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelColors.unavailableText};border:${mapLabelCard.borderWidth}px solid ${colors.border};border-radius:${mapLabelCard.borderRadius}px;font:600 ${label.fontSize}px/${mapLabelCard.lineHeight}px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
             card.style.backgroundColor = colors.background;
+            card.style.setProperty('--content-card-padding-x', `${mapLabelCard.contentPaddingX}px`);
+            card.style.setProperty('--content-card-padding-y', `${mapLabelCard.contentPaddingY}px`);
+            card.style.setProperty('--loading-card-padding-y', `${mapLabelCard.loadingPaddingY}px`);
             card.style.setProperty('--city-pin-color', colors.border);
             card.style.setProperty('--city-pin-background', colors.background);
             const name = document.createElement('span');
@@ -167,7 +171,6 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           });
           for (const [id, card] of this.cards) {
             if (!nextCards.has(id)) {
-              this.collisionHiddenCityCards.delete(id);
               card.positioner.remove();
             }
           }
@@ -200,14 +203,9 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const point = projection.fromLatLngToContainerPixel({ lng, lat });
             return point && [point.x, point.y];
           };
-          const narrow = window.innerWidth < 900;
           const cities = this.level === 'city';
-          const provinces = this.level === 'province';
-          const contentSized = cities || provinces;
-          const mobile = cities && narrow;
-          const desktopProvinces = provinces && !narrow;
+          const contentSized = cities || this.level === 'province';
           const zoom = map.get('zoomControl') ?? (viewport.width >= 200 && viewport.height >= 200);
-          const controls = cities || desktopProvinces ? cityLabelControls(viewport, this.hasLocationControl, zoom) : [];
           const sizes = new Map<string, { width: number; height: number }>();
           if (contentSized) {
             const pending = [...this.cards.values()].filter(card => card.measured?.mapWidth !== viewport.width);
@@ -224,51 +222,28 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               if (measured) sizes.set(label.id, measured);
             }
           }
-          const labels = [...this.cards.values()].map(({ label }) => ({ ...label, ...sizes.get(label.id) }));
-          const mobilePositions = mobile ? placeMobileCityLabels(labels, viewport, projectPoint, this.selected, sizes, controls) : undefined;
-          let desktopPositions;
-          if (cities && !mobile) {
-            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, controls,
-              this.collisionHiddenCityCards, this.selected);
-          } else {
-            this.collisionHiddenCityCards.clear();
-            if (desktopProvinces) {
-              desktopPositions = placeDesktopProvinceLabels(labels, viewport, projectPoint, controls);
-            }
-          }
-          const placed: LabelRectangle[] = [];
+          const positions = placeFuelMapLabels({
+            labels: [...this.cards.values()].map(({ label }) => label), viewport, projectPoint, level: this.level,
+            screenWidth: window.innerWidth, selected: this.selected, sizes, hasLocationControl: this.hasLocationControl,
+            hasZoomControl: zoom, collisionHidden: this.collisionHiddenCityCards,
+          });
           const cityCards: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
             const { label, positioner, priority, leader } = card;
-            if (mobilePositions) {
-              const position = mobilePositions.get(label.id);
-              positioner.style.visibility = position ? 'visible' : 'hidden';
-              positioner.style.opacity = '1';
-              if (!position) continue;
-              if (!position.pin) cityCards.push(position);
-              setEdgeAppearance(card, false);
-              positioner.className = position.pin ? classes.cityPin : classes.contentCard;
-              positioner.style.zIndex = String((position.pin ? 1 : 2) * this.cards.size - priority);
-              positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
-              const line = position.leader;
-              leader.style.display = line ? 'block' : 'none';
-              if (line) {
-                const [x, y] = line.anchor;
-                leader.style.width = `${line.length}px`;
-                leader.style.transform = `translate(${x - position.x}px, ${y - position.y}px) rotate(${line.angle}rad)`;
-              }
-              continue;
+            const position = positions.get(label.id);
+            const line = position?.leader;
+            leader.style.display = line ? 'block' : 'none';
+            if (position && line) {
+              const [x, y] = line.anchor;
+              leader.style.width = `${line.length}px`;
+              leader.style.transform = `translate(${x - position.x}px, ${y - position.y}px) rotate(${line.angle}rad)`;
             }
-            leader.style.display = 'none';
-            const position = desktopPositions ? desktopPositions.get(label.id) :
-              labelPosition({ ...label, ...sizes.get(label.id) }, viewport, projectPoint, placed);
             const edge = position?.tailAngle !== undefined;
             positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : contentSized && position ? classes.contentCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
-              if (!desktopPositions && !position.atEdge) placed.push(position);
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);
-              positioner.style.zIndex = String((position.pin ? 1 : edge ? 2 : position.atEdge ? 3 : 4) * this.cards.size - priority);
+              positioner.style.zIndex = String(mapLabelLayer(position) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               positioner.style.opacity = String(position.opacity ?? 1);
               setEdgeAppearance(card, edge);
@@ -341,7 +316,7 @@ export default function MapRenderer(props: MapRendererProps) {
         restriction: { latLngBounds: literalBounds(bounds), strictBounds: false },
         mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
         rotateControl: false, tilt: 0, heading: 0, gestureHandling: 'greedy',
-        styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }],
+        styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
       const markers = new Map<string, { marker: google.maps.Marker; station: ReturnType<typeof stationMarkers>[number] }>();
