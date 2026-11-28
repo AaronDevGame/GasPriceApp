@@ -18,6 +18,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Shrink text on narrow header fuel cards and keep price ranges on one line.
 - Keep the Gasoline 91 and Diesel header cards side by side on narrow screens.
 - Keep DOE company price ranges on one line and show the peso sign in each reported price.
 - Keep all five geographic map buttons on one row with 48-unit touch targets on mobile.
