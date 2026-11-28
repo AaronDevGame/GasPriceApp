@@ -541,39 +541,10 @@ function lifecycle(h, initial = {}) {
   assert.equal(returned.x, preferredPosition[0], 'The overlay returns to the preferred position even before the next price snapshot');
   assert.equal(returned.y, preferredPosition[1]);
   assert.equal(returned.tailAngle, undefined, 'Restore the normal card before the next price snapshot');
-  const batangas = index.cities.find(city => city.name === 'Batangas City');
-  const batangasFeature = JSON.parse(fs.readFileSync(path.join(dataRoot, batangas.fileId + '.geojson'), 'utf8'))
-    .features.find(item => item.id === batangas.id);
-  const [west, south, east, north] = batangas.bbox;
-  const batangasCard = { ...edgeCard, bounds: batangas.bbox, labelPoint: batangas.labelPoint, geometry: batangasFeature.geometry };
-  const batangasFrame = right => ({ ...clipped, bounds: [west - (east - west), south, right, north] });
-  const [batangasLabel] = mapLabels({ ...imusSnapshot, viewport: batangasFrame(east) }, batangas.id);
-  assert.equal(batangasLabel.name, 'Batangas City');
-  assert.equal(batangasLabel.edgeName, 'Batangas');
-  for (const [right, circle] of [
-    [batangas.labelPoint[0], false], // About 66% of the city.
-    [west + (east - west) * 0.25, true], // About 17% of the city, despite 25% of its bounding box.
-    [west + (east - west) * 0.30, false], // About 25% of the city.
-  ]) {
-    const frame = batangasFrame(right);
-    const position = webLabelPosition(batangasCard, frame, point => geometry.project(point, frame), [], 0, 1);
-    assert(position.atEdge, 'Batangas reaches the card margin in both views');
-    assert.equal(position.tailAngle !== undefined, circle, 'Use the live visible boundary to switch between full card and circle');
-  }
-  const areaBox = [0, 0, 10, 10];
-  const sampleGeometry = { type: 'MultiPolygon', coordinates: [
-    [[[0, 0], [8, 0], [8, 10], [0, 10], [0, 0]], [[0.5, 1], [0.5, 9], [1.5, 9], [1.5, 1], [0.5, 1]]],
-    [[[9, 0], [10, 0], [10, 10], [9, 10], [9, 0]]],
-  ] };
-  assert.equal(geometry.visibleAreaFraction(areaBox, [0, 0, 2, 10]), 0.2, 'Approximate visibility with bounds while boundary data is missing');
-  assert(Math.abs(geometry.visibleAreaFraction(areaBox, [0, 0, 2, 10], sampleGeometry) - 12 / 82) < 1e-9,
-    'Subtract holes and include all islands when measuring visible area');
   function framePosition(label, projectFrame, placed, priority, count, offset) {
-    const [left, top] = projectFrame([0, 0]);
-    const frame = { ...panned, bounds: [-left, top - panned.height, panned.width - left, top] };
     const [x, y] = label.labelPoint, [west, screenBottom, east, screenTop] = label.bounds;
-    return webLabelPosition({ ...label, geometry: undefined, labelPoint: [x, -y], bounds: [west, -screenBottom, east, -screenTop] },
-      frame, ([x, y]) => projectFrame([x, -y]), placed, priority, count, offset);
+    return webLabelPosition({ ...label, labelPoint: [x, -y], bounds: [west, -screenBottom, east, -screenTop] },
+      panned, ([x, y]) => projectFrame([x, -y]), placed, priority, count, offset);
   }
   const higherPriority = { ...edgeCard, width: 130, height: 60, labelPoint: [100, 150], bounds: [65, 160, 135, 140] };
   const lowerPriority = { ...edgeCard, width: 130, height: 60, labelPoint: [260, 150], bounds: [255, 155, 265, 145] };
@@ -611,7 +582,7 @@ function lifecycle(h, initial = {}) {
   assert(firstEdge.atEdge && secondEdge.atEdge && firstEdge.zIndex > secondEdge.zIndex,
     'Edge cards can overlap in their existing priority order');
   for (const [anchor, bounds, direction] of [
-    [[-20, 240], [-80, 270, 20, 200], [-1, 0]],
+    [[-40, 240], [-80, 270, 20, 200], [-1, 0]],
     [[240, -20], [200, 20, 270, -80], [0, -1]],
     [[240, 530], [200, 570, 270, 490], [0, 1]],
     [[-30, -20], [-45, 20, 30, -30], [-1, -1]],
@@ -641,6 +612,24 @@ function lifecycle(h, initial = {}) {
     assert(position.atEdge, 'Detect the full card crossing each map edge');
     assert.deepEqual([position.x, position.y], anchor, 'Keep the card anchored as its edges are clipped');
     assert.equal(position.tailAngle, undefined, 'Keep the full card when its area is visible');
+  }
+  const { edgeLabelPosition } = h.load('labels');
+  for (const { labelPoint: anchor, width, height, circle } of [
+    { labelPoint: [-29, 150], width: 100, height: 60, circle: false },
+    { labelPoint: [-30, 150], width: 100, height: 60, circle: true },
+    { labelPoint: [-70, 150], width: 100, height: 60, circle: true },
+    { labelPoint: [-29, 150], width: 90, height: 60, circle: true },
+    { labelPoint: [200, -17], width: 100, height: 60, circle: false },
+    { labelPoint: [200, -18], width: 100, height: 60, circle: true },
+    { labelPoint: [-9, 0], width: 100, height: 60, circle: false },
+    { labelPoint: [-10, 0], width: 100, height: 60, circle: true },
+  ]) {
+    const [x, y] = anchor;
+    const card = { ...higherPriority, labelPoint: anchor, width, height, bounds: [-100, 180, 250, -20] };
+    const position = framePosition(card, point => point, [], 0, 1);
+    assert.equal(position.tailAngle !== undefined, circle, 'Switch the web card at 20% of its visible rectangle');
+    assert.equal(!!edgeLabelPosition(anchor, { x, y, width, height }, panned), circle,
+      'Use the same card visibility threshold for native live camera frames');
   }
   const [noReport] = placeLabels({ ...imusSnapshot, prices: new Map([[imus.id,
     { ...imusPrices, status: 'unavailable', gasoline: null, diesel: null }]]) }, imus.id);

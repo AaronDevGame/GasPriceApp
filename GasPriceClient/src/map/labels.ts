@@ -1,6 +1,6 @@
-import { boundsCenter, pointAtPixel, project, visibleAreaFraction } from './geometry';
+import { boundsCenter, pointAtPixel, project } from './geometry';
 import { areaPrices, mapLevel, visibleAreas } from './hierarchy';
-import type { Bounds, CityPrices, MapSnapshot, Point, PolygonGeometry, PriceRange, Viewport } from './types';
+import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelColors = {
   selected: { background: '#116453', border: '#92F4C8' },
@@ -49,11 +49,9 @@ export type MapLabel = {
   id: string; name: string; edgeName: string; priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string }[];
   skeletonWidths: readonly number[]; coverage: string; accessibilityLabel: string;
   center: Point; labelPoint: Point; bounds: Bounds; width: number; height: number; fontSize: number;
-  geometry?: PolygonGeometry;
 };
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
-type LabelViewport = Pick<Viewport, 'width' | 'height' | 'bounds'>;
 type EdgeLabelPosition = LabelRectangle & { tailAngle: number };
 const cardInset = 8;
 const edgeMarkerInset = 4;
@@ -70,8 +68,8 @@ export function touchesCardMargin([x, y]: Point, viewport: LabelSize, width: num
     y <= cardInset + height / 2 || y >= viewport.height - cardInset - height / 2;
 }
 
-export function edgeLabelPosition(label: MapLabel, preferred: Point, position: LabelRectangle,
-  viewport: LabelViewport): EdgeLabelPosition | undefined {
+export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
+  viewport: LabelSize): EdgeLabelPosition | undefined {
   const { x, y, width, height } = position;
   const horizontal = x <= cardInset + width / 2 ? -1 : x >= viewport.width - cardInset - width / 2 ? 1 : 0;
   const vertical = y <= cardInset + height / 2 ? -1 : y >= viewport.height - cardInset - height / 2 ? 1 : 0;
@@ -79,7 +77,9 @@ export function edgeLabelPosition(label: MapLabel, preferred: Point, position: L
   const { diameter, tailLength, tailOverlap } = edgeMarker;
   const footprint = diameter + 2 * (tailLength - tailOverlap);
   if (viewport.width < footprint + 2 * edgeMarkerInset || viewport.height < footprint + 2 * edgeMarkerInset) return;
-  if (visibleAreaFraction(label.bounds, viewport.bounds, label.geometry) > edgeMarkerMaxVisible) return;
+  const visibleWidth = Math.max(0, Math.min(x + width / 2, viewport.width) - Math.max(x - width / 2, 0));
+  const visibleHeight = Math.max(0, Math.min(y + height / 2, viewport.height) - Math.max(y - height / 2, 0));
+  if (visibleWidth * visibleHeight > edgeMarkerMaxVisible * width * height) return;
 
   // Pin to the touched margin, leaving room for the tail even when the anchor still fits on screen.
   const [px, py] = preferred;
@@ -100,7 +100,7 @@ function overlapsLabel(x: number, y: number, width: number, height: number, plac
     Math.abs(other.x - x) < (other.width + width) / 2 + 8 && Math.abs(other.y - y) < (other.height + height) / 2 + 8);
 }
 // Search the part of the city's bounding box where a full label can fit on screen.
-function* candidates([x, y]: Point, nw: Point, se: Point, viewport: LabelViewport,
+function* candidates([x, y]: Point, nw: Point, se: Point, viewport: LabelSize,
   width: number, height: number): Generator<Point> {
   const left = Math.max(cardInset + width / 2, nw[0]), right = Math.min(viewport.width - cardInset - width / 2, se[0]);
   const top = Math.max(cardInset + height / 2, nw[1]), bottom = Math.min(viewport.height - cardInset - height / 2, se[1]);
@@ -121,7 +121,7 @@ function* candidates([x, y]: Point, nw: Point, se: Point, viewport: LabelViewpor
   const distance = ([px, py]: Point) => (px - preferred[0]) ** 2 + (py - preferred[1]) ** 2;
   yield* grid.sort((a, b) => distance(a) - distance(b));
 }
-function projectLabel(label: MapLabel, viewport: LabelViewport, projectPoint: (point: Point) => Point | null) {
+function projectLabel(label: MapLabel, viewport: LabelSize, projectPoint: (point: Point) => Point | null) {
   const { width, height, bounds, labelPoint } = label;
   if (viewport.width < width + 2 * cardInset || viewport.height < height + 2 * cardInset) return null;
   const nw = projectPoint([bounds[0], bounds[3]]);
@@ -131,7 +131,7 @@ function projectLabel(label: MapLabel, viewport: LabelViewport, projectPoint: (p
   return preferred && { preferred, nw, se };
 }
 
-export function webLabelPosition(label: MapLabel, viewport: LabelViewport, projectPoint: (point: Point) => Point | null,
+export function webLabelPosition(label: MapLabel, viewport: LabelSize, projectPoint: (point: Point) => Point | null,
   placed: readonly LabelRectangle[], priority: number, cardCount: number, previousOffset?: Point):
   (LabelRectangle & { zIndex: number; atEdge: boolean; tailAngle?: number; offset?: Point }) | null {
   const projected = projectLabel(label, viewport, projectPoint);
@@ -141,7 +141,7 @@ export function webLabelPosition(label: MapLabel, viewport: LabelViewport, proje
   const [x, y] = preferred;
   const zIndex = cardCount - priority;
   if (touchesCardMargin([x, y], viewport, width, height)) {
-    const edge = edgeLabelPosition(label, preferred, { x, y, width, height }, viewport);
+    const edge = edgeLabelPosition(preferred, { x, y, width, height }, viewport);
     return { ...(edge ?? { x, y, width, height }), zIndex, atEdge: true };
   }
   let position: LabelRectangle | null = null;
@@ -156,14 +156,12 @@ export function webLabelPosition(label: MapLabel, viewport: LabelViewport, proje
   position ??= findLabelPosition(label, viewport, projected, placed);
   if (!position) return null;
   const atEdge = touchesCardMargin([position.x, position.y], viewport, width, height);
-  const edge = atEdge && edgeLabelPosition(label, preferred, position, viewport);
-  if (edge) return { ...edge, zIndex, atEdge: true };
   const offset: Point = [position.x - preferred[0], position.y - preferred[1]];
   return { ...position, zIndex: atEdge ? zIndex : zIndex + cardCount, atEdge,
     offset: !atEdge && (offset[0] || offset[1]) ? offset : undefined };
 }
 
-function findLabelPosition(label: MapLabel, viewport: LabelViewport, projected: NonNullable<ReturnType<typeof projectLabel>>,
+function findLabelPosition(label: MapLabel, viewport: LabelSize, projected: NonNullable<ReturnType<typeof projectLabel>>,
   placed: readonly LabelRectangle[]): LabelRectangle | null {
   const { width, height } = label;
   const { preferred, nw, se } = projected;
@@ -181,7 +179,6 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
   if (!snapshot.index) return [];
   const level = mapLevel(snapshot.index, viewport);
   const areas = visibleAreas(snapshot.index, viewport);
-  const boundaries = new Map(snapshot.features.map(feature => [feature.id, feature.geometry]));
   const sorted = areas.map(area => {
     const price = areaPrices(area, snapshot);
     const pending = !price.gasoline && !price.diesel && area.members.some(city => snapshot.pendingPriceIds.has(city.id));
@@ -220,7 +217,7 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
       ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
     const width = Math.min(viewport.width - 16, Math.max(pending ? 154 : 130, contentWidth + 18));
     return { id: area.id, priceRows, skeletonWidths, coverage, accessibilityLabel, name, edgeName, height, fontSize,
-      center: boundsCenter(area.bbox), labelPoint: area.labelPoint, bounds: area.bbox, width, geometry: boundaries.get(area.id) };
+      center: boundsCenter(area.bbox), labelPoint: area.labelPoint, bounds: area.bbox, width };
   });
 }
 
@@ -238,7 +235,7 @@ export function placeLabels(snapshot: MapSnapshot, selected: string | null) {
       ? { x, y, width: label.width, height: label.height }
       : findLabelPosition(label, viewport, projected, regular);
     if (!position) continue;
-    if (!edgeLabelPosition(label, projected.preferred, position, viewport)) regular.push(position);
+    if (!edgeLabelPosition(projected.preferred, position, viewport)) regular.push(position);
     const anchor = position.x === x && position.y === y ? label.labelPoint : pointAtPixel([position.x, position.y], viewport);
     placed.push({ ...label, ...position, anchor });
   }

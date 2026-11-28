@@ -225,7 +225,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const [x, y] = !liveViewport ? [label.x, label.y] :
           touchesCardMargin(preferred, liveViewport, cardWidth, cardHeight) ? preferred : project(label.anchor, liveViewport);
         const regular = { x, y, width: cardWidth, height: cardHeight };
-        const edge = edgeLabelPosition(label, preferred, regular, labelViewport);
+        const edge = edgeLabelPosition(preferred, regular, labelViewport);
         const position = edge ?? regular;
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;

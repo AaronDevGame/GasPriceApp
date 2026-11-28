@@ -10,6 +10,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Show the circular map indicator when 20% or less of the fuel price card remains visible.
 - Let full fuel price cards slide past the map edges as you pan on mobile and web.
 - Restore the detected city's map highlight when returning to your location after selecting another city.
 - Keep fuel station pins steady while moving the map.
