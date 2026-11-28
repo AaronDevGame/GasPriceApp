@@ -68,3 +68,14 @@
   display: block;
   pointer-events: auto;
 }
+.userLocationDot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #1a73e8;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

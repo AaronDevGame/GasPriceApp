@@ -9,7 +9,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
+import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapBaseStyle } from './map-style';
@@ -35,7 +35,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, hasLocationControl, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -124,7 +124,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return () => cancelAnimationFrame(frame);
   }, [ready, size, bounds, metroBounds, index, settle]);
   useEffect(() => {
-    if (!ready || !size.width || active === false || !focusBounds || focusedBounds.current === focusBounds) return;
+    if (!focusBounds) { focusedBounds.current = null; return; }
+    if (!ready || !size.width || active === false || focusedBounds.current === focusBounds) return;
     const frame = requestAnimationFrame(() => {
       const [longitude, latitude] = boundsCenter(focusBounds);
       map.current?.setCamera({ center: { latitude, longitude }, zoom: Math.min(MAX_ZOOM, fitZoom(focusBounds, size.width, size.height, 36)), pitch: 0, heading: 0 });
@@ -135,8 +136,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   useEffect(() => {
     if (!ready || !size.width || active === false || !locationFocus || focusedLocation.current === locationFocus) return;
     const frame = requestAnimationFrame(() => {
-      const [longitude, latitude] = locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds) : [locationFocus.longitude, locationFocus.latitude];
-      map.current?.setCamera({ center: { latitude, longitude }, zoom: 12, pitch: 0, heading: 0 });
+      const { center, zoom, areaBounds } = locationFocus;
+      map.current?.setCamera({ center: coordinate(center),
+        zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, 36) : zoom, pitch: 0, heading: 0 });
       focusedLocation.current = locationFocus;
     });
     return () => cancelAnimationFrame(frame);
@@ -185,6 +187,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
+  const userPosition = userPoint && labelViewport && inBox(userPoint, labelViewport.bounds)
+    ? project(userPoint, labelViewport) : null;
   const contentSized = !!labelViewport && (level === 'city' || level === 'province');
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const measuredSizes = new Map<string, { width: number; height: number }>();
@@ -200,7 +204,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const collisionHidden = new Set(hiddenCityCards);
   const positions = labelViewport ? placeFuelMapLabels({
     labels: candidates, viewport: labelViewport, projectPoint: point => project(point, labelViewport),
-    level, compact: screenWidth < 900, selected, sizes: measuredSizes, hasLocationControl: !!hasLocationControl,
+    level, compact: screenWidth < 900, selected, sizes: measuredSizes, locationControlWidth,
     hasZoomControl: Platform.OS === 'android', collisionHidden,
   }) : null;
   if (collisionHidden.size !== hiddenCityCards.size || [...collisionHidden].some(id => !hiddenCityCards.has(id))) {
@@ -343,6 +347,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
           </Pressable>
         </Fragment>;
       })}
+      {userPosition && <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel="Your location"
+        style={[styles.userLocationDot, { left: userPosition[0] - 8, top: userPosition[1] - 8, zIndex: 4 * labels.length + 1 }]} />}
     </View>
     {failure && <View style={styles.warning}><Text style={styles.notice}>The map could not update. Check your connection.</Text>
       <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}><Text style={styles.notice}>Retry map</Text></Pressable>
@@ -364,6 +370,7 @@ const styles = StyleSheet.create({
   labelName: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
+  userLocationDot: { position: 'absolute', width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: '#1a73e8' },
   cityLeader: { position: 'absolute', height: 2 },
   cityAnchor: { position: 'absolute', left: -2, top: -1, width: 4, height: 4, borderRadius: 2 },
   edgeLabel: { borderRadius: edgeMarker.diameter / 2, padding: edgeMarker.padding },

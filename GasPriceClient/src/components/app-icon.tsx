@@ -1,6 +1,6 @@
 import { StyleSheet, View, type ColorValue } from 'react-native';
 
-export type AppIconName = 'overview' | 'fuel' | 'news' | 'changes' | 'location' | 'map-pin' | 'search';
+export type AppIconName = 'overview' | 'fuel' | 'news' | 'changes' | 'location' | 'map' | 'map-pin' | 'search';
 
 /** Small cross-platform line icons without a font or native dependency. */
 export function AppIcon({ name, color = '#9DA9BA', locationState = 'active' }: {
@@ -16,6 +16,11 @@ export function AppIcon({ name, color = '#9DA9BA', locationState = 'active' }: {
   if (name === 'map-pin') return <View style={[styles.frame, styles.pinFrame]} accessible={false}>
     <View style={[styles.pinOutline, line]}>
       <View style={[styles.pinDot, { backgroundColor: color }]} />
+    </View>
+  </View>;
+  if (name === 'map') return <View style={styles.frame} accessible={false}>
+    <View style={[styles.mapOutline, line]}>
+      <View style={[styles.mapPanel, line]} />
     </View>
   </View>;
   return <View style={styles.frame} accessible={false}>
@@ -41,6 +46,8 @@ const styles = StyleSheet.create({
   locationSlash: { position: 'absolute', width: 28, height: 4, borderWidth: 1, borderColor: '#1A2029', transform: [{ rotate: '-45deg' }] },
   locationDot: { width: 7, height: 7, borderRadius: 4 },
   frame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  mapOutline: { width: 21, height: 16, borderWidth: 1.6, borderRadius: 2, alignItems: 'center', transform: [{ skewY: '-9deg' }] },
+  mapPanel: { width: 7, flex: 1, borderLeftWidth: 1.6, borderRightWidth: 1.6 },
   pinFrame: { width: 12, height: 15, flexShrink: 0 },
   pinOutline: { width: 9, height: 9, borderWidth: 1.2, borderRadius: 5, borderBottomRightRadius: 0,
     transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' },

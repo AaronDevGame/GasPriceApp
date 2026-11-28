@@ -291,10 +291,10 @@ function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, p
 }
 
 export function placeFuelMapLabels({ labels, viewport, projectPoint, level, compact = false, selected, sizes,
-  hasLocationControl, hasZoomControl, collisionHidden }: {
+  locationControlWidth, hasZoomControl, collisionHidden }: {
   labels: readonly MapLabel[]; viewport: LabelSize; projectPoint: (point: Point) => Point | null;
   level: ReturnType<typeof mapLevel>; compact?: boolean; selected: string | null;
-  sizes: ReadonlyMap<string, LabelSize>; hasLocationControl: boolean; hasZoomControl: boolean;
+  sizes: ReadonlyMap<string, LabelSize>; locationControlWidth: number; hasZoomControl: boolean;
   collisionHidden: Set<string>;
 }) {
   if (compact || level !== 'city') {
@@ -306,7 +306,7 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, comp
     }
   }
   const measured = labels.map(label => ({ ...label, ...sizes.get(label.id) }));
-  const controls = cityLabelControls(viewport, hasLocationControl, hasZoomControl);
+  const controls = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
   if (level === 'city') {
     if (!compact) {
       // An estimate can hide neighboring cards and leave them hidden after measurement.

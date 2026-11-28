@@ -54,7 +54,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [snapshot, setSnapshot] = useState(empty);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
-  const [locationRequest, setLocationRequest] = useState(0);
+  const [locationRequest, setLocationRequest] = useState<{ position?: Point }>({});
   const [showLocationNote, setShowLocationNote] = useState(false);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
@@ -126,14 +126,23 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const userArea = useMemo(() => snapshot.index && userCity && userProvince
     ? mapAreaForLocation(snapshot.index, { city: userCity, province: userProvince }) : undefined,
     [snapshot.index, userCity, userProvince]);
-  const userAreaBounds = userArea?.bbox;
   const latitude = userCoordinates?.latitude;
   const longitude = userCoordinates?.longitude;
   const indexBounds = snapshot.index?.bbox;
-  const canLocate = latitude !== undefined && longitude !== undefined && Number.isFinite(latitude) && Number.isFinite(longitude) &&
-    !!indexBounds && longitude >= indexBounds[0] && longitude <= indexBounds[2] && latitude >= indexBounds[1] && latitude <= indexBounds[3];
-  const locationFocus = useMemo(() => canLocate ? { latitude: latitude!, longitude: longitude!, request: locationRequest, areaBounds: userAreaBounds } : null,
-    [canLocate, latitude, longitude, locationRequest, userAreaBounds]);
+  const blocked = locationPermission === 'blocked';
+  const userPoint = useMemo((): Point | null => {
+    if (blocked || latitude === undefined || longitude === undefined || !indexBounds) return null;
+    const point: Point = [longitude, latitude];
+    return inBox(point, indexBounds) ? point : null;
+  }, [blocked, latitude, longitude, indexBounds]);
+  const canLocate = !!userPoint;
+  const positionView = !!userPoint && locationRequest.position === userPoint;
+  const cityBounds = positionView ? undefined : userArea?.bbox;
+  const locationFocus = useMemo((): LocationFocus | null => userPoint && ({
+    center: cityBounds ? boundsCenter(cityBounds) : userPoint,
+    zoom: locationRequest.position === userPoint ? 16 : 12,
+    areaBounds: cityBounds,
+  }), [userPoint, locationRequest, cityBounds]);
   const viewport = snapshot.viewport;
   const hasViewport = !!viewport;
   useEffect(() => {
@@ -141,27 +150,28 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     const timeout = setTimeout(() => setShowStationCredit(false), 5000);
     return () => clearTimeout(timeout);
   }, [eligible, hasViewport]);
-  const locationPoint: Point | null = locationFocus && (locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
-    : [locationFocus.longitude, locationFocus.latitude]);
-  const blocked = locationPermission === 'blocked';
-  const returnToLocation = useCallback(() => {
-    if (!canLocate || blocked) return false;
+  const focusLocation = useCallback((mode: 'city' | 'position') => {
+    if (!userPoint) return false;
     setShowLocationNote(false);
     clearSelection();
     setZoomCommand(null);
-    setLocationRequest(value => value + 1);
+    setLocationRequest({ position: mode === 'position' ? userPoint : undefined });
     onReturnToLocation?.();
     return true;
-  }, [blocked, canLocate, clearSelection, onReturnToLocation]);
+  }, [userPoint, clearSelection, onReturnToLocation]);
+  const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
   useImperativeHandle(ref, () => ({ refresh, clearSelection, returnToLocation }), [refresh, clearSelection, returnToLocation]);
   const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
+  const locationControlWidth = canLocate ? 2 * locationControl.width + locationControl.gap : showLocationControl ? locationControl.width : 0;
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
   const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
-  const locationActive = !blocked && !browsingOtherArea && !!(locationPoint && viewport && inBox(locationPoint, viewport.bounds));
+  const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
+  const cityViewActive = locationActive && !positionView;
+  const myLocationActive = locationActive && positionView;
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
@@ -234,24 +244,35 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert">{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
-      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} focusBounds={target?.bbox} locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} hasLocationControl={showLocationControl} active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
+      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint}
+        focusBounds={canLocate && target?.id === userArea?.id ? undefined : target?.bbox}
+        locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
+        active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
-      {showLocationControl && <Pressable accessibilityRole="button"
-        accessibilityLabel={blocked ? 'Location access blocked' : canLocate ? 'Return to my location' : 'Use my location'}
-        accessibilityHint={blocked ? 'Show how to allow location access in settings.'
-          : canLocate ? 'Center the map on your detected location.' : 'Find your location to center the map.'}
-        accessibilityState={{ selected: locationActive, disabled: !canLocate && locationBusy }}
-        disabled={!canLocate && locationBusy}
-        onPress={() => {
-          if (!returnToLocation()) {
-            setShowLocationNote(true);
-            onRequestLocation?.();
-          }
-        }}
-        style={[styles.locationButton, locationActive && styles.locationButtonActive]}>
-        <AppIcon name="location" color={locationActive ? '#76B4FF' : '#9DA9BA'}
-          locationState={blocked ? 'blocked' : locationActive ? 'active' : 'idle'} />
-      </Pressable>}
+      {showLocationControl && <View style={styles.locationControls}>
+        {canLocate && <Pressable accessibilityRole="button" accessibilityLabel="City view"
+          accessibilityHint="Show the whole detected city." accessibilityState={{ selected: cityViewActive }}
+          onPress={returnToLocation} style={[styles.locationButton, cityViewActive && styles.locationButtonActive]}>
+          <AppIcon name="map" color={cityViewActive ? '#76B4FF' : '#9DA9BA'} />
+          <ThemedText type="smallBold" style={styles.locationButtonText}>City view</ThemedText>
+        </Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel={blocked ? 'My location, access blocked' : 'My location'}
+          accessibilityHint={blocked ? 'Show how to allow location access in settings.'
+            : canLocate ? 'Zoom in on your detected position.' : 'Find your location to show your city.'}
+          accessibilityState={{ selected: myLocationActive, disabled: !canLocate && locationBusy }}
+          disabled={!canLocate && locationBusy}
+          onPress={() => {
+            if (!focusLocation('position')) {
+              setShowLocationNote(true);
+              onRequestLocation?.();
+            }
+          }}
+          style={[styles.locationButton, myLocationActive && styles.locationButtonActive]}>
+          <AppIcon name="location" color={canLocate ? '#76B4FF' : '#9DA9BA'}
+            locationState={blocked ? 'blocked' : canLocate ? 'active' : 'idle'} />
+          <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
+        </Pressable>
+      </View>}
     </View>
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
@@ -282,7 +303,11 @@ const styles = StyleSheet.create({
   compactLevelButtonText: { fontSize: 11, lineHeight: 16 },
   levelButtonSelected: { borderColor: '#76B4FF', backgroundColor: '#21334B' }, levelButtonTextSelected: { color: '#76B4FF' }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
-  locationButton: { position: 'absolute', ...locationControl, borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029', zIndex: 20 },
+  locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
+    flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
+  locationButton: { width: locationControl.width, height: locationControl.height, flexDirection: 'row', gap: 6,
+    borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
+  locationButtonText: { color: '#F0F4FA' },
   locationButtonActive: { borderColor: '#76B4FF' },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },

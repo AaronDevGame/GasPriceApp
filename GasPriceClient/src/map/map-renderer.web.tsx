@@ -6,7 +6,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
-import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
+import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -25,7 +25,7 @@ const nozzleUris = {
   diesel: Asset.fromModule(fuelNozzles.diesel).uri,
 };
 type LabelOverlay = google.maps.OverlayView & {
-  setLabels(labels: MapLabel[], selected: string | null, level: MapLevel, hasLocationControl: boolean): void;
+  setLabels(labels: MapLabel[], selected: string | null, level: MapLevel, locationControlWidth: number, userPoint?: Point | null): void;
   scheduleDraw(): void;
 };
 type AreaPolygon = { shape: google.maps.Polygon; areaId: string; hasOutline: boolean };
@@ -63,17 +63,28 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
   onPlaceCards: (cards: LabelRectangle[], projectPoint: (point: Point) => Point | null) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
+        private userDot = document.createElement('div');
         private cards = new Map<string, LabelCard>();
         private collisionHiddenCityCards = new Set<string>();
         private frame: number | undefined;
         private selected: string | null = null;
         private level: MapLevel = 'country';
-        private hasLocationControl = false;
-        onAdd() { this.root.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;'; this.getPanes()?.floatPane.appendChild(this.root); }
-        setLabels(labels: MapLabel[], selectedId: string | null, level: MapLevel, hasLocationControl: boolean) {
+        private locationControlWidth = 0;
+        private userPoint?: Point | null;
+        onAdd() {
+          this.root.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
+          this.userDot.className = classes.userLocationDot;
+          this.userDot.hidden = true;
+          this.userDot.setAttribute('role', 'img');
+          this.userDot.setAttribute('aria-label', 'Your location');
+          this.root.appendChild(this.userDot);
+          this.getPanes()?.floatPane.appendChild(this.root);
+        }
+        setLabels(labels: MapLabel[], selectedId: string | null, level: MapLevel, locationControlWidth: number, userPoint?: Point | null) {
           this.selected = selectedId;
           this.level = level;
-          this.hasLocationControl = hasLocationControl;
+          this.locationControlWidth = locationControlWidth;
+          this.userPoint = userPoint;
           const nextCards = new Map<string, LabelCard>();
           labels.forEach((label, priority) => {
             const selected = label.id === selectedId;
@@ -220,7 +231,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           }
           const positions = placeFuelMapLabels({
             labels: [...this.cards.values()].map(({ label }) => label), viewport, projectPoint, level: this.level,
-            selected: this.selected, sizes, hasLocationControl: this.hasLocationControl,
+            selected: this.selected, sizes, locationControlWidth: this.locationControlWidth,
             hasZoomControl: zoom, collisionHidden: this.collisionHiddenCityCards,
           });
           const cityCards: LabelRectangle[] = [];
@@ -242,6 +253,14 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 card.tail.style.transform = `rotate(${position.tailAngle}rad) scale(${scale})`;
               }
             }
+          }
+          const userPosition = this.userPoint && projectPoint(this.userPoint);
+          this.userDot.hidden = !userPosition || userPosition[0] < 0 || userPosition[0] > viewport.width ||
+            userPosition[1] < 0 || userPosition[1] > viewport.height;
+          if (!this.userDot.hidden && userPosition) {
+            this.userDot.style.left = `${userPosition[0] + left}px`;
+            this.userDot.style.top = `${userPosition[1] + top}px`;
+            this.userDot.style.zIndex = String(4 * this.cards.size + 1);
           }
           onPlaceCards(cityCards, projectPoint);
         }
@@ -462,7 +481,8 @@ export default function MapRenderer(props: MapRendererProps) {
     };
   }, [key, version, retry, cancelCardPan]);
   useEffect(() => {
-    if (!ready || !map.current || props.active === false || !props.focusBounds || !host.current?.clientWidth || focusedBounds.current === props.focusBounds) return;
+    if (!props.focusBounds) { focusedBounds.current = null; return; }
+    if (!ready || !map.current || props.active === false || !host.current?.clientWidth || focusedBounds.current === props.focusBounds) return;
     cancelCardPan();
     map.current.fitBounds(literalBounds(props.focusBounds), 36);
     focusedBounds.current = props.focusBounds;
@@ -471,9 +491,11 @@ export default function MapRenderer(props: MapRendererProps) {
     const point = props.locationFocus;
     if (!ready || !map.current || props.active === false || !point || !host.current?.clientWidth || focusedLocation.current === point) return;
     cancelCardPan();
-    const [lng, lat] = point.areaBounds ? boundsCenter(point.areaBounds) : [point.longitude, point.latitude];
-    map.current.setCenter({ lat, lng });
-    map.current.setZoom(12);
+    if (point.areaBounds) map.current.fitBounds(literalBounds(point.areaBounds), 36);
+    else {
+      const [lng, lat] = point.center;
+      map.current.moveCamera({ center: { lat, lng }, zoom: point.zoom });
+    }
     focusedLocation.current = point;
   }, [ready, props.locationFocus, props.active, cancelCardPan]);
   useEffect(() => {
@@ -519,8 +541,8 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.active, props.selected, boundary]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
-    overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected, level, !!props.hasLocationControl);
-  }, [ready, props.snapshot, props.selected, level, props.hasLocationControl]);
+    overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected, level, props.locationControlWidth, props.userPoint);
+  }, [ready, props.snapshot, props.selected, level, props.locationControlWidth, props.userPoint]);
   return <View style={styles.fill}>
     <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level" style={{ height: '100%', width: '100%' }} />
     {(!key || error || !ready) && <View style={styles.message}>

@@ -306,7 +306,7 @@ export default function FuelPricesScreen() {
                     </View>
                   </View>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Return to my location' : 'Allow location access'}
+                <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Return to local prices' : 'Allow location access'}
                   accessibilityState={{ disabled: fuel.busy || !authenticated }} disabled={fuel.busy || !authenticated}
                   onPress={() => {
                     setShowCities(false);
@@ -319,7 +319,7 @@ export default function FuelPricesScreen() {
                   <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
                     { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
                     <View style={compactLocationActions && styles.compactIcon}>
-                      <AppIcon name="location" color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
+                      <AppIcon name={fuel.userCoordinates ? 'map' : 'location'} color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
                     </View>
                   </View>
                 </Pressable>

@@ -41,13 +41,14 @@ export type MapSnapshot = {
   prices: ReadonlyMap<string, CityPrices>; pendingPriceIds: ReadonlySet<string>; viewport: Viewport | null;
   loading: boolean; detail: boolean; error: string | null;
 };
-export type LocationFocus = { latitude: number; longitude: number; request: number; areaBounds?: Bounds };
+export type LocationFocus = { center: Point; zoom: number; areaBounds?: Bounds };
 export type ZoomFocus = { zoom: number; center?: Point };
 export type MapRendererProps = {
   metroBounds?: Bounds;
-  hasLocationControl?: boolean;
+  locationControlWidth: number;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
+  userPoint?: Point | null;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
   onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string): void;
 };

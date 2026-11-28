@@ -78,12 +78,13 @@ function lifecycle(h, initial = {}) {
     if (spec === 'react') return react;
     if (spec === 'expo-router') return { useIsFocused: () => focused };
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-    if (spec === 'react-native') return { View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },
+    if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },
       useWindowDimensions: () => ({ width: 400 }) };
     if (spec === '@/auth/auth-provider') return { useAuth: () => ({ session: { state: 'authenticated', playerId } }) };
     if (spec === '@/auth/foreground') return { isAppForeground: () => visible,
       subscribeToAppVisibility: fn => { visibility.add(fn); return () => visibility.delete(fn); } };
     if (spec === '@/components/app-icon') return { AppIcon: 'AppIcon' };
+    if (spec === '@/hooks/use-theme') return { useTheme: () => ({ backgroundElement: '#222' }) };
     if (spec === '@/components/themed-text') return { ThemedText: 'Text' };
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
@@ -593,10 +594,10 @@ function lifecycle(h, initial = {}) {
     ['priced', { width: 74, height: 52 }], ['second', { width: 100, height: 52 }],
     ['empty', { width: 110, height: 44 }], ['edge', { width: 110, height: 44 }],
   ]);
-  const controls = cityLabelControls(mobileFrame, true, true);
+  const controls = cityLabelControls(mobileFrame, 48, true);
   const positionCities = (labels, selected = null, offset = 0, scale = 1, frame = mobileFrame) =>
     placeMobileCityLabels(labels, frame, ([x, y]) => [x * scale + offset, -y * scale],
-      selected, mobileSizes, cityLabelControls(frame, true, true));
+      selected, mobileSizes, cityLabelControls(frame, 48, true));
   const sameLocation = [pricedCity, { ...emptyCity, labelPoint: pricedCity.labelPoint }];
   const overlapping = positionCities(sameLocation);
   assert.equal(overlapping.get('priced').pin, false);
@@ -640,7 +641,7 @@ function lifecycle(h, initial = {}) {
       const placeWebCard = offset => placeFuelMapLabels({
         labels: [screenLabel('edge', 25, 180, { width: 130 })], viewport: { ...mobileFrame, width },
         projectPoint: ([x, y]) => [x + offset, -y], level, selected: null, sizes: mobileSizes,
-        hasLocationControl: true, hasZoomControl: true, collisionHidden: new Set(),
+        locationControlWidth: 48, hasZoomControl: true, collisionHidden: new Set(),
       }).get('edge');
       const card = placeWebCard(-36);
       assert.equal(card.width, 110, 'Use the measured card width in the web layout');
@@ -714,7 +715,7 @@ function lifecycle(h, initial = {}) {
   });
   const tagaytay = screenLabel('tagaytay', 133, 260, { width: 130, height: 62 });
   const otherCircle = screenLabel('other', -65, 220, { width: 130, height: 46, bounds: [-95, -270, 40, -170] });
-  const reserved = cityLabelControls(desktop, true, true);
+  const reserved = cityLabelControls(desktop, 48, true);
   const projectDesktop = ([x, y]) => [x, -y];
   const province = screenLabel('province', 184, 100, { width: 100, height: 46 });
   const neighbor = screenLabel('neighbor', 80, 100, { width: 100, height: 46 });
@@ -770,7 +771,7 @@ function lifecycle(h, initial = {}) {
     [240, -23, 'y', circleInset], [240, 523, 'y', desktop.height - circleInset],
   ]) {
     const city = screenLabel('trece', x, y, { width: 130, height: 46, bounds: [-100, -550, 560, 50] });
-    const controls = cityLabelControls(desktop, false, false);
+    const controls = cityLabelControls(desktop, 0, false);
     const preferred = placeDesktopCityLabels([city], desktop, projectDesktop, controls).get(city.id);
     assert.equal(preferred?.[axis], expected, 'Use the same viewport inset on all four edges');
     const tall = axis === 'x';
@@ -888,7 +889,7 @@ function lifecycle(h, initial = {}) {
       const label = fadeLabels(fadeController.snapshot, selected).find(label => label.id === muntinlupa.id);
       assert.equal(label.priceRows.length, 2, 'Keep cached prices throughout the edge transition');
       const circle = placeDesktopCityLabels([{ ...label, width }], frame, point => geometry.project(point, frame),
-        cityLabelControls(frame, true, true)).get(muntinlupa.id);
+        cityLabelControls(frame, 48, true)).get(muntinlupa.id);
       if (gap > 96) {
         assert.equal(circle, undefined, 'Remove the circle once the card exceeds the fade distance');
         continue;

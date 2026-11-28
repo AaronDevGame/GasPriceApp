@@ -6,21 +6,21 @@ type ProjectPoint = (point: Point) => Point | null;
 export type CityLabelPosition = LabelRectangle & { pin: boolean; leader?: { anchor: Point; length: number; angle: number } };
 export type CityLabelControl = LabelRectangle & { attributionReserve?: true };
 
-export const locationControl = { left: 12, top: 12, width: 48, height: 48 };
+export const locationControl = { left: 12, top: 12, width: 116, height: 48, gap: 8 };
 export const cityCardInset = 8;
 export const cityPinSize = 28;
 export const cityPinDotSize = 12;
 const cardGap = 6;
 const attributionHeight = 24;
 
-export function cityLabelControls(viewport: Size, location: boolean, zoom: boolean): CityLabelControl[] {
+export function cityLabelControls(viewport: Size, locationControlWidth: number, zoom: boolean): CityLabelControl[] {
   const { width, height } = viewport;
   const controls: CityLabelControl[] = [{
     x: width / 2, y: height - attributionHeight / 2, width, height: attributionHeight, attributionReserve: true,
   }];
-  if (location) controls.push({
-    x: locationControl.left + locationControl.width / 2, y: locationControl.top + locationControl.height / 2,
-    width: locationControl.width, height: locationControl.height,
+  if (locationControlWidth) controls.push({
+    x: locationControl.left + locationControlWidth / 2, y: locationControl.top + locationControl.height / 2,
+    width: locationControlWidth, height: locationControl.height,
   });
   if (zoom) controls.push({ x: width - 28, y: height - attributionHeight - 50, width: 56, height: 100 });
   return controls;
