@@ -230,6 +230,55 @@ async function settle(h) {
   assert.equal(api.formatPrice(range(null)), 'Not available');
   assert.equal(api.formatPrice(granted.states[0].value.prices.gasoline91), '₱60.00–₱64.00');
   console.log('PASS unchanged history, baseline requirement, newest-first five-change limit');
+  const { estimatedAdjustmentWeek, latestConfirmedAdjustment, estimateCompanyPrices, mapCompanyChange } = granted.load('fuel/weekly-adjustment-estimate');
+  const newsChange = (fuel, amount, oilCompany = null, status = 'confirmed') =>
+    ({ fuel, minChangePerLiter: amount, maxChangePerLiter: amount, oilCompany, status });
+  const confirmed = { publishedAtUtc: '2026-11-23T18:57:18Z', supersededById: null, isExpired: false, article: {
+    category: 'adjustment', status: 'confirmed', effectiveDatePhilippines: '2026-11-24', effectiveAtUtc: null,
+    adjustments: [newsChange('gasoline', -3), newsChange('diesel', -2.60), newsChange('kerosene', -1.60),
+      newsChange('diesel', 1, 'Example-Oil'), newsChange('gasoline', 0, 'Example-Oil')],
+    sources: [{ url: 'https://example.com/confirmed' }],
+  } };
+  const forecast = { ...confirmed, publishedAtUtc: '2026-11-27T10:00:00Z', article: {
+    ...confirmed.article, status: 'forecast', effectiveDatePhilippines: '2026-11-25',
+  } };
+  const previousNotice = [{ weekStart: '2026-11-17', weekEnd: '2026-11-23', adjustments: [
+    { oilCompany: 'Flying V', gasolineChangePerLiter: -1.5, dieselChangePerLiter: -3.8, keroseneChangePerLiter: -5.8 },
+    { oilCompany: 'Example Oil', gasolineChangePerLiter: -1.5, dieselChangePerLiter: -3.8, keroseneChangePerLiter: null },
+  ] }];
+  const news = [forecast, confirmed];
+  const beforeMidnight = Date.parse('2026-11-29T15:59:59Z');
+  const afterMidnight = Date.parse('2026-11-29T16:00:00Z');
+  const nov29 = estimatedAdjustmentWeek(previousNotice, news, beforeMidnight);
+  assert.equal(nov29.weekStart, '2026-11-24');
+  assert.equal(nov29.weekEnd, '2026-11-29');
+  assert.deepEqual([...nov29.cards.keys()], ['Flying V', 'Example Oil']);
+  assert.deepEqual({ ...nov29.cards.get('Flying V') }, { gasoline: -3, diesel: -2.60, kerosene: -1.60 });
+  assert.deepEqual({ ...nov29.cards.get('Example Oil') }, { diesel: 1, gasoline: 0 });
+  const adjustment = latestConfirmedAdjustment(news, beforeMidnight);
+  const report = { city: 'Imus', scope: 'city', weekEnd: '2026-11-23', prices: [
+    doeRow('FLYING V', 'DIESEL', 84.09, 84.10), doeRow('FLYING V', 'RON 91', 64, 67.60),
+    doeRow('FLYING V', 'RON 95', 65, 68.60), doeRow('EXAMPLE OIL', 'DIESEL', 86, 86.25),
+  ] };
+  const estimatedPrices = estimateCompanyPrices(report, adjustment, beforeMidnight);
+  assert.deepEqual(Array.from(estimatedPrices.prices, row => [row.minPricePerLiter, row.maxPricePerLiter, row.changePerLiter]),
+    [[81.49, 81.50, -2.60], [61, 64.60, -3], [62, 65.60, -3], [87, 87.25, 1]]);
+  assert.equal(estimateCompanyPrices({ ...report, weekEnd: '2026-11-30' }, adjustment, beforeMidnight), null);
+  assert.equal(estimateCompanyPrices({ ...report, weekEnd: '2026-11-16' }, adjustment, beforeMidnight), null);
+  assert.equal(estimateCompanyPrices({ ...report, scope: 'province' }, adjustment, beforeMidnight), null);
+  const applied = { fuel: 'gasoline', oilCompany: 'Flying V', effectiveDate: '2026-11-24', changePerLiter: -3 };
+  assert.equal(mapCompanyChange([applied, { ...applied, oilCompany: 'FLYING V' }], 'Flying V', 'RON 95'), -3);
+  assert.equal(mapCompanyChange([applied], 'Other Oil', 'RON 95'), undefined);
+  assert.equal(estimatedAdjustmentWeek(previousNotice, news, afterMidnight).weekEnd, '2026-11-30');
+  assert.equal(estimatedAdjustmentWeek([
+    { weekStart: '2026-11-24', weekEnd: '2026-11-30', adjustments: [] }, ...previousNotice,
+  ], news, afterMidnight), null);
+  assert.equal(estimatedAdjustmentWeek(previousNotice, [forecast], afterMidnight), null);
+  assert.equal(estimatedAdjustmentWeek(previousNotice, [{ ...confirmed, supersededById: 'newer' }], afterMidnight), null);
+  assert.equal(estimatedAdjustmentWeek(previousNotice, [{ ...confirmed, publishedAtUtc: '2026-11-23T02:00:00Z' }],
+    Date.parse('2026-11-23T21:59:59Z')), null);
+  console.log('PASS confirmed weekly estimates, Philippine midnight rollover and DOE notice replacement');
+
   const code = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/fuel/location.web.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   for (const result of ['allowed', 'denied', 'unavailable', 'timeout']) {
     const exports = {};

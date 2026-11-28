@@ -3,10 +3,12 @@
 ## [Unreleased]
 
 ### Added
+- Show a temporary Weekly Changes tab with confirmed fuel adjustments while the matching DOE notice is pending.
 - Show clickable dots for overlapping city and province fuel price cards on desktop web when there is room at the location.
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
+- Use the previous DOE company roster in estimated weekly changes and apply confirmed cuts to the previous city price ranges while the updated DOE prices are pending.
 - Show the same company fuel estimates used to calculate the map’s city ranges, with DOE-reported prices when those estimates are unavailable.
 - Pin a compact local fuel price bar while scrolling, with the area, price source, and all three fuel ranges visible while browsing the map.
 - Always show the DOE company prices section and update it whenever a city is selected, including cities with no recent DOE prices.

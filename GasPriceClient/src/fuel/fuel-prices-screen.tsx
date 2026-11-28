@@ -25,6 +25,7 @@ import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
 import { cityPriceLabel, reportDate } from '@/map/labels';
 import type { CompanyPrice } from '@/map/types';
+import { estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
 
 const grades = [
   { value: 'DIESEL', label: 'Diesel' },
@@ -41,9 +42,10 @@ function browseKey(location?: DoePriceLocation) {
   return location ? JSON.stringify([location.city, location.province]) : '';
 }
 
-type PriceRange = Pick<CompanyPrice, 'minPricePerLiter' | 'maxPricePerLiter'>;
+type TablePrice = CompanyPrice & { changePerLiter?: number };
+type PriceRange = Pick<TablePrice, 'minPricePerLiter' | 'maxPricePerLiter' | 'changePerLiter'>;
 
-function companyRows(prices: CompanyPrice[], sortByPrice: boolean) {
+function companyRows(prices: TablePrice[], sortByPrice: boolean) {
   const companies = new Map<string, { name: string; prices: Map<string, PriceRange>; lowest: number }>();
   for (const price of prices) {
     if (!grades.some(grade => grade.value === price.fuelGrade)) continue;
@@ -54,6 +56,7 @@ function companyRows(prices: CompanyPrice[], sortByPrice: boolean) {
     company.prices.set(price.fuelGrade, {
       minPricePerLiter: Math.min(previous.minPricePerLiter, price.minPricePerLiter),
       maxPricePerLiter: Math.max(previous.maxPricePerLiter, price.maxPricePerLiter),
+      changePerLiter: price.changePerLiter,
     });
     company.lowest = Math.min(company.lowest, price.minPricePerLiter);
     companies.set(company.name, company);
@@ -228,11 +231,26 @@ export default function FuelPricesScreen() {
     `${location.city} ${location.province}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [];
   const report = activeDetails?.report;
   const localReport = showingLocal && fuel.doePrices?.prices.length ? fuel.doePrices : null;
-  const summaryReport = localReport ?? (report?.prices.length ? report : null);
+  const newerCityReport = report?.city && report.scope !== 'province' &&
+    report.weekEnd && mapPrices?.weekEnd && report.weekEnd > mapPrices.weekEnd;
+  const currentMapPrices = newerCityReport ? undefined : mapPrices;
+  const mapEstimate = currentMapPrices?.priceKind === 'estimated' ? currentMapPrices : undefined;
+  const mapCompanyPrices = mapEstimate?.estimatedCompanyPrices?.length ? mapEstimate.estimatedCompanyPrices : undefined;
+  const confirmed = useMemo(() => latestConfirmedAdjustment(news.feed, news.now), [news.feed, news.now]);
+  const fallbackEstimate = mapCompanyPrices ? null : estimateCompanyPrices(report, confirmed, news.now);
+  const estimateLabel = mapCompanyPrices && mapEstimate ? cityPriceLabel(mapEstimate) :
+    fallbackEstimate ? `Estimated · ${reportDate(fallbackEstimate.asOf)}` : null;
+  const tablePrices = mapCompanyPrices?.map(price => ({
+    ...price, changePerLiter: mapCompanyChange(mapEstimate?.adjustments, price.oilCompany, price.fuelGrade),
+  })) ?? fallbackEstimate?.prices ?? report?.prices ?? [];
+  const summaryReport = newerCityReport ? report : localReport ?? (report?.prices.length ? report : null);
   const summaryDates = [summaryReport?.weekStart, summaryReport?.weekEnd].filter(date => date != null).map(reportDate).join('–');
-  const summary = mapPrices ? {
-    prices: { diesel: mapPrices.diesel, gasoline91: mapPrices.gasoline, gasoline95: mapPrices.gasoline95 },
-    label: cityPriceLabel(mapPrices),
+  const summary = fallbackEstimate && !mapEstimate ? {
+    prices: doeSummaryPrices(fallbackEstimate),
+    label: `Estimated · ${reportDate(fallbackEstimate.asOf)}`,
+  } : currentMapPrices ? {
+    prices: { diesel: currentMapPrices.diesel, gasoline91: currentMapPrices.gasoline, gasoline95: currentMapPrices.gasoline95 },
+    label: cityPriceLabel(currentMapPrices),
   } : summaryReport ? {
     prices: doeSummaryPrices(summaryReport),
     label: [summaryReport.scope === 'province' || !summaryReport.city ? 'DOE province report' : 'DOE reported', summaryDates].filter(Boolean).join(' · '),
@@ -242,8 +260,6 @@ export default function FuelPricesScreen() {
       month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
-  const estimate = mapPrices?.priceKind === 'estimated' && mapPrices.estimatedCompanyPrices?.length ? mapPrices : undefined;
-  const tablePrices = estimate?.estimatedCompanyPrices ?? report?.prices ?? [];
   const rows = companyRows(tablePrices, sortByPrice);
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
@@ -343,16 +359,16 @@ export default function FuelPricesScreen() {
             locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
             initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
-            <ThemedText style={styles.sectionTitle}>{!estimate && report?.prices.length ? doeCoverageLabel(report) :
+            <ThemedText style={styles.sectionTitle}>{!estimateLabel && report?.prices.length ? doeCoverageLabel(report) :
               visibleSelection ? doeLocationLabel(visibleSelection) : 'Company prices'}</ThemedText>
             {!visibleSelection && <ThemedText themeColor="textSecondary">
               {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
                 authenticated ? 'Select an area to see company prices.' : 'Reconnect to see company prices.'}
             </ThemedText>}
-            {visibleSelection && !estimate && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
+            {visibleSelection && !estimateLabel && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
               <ActivityIndicator /><ThemedText>Loading company prices…</ThemedText>
             </View>}
-            {!estimate && activeDetails?.error && <View>
+            {!estimateLabel && activeDetails?.error && <View>
               <ThemedText accessibilityRole="alert">{activeDetails.error}</ThemedText>
               <DashboardAction title="Retry" onPress={() => { saveDetails(reportKey, undefined); setReportRetry(value => value + 1); }} />
             </View>}
@@ -362,9 +378,9 @@ export default function FuelPricesScreen() {
               <View style={styles.comparisonControls}>
                 <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}>
                   <ThemedText type="smallBold" style={styles.accent}>Sort: {sortByPrice ?
-                    estimate ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
+                    estimateLabel ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
                 </Pressable>
-                <ThemedText type="small" themeColor="textSecondary">{estimate ? `${cityPriceLabel(estimate)} · ₱/L` :
+                <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
                   `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               </View>
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
@@ -378,11 +394,23 @@ export default function FuelPricesScreen() {
                     {grades.map(grade => {
                       const range = company.prices.get(grade.value);
                       const label = range ? priceLabel(range) : '—';
-                      return <ThemedText key={grade.value} type="small" numberOfLines={1} style={[styles.amount, styles.price]}
-                        accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
-                          `${estimate ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
-                        {range ? `₱${label}` : label}
-                      </ThemedText>;
+                      const change = range?.changePerLiter;
+                      const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
+                        `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
+                      return <View key={grade.value} style={styles.priceCell}>
+                        <ThemedText type="small" numberOfLines={1} style={styles.price}
+                          accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
+                            `${estimateLabel ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
+                          {range ? `₱${label}` : label}
+                        </ThemedText>
+                        {changeLabel && <ThemedText type="small" numberOfLines={1}
+                          themeColor={change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary'}
+                          style={styles.price}
+                          accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
+                            `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
+                          {changeLabel}
+                        </ThemedText>}
+                      </View>;
                     })}
                   </View>)}
                 </ThemedView>
@@ -425,5 +453,6 @@ const styles = StyleSheet.create({
   table: { flex: 1, borderRadius: 14, paddingHorizontal: 8 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12 },
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  price: { fontSize: 12, lineHeight: 18 },
+  priceCell: { flex: 1, minWidth: 0 },
+  price: { textAlign: 'right', fontVariant: ['tabular-nums'], fontSize: 12, lineHeight: 18 },
 });

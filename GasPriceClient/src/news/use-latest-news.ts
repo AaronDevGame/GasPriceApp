@@ -29,7 +29,7 @@ export function useLatestNews({ refreshOnForeground = true } = {}) {
     const unsubscribe = refreshOnForeground ? subscribeToForeground(() => void reload()) : () => {};
     return () => { requests.current++; unsubscribe(); };
   }, [load, reload, refreshOnForeground]);
-  return { items: selectHeadlines(feed, now), loading, error, reload };
+  return { items: selectHeadlines(feed, now), feed, now, loading, error, reload };
 }
 
 // The feed is ordered by publication time, newest first.
