@@ -200,19 +200,21 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
           const zoom = map.get('zoomControl') ?? (viewport.width >= 200 && viewport.height >= 200);
           const controls = mobile ? cityLabelControls(viewport, this.hasLocationControl, zoom) : [];
           const sizes = new Map<string, { width: number; height: number }>();
-          if (mobile) {
+          if (this.cities) {
             const pending = [...this.cards.values()].filter(card => card.measured?.mapWidth !== viewport.width);
-            for (const card of this.cards.values()) setEdgeAppearance(card, false);
-            for (const { positioner } of pending) {
-              positioner.className = classes.cityCard;
-              positioner.style.setProperty('--city-card-max-width', `${viewport.width - 2 * cityCardInset}px`);
+            for (const card of pending) {
+              setEdgeAppearance(card, false);
+              card.positioner.className = classes.cityCard;
+              card.positioner.style.setProperty('--city-card-max-width', `${viewport.width - 2 * cityCardInset}px`);
             }
             for (const card of pending) {
               const { width, height } = card.button.getBoundingClientRect();
               card.measured = { mapWidth: viewport.width, width, height };
             }
+          }
+          if (mobile) {
             for (const { label, measured } of this.cards.values()) {
-              if (measured) sizes.set(label.id, { width: measured.width, height: measured.height });
+              if (measured) sizes.set(label.id, measured);
             }
           }
           const mobilePositions = mobile ? placeMobileCityLabels([...this.cards.values()].map(card => card.label),
@@ -224,8 +226,8 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               const position = mobilePositions.get(label.id);
               positioner.style.visibility = position ? 'visible' : 'hidden';
               if (!position) continue;
+              setEdgeAppearance(card, false);
               positioner.className = position.pin ? classes.cityPin : classes.cityCard;
-              positioner.style.setProperty('--city-card-max-width', `${viewport.width - 2 * cityCardInset}px`);
               positioner.style.setProperty('--city-pin-size', `${cityPinSize}px`);
               positioner.style.setProperty('--city-pin-dot-size', `${cityPinDotSize}px`);
               positioner.style.zIndex = String((position.pin ? 1 : 2) * this.cards.size - priority);
@@ -239,15 +241,17 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               }
               continue;
             }
-            positioner.className = '';
             leader.style.display = 'none';
-            const position = labelPosition(label, viewport, projectPoint, placed, this.cities);
+            const measured = this.cities ? card.measured : undefined;
+            const sizedLabel = measured ? { ...label, width: measured.width, height: measured.height } : label;
+            const position = labelPosition(sizedLabel, viewport, projectPoint, placed, this.cities);
+            const edge = position?.tailAngle !== undefined;
+            positioner.className = measured && position && !edge ? classes.cityCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (this.cities || !position.atEdge) placed.push(position);
               positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
-              const edge = position.tailAngle !== undefined;
               if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
               setEdgeAppearance(card, edge);
             }
