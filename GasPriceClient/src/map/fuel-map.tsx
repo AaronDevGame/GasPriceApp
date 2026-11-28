@@ -12,7 +12,7 @@ import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails } from './station-price-cards';
-import { stationPriceLookup, stationPriceZoom, type StationPricing, type StationPriceSource } from './station-prices';
+import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import type { StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, inBox } from './geometry';
@@ -185,8 +185,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
-  const stationPricing: StationPricing | undefined = authenticated && positionView && !browsingOtherArea && selected
-    ? { source, lookup, open: setStationDetails } : undefined;
+  const stationPricing = useMemo<StationPricing | undefined>(() => selected
+    ? { source: authenticated ? source : undefined, atMyLocation: positionView && !browsingOtherArea, lookup, open: setStationDetails }
+    : undefined, [selected, authenticated, source, positionView, browsingOtherArea, lookup]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
@@ -296,7 +297,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My location</ThemedText>
         </Pressable>
       </View>}
-      {stationPricing && stationDetails && viewport && viewport.zoom >= stationPriceZoom &&
+      {stationPricing && stationDetails && level === 'city' &&
         <StationPriceDetails station={stationDetails} pricing={stationPricing} close={() => setStationDetails(null)} />}
     </View>
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">

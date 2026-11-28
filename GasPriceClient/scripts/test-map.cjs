@@ -1068,7 +1068,12 @@ for (const marker of streetMarkers.filter(marker => marker.count > 1)) {
   assert.equal(marker.members.length, marker.count, 'Every grouped station is available in the price panel');
   assert(marker.members.every(station => containsFeature(imusBoundary, [station.lng, station.lat])));
 }
-const { stationPriceLookup, stationCard } = stationHarness.load('station-prices');
+const { stationPriceLookup, stationCard, showStationCards } = stationHarness.load('station-prices');
+assert.equal(showStationCards(0, 16, true), false);
+assert.equal(showStationCards(1, 14), true);
+assert.equal(showStationCards(3, 16), true);
+assert.equal(showStationCards(4, 16), false);
+assert.equal(showStationCards(4, 16, true), true);
 const lookup = stationPriceLookup([
   { oilCompany: 'FLYING V', fuelGrade: 'DIESEL', minPricePerLiter: 81.49, maxPricePerLiter: 81.50 },
   { oilCompany: 'Flying-V', fuelGrade: 'RON 91', minPricePerLiter: 61, maxPricePerLiter: 64.60 },

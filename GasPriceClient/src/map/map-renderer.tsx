@@ -10,7 +10,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { hasStationPrices, stationPriceZoom, stationPricesUnavailable } from './station-prices';
+import { hasStationPrices, showStationCards, stationPricesUnavailable } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -160,7 +160,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return () => clearTimeout(timeout);
   }, [ready]);
   const level = snapshot.viewport ? mapLevel(index, snapshot.viewport) : 'country';
-  const priceMode = !!stationPricing && (snapshot.viewport?.zoom ?? 0) >= stationPriceZoom && level === 'city';
   const ids = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
   const shapes = useMemo(() => snapshot.features.flatMap(feature => {
     const areaId = ids.get(feature.id) ?? feature.id;
@@ -170,11 +169,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     }));
   }), [snapshot.features, ids]);
   const boundary = stationBoundary(snapshot.features, selected);
-  const movingStationBounds = priceMode ? liveBounds : null;
-  const stations = useMemo(() => stationViewport && mapLevel(index, stationViewport) === 'city'
-    ? stationMarkers(movingStationBounds ? { ...stationViewport, bounds: movingStationBounds } : stationViewport,
-      boundary, index.cities.find(city => city.id === selected)?.bbox)
-    : [], [boundary, index, movingStationBounds, selected, stationViewport]);
+  const stationView = useMemo(() => liveBounds && size.width && size.height
+    ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
+    : stationViewport, [liveBounds, size, stationViewport]);
+  const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
+    ? stationMarkers(stationView, boundary, index.cities.find(city => city.id === selected)?.bbox)
+    : [], [active, boundary, index, selected, stationView]);
+  const priceMode = !!stationPricing && !!stationView &&
+    showStationCards(stations.length, stationView.zoom, stationPricing.atMyLocation);
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
     if (station.count === 1) void Linking.openURL(stationDirections(station));
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },

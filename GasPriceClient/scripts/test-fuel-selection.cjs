@@ -415,7 +415,7 @@ function harness(options = {}) {
   assert.equal(myLocation().accessibilityState.selected, true);
   assert.equal(myLocation().children[0].props.color, selectedColor, 'Both controls share the selected blue');
   assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
-  assert(renderer().stationPricing, 'My location enables station prices');
+  assert.equal(renderer().stationPricing.atMyLocation, true, 'My location retains street-level station cards');
   mapProps.location = null;
   mapProps.userLocation = null;
   mapHarness.render(); await mapHarness.settle();
@@ -435,7 +435,7 @@ function harness(options = {}) {
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'City view fits the detected city again');
   assert.equal(myLocation().accessibilityState.selected, false);
-  assert.equal(renderer().stationPricing, undefined, 'City view restores city map labels');
+  assert.equal(renderer().stationPricing.atMyLocation, false, 'City view uses the visible station count');
   assert.equal(mapHarness.nodes().find(n => n.type === 'StationPriceDetails'), undefined);
   mapSnapshot.viewport = null;
   mapProps.location = cebu;
@@ -456,6 +456,7 @@ function harness(options = {}) {
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
+  assert.equal(renderer().stationPricing.atMyLocation, false, 'A highlighted city supports station cards without GPS');
   assert.equal(selectedCity.id, imus.id, 'A city without cached prices still updates the screen selection');
   assert(selection.sameLocation(selectedCity.location, imusLocation));
   mapHarness.setMapPrice(imus.id, { ...cityPrices, cityId: imus.id });
