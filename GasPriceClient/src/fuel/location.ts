@@ -1,8 +1,10 @@
 import * as Location from 'expo-location';
 import type { Coordinates } from './api';
+import type { LocationPermission } from './location-error';
 
-export async function requestLocation(): Promise<Coordinates | null> {
-  const permission = await Location.requestForegroundPermissionsAsync();
+export async function requestLocation(prompt = true, onPermission?: (state: LocationPermission) => void): Promise<Coordinates | null> {
+  const permission = await (prompt ? Location.requestForegroundPermissionsAsync() : Location.getForegroundPermissionsAsync());
+  onPermission?.(permission.granted ? 'granted' : permission.canAskAgain ? 'prompt' : 'blocked');
   if (!permission.granted) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const position = await Promise.race([

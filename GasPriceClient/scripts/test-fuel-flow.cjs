@@ -69,7 +69,12 @@ function harness(options = {}) {
         };
         if (name === './http' || name === '@/auth/http') return { ApiError: class extends Error {}, errorMessage: () => 'Connection unavailable' };
         if (name === 'expo-location') return {
-          Accuracy: { Balanced: 3 }, requestForegroundPermissionsAsync: async () => { calls.push('permission'); return { granted: !options.denied }; },
+          Accuracy: { Balanced: 3 },
+          getForegroundPermissionsAsync: async () => {
+            calls.push('check permission');
+            return { granted: !options.denied && !options.unrequested, canAskAgain: !!options.unrequested };
+          },
+          requestForegroundPermissionsAsync: async () => { calls.push('permission'); return { granted: !options.denied }; },
           getCurrentPositionAsync: async () => { calls.push('coordinates'); if (options.gpsFailure) throw new Error('GPS unavailable'); return { coords: { latitude: 10.3, longitude: 123.8 } }; },
         };
         if (name.startsWith('@/')) return load(name.slice(2));
@@ -140,7 +145,8 @@ async function settle(h) {
   assert.equal(headerPrice({ ...header, local }, 'diesel').range.minPrice, 55);
   assert.equal(headerPrice({ ...header, local, estimate: null }, 'diesel'), null);
   assert.equal(headerPrice({ ...header, area: null, estimate: null }, 'diesel').area, 'Manila');
-  assert.equal(granted.calls[0], 'permission');
+  assert.equal(granted.calls[0], 'check permission');
+  assert.ok(!granted.calls.includes('permission'), 'Opening the screen checks permission without asking again');
   assert.equal(JSON.stringify(granted.states[7].value), JSON.stringify({ latitude: 10.3, longitude: 123.8 }), 'Expose the successful location fix to the map');
   assert.ok(!granted.calls.some(call => call.url === '/fuel-prices/featured'));
   const ai = granted.calls.find(call => call.url === '/ai/fuel-prices');
@@ -183,6 +189,13 @@ async function settle(h) {
     assert.ok(!h.calls.some(call => call.url === '/ai/fuel-prices'));
   }
   console.log('PASS location timeout and positioning failure show distinct recovery messages');
+  const unrequested = harness({ unrequested: true });
+  const unrequestedScreen = unrequested.load('fuel/use-fuel-prices').useFuelPrices();
+  unrequested.effects[0](); await settle(unrequested);
+  assert.deepEqual(unrequested.calls.filter(call => typeof call === 'string'), ['check permission']);
+  await unrequestedScreen.useLocation();
+  assert.ok(unrequested.calls.includes('permission'));
+  assert.ok(unrequested.calls.includes('coordinates'));
   const denied = harness({ denied: true }); const screen = denied.load('fuel/use-fuel-prices').useFuelPrices(); denied.effects[0](); await settle(denied);
   assert(denied.calls.some(call => call.headerArea === null));
   const before = denied.calls.length; screen.refresh(); await settle(denied);

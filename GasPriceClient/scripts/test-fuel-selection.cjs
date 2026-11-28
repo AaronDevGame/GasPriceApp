@@ -211,12 +211,29 @@ function harness(options = {}) {
     viewport: null, loading: false, error: null };
   const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot });
   await mapHarness.settle();
-  const locationButton = () => mapHarness.nodes().find(n => n.props?.accessibilityLabel === 'Return to my location');
+  const locationButton = (label = 'Return to my location') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
   assert.equal(locationButton(), undefined, 'The device control waits for a usable fix');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
   assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
+  let locationAttempts = 0;
+  mapProps.onRequestLocation = () => { locationAttempts++; };
+  mapHarness.render(); await mapHarness.settle();
+  const idleLocation = locationButton('Use my location');
+  assert.equal(idleLocation.props.children.props.locationState, 'idle');
+  idleLocation.props.onPress(); await mapHarness.settle();
+  assert.equal(locationAttempts, 1);
+  mapProps.locationPermission = 'blocked';
+  mapProps.locationNote = 'Enable location in settings.';
+  mapHarness.render(); await mapHarness.settle();
+  const blockedLocation = locationButton('Location access blocked');
+  assert.equal(blockedLocation.props.children.props.locationState, 'blocked');
+  blockedLocation.props.onPress(); await mapHarness.settle();
+  assert(hasText(mapHarness, mapProps.locationNote));
+  delete mapProps.onRequestLocation;
+  mapProps.locationPermission = 'granted';
+
   const hierarchy = compile('map/hierarchy');
   const metroBounds = renderer().metroBounds;
   for (const city of index.cities.filter(city => city.regionId === '1300000000')) {
@@ -240,6 +257,15 @@ function harness(options = {}) {
   const camera = () => renderer().locationFocus;
   assert.equal(camera().latitude, 14.43);
   assert.equal(camera().areaBounds, undefined, 'Use GPS until the city is resolved');
+  const gpsViewport = { bounds: [120.84, 14.38, 121.04, 14.48], zoom: 12, width: 1200, height: 560 };
+  mapSnapshot.viewport = gpsViewport;
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.children.props.locationState, 'active');
+  mapSnapshot.viewport = { ...gpsViewport, bounds: [120.89, 14.38, 121.09, 14.48] };
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.children.props.locationState, 'idle');
+  mapSnapshot.viewport = null;
+
   mapProps.userLocation = { city: 'Imus', province: 'Cavite' };
   mapHarness.render(); await mapHarness.settle();
   const imus = index.cities.find(city => /imus/i.test(city.name));

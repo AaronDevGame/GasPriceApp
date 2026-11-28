@@ -1,3 +1,5 @@
+export type LocationPermission = 'prompt' | 'granted' | 'blocked';
+
 export class LocationError extends Error {
   constructor(public reason: 'unsupported' | 'insecure' | 'unavailable' | 'timeout') {
     super(`Location ${reason}`);

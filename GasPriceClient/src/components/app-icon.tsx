@@ -3,7 +3,11 @@ import { StyleSheet, View, type ColorValue } from 'react-native';
 export type AppIconName = 'overview' | 'fuel' | 'news' | 'changes' | 'location' | 'map-pin' | 'search';
 
 /** Small cross-platform line icons without a font or native dependency. */
-export function AppIcon({ name, color = '#9DA9BA' }: { name: AppIconName; color?: ColorValue }) {
+export function AppIcon({ name, color = '#9DA9BA', locationState = 'active' }: {
+  name: AppIconName;
+  color?: ColorValue;
+  locationState?: 'idle' | 'active' | 'blocked';
+}) {
   const line = { borderColor: color };
   if (name === 'search') return <View style={styles.frame} accessible={false}>
     <View style={[styles.lens, line]} />
@@ -15,7 +19,13 @@ export function AppIcon({ name, color = '#9DA9BA' }: { name: AppIconName; color?
     </View>
   </View>;
   return <View style={styles.frame} accessible={false}>
-    {name === 'location' ? <><View style={[styles.crosshairHorizontal, { backgroundColor: color }]} /><View style={[styles.crosshairVertical, { backgroundColor: color }]} /><View style={[styles.locationRing, line]} /><View style={[styles.locationDot, { backgroundColor: color }]} /></>
+    {name === 'location' ? <>
+      <View style={[styles.crosshairHorizontal, { backgroundColor: color }]} />
+      <View style={[styles.crosshairVertical, { backgroundColor: color }]} />
+      <View style={[styles.locationRing, line]} />
+      {locationState === 'active' && <View style={[styles.locationDot, { backgroundColor: color }]} />}
+      {locationState === 'blocked' && <View style={[styles.locationSlash, { backgroundColor: color }]} />}
+    </>
       : name === 'overview' ? <View style={styles.grid}>{[0, 1, 2, 3].map(n => <View key={n} style={[styles.square, line]} />)}</View>
       : name === 'changes' ? <View style={styles.bars}>{[8, 15, 21].map(height => <View key={height} style={[styles.bar, { height, backgroundColor: color }]} />)}</View>
       : name === 'news' ? <View style={[styles.paper, line]}>{[0, 1, 2].map(n => <View key={n} style={[styles.rule, { backgroundColor: color }]} />)}</View>
@@ -28,6 +38,7 @@ const styles = StyleSheet.create({
   crosshairHorizontal: { position: 'absolute', width: 24, height: 2 },
   crosshairVertical: { position: 'absolute', width: 2, height: 24 },
   locationRing: { position: 'absolute', width: 17, height: 17, borderWidth: 2, borderRadius: 9, backgroundColor: '#1A2029' },
+  locationSlash: { position: 'absolute', width: 28, height: 4, borderWidth: 1, borderColor: '#1A2029', transform: [{ rotate: '-45deg' }] },
   locationDot: { width: 7, height: 7, borderRadius: 4 },
   frame: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   pinFrame: { width: 12, height: 15, flexShrink: 0 },

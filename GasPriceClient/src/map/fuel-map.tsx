@@ -11,8 +11,9 @@ import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
 import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel, visibleAreas } from './hierarchy';
-import { cameraCenter } from './geometry';
+import { boundsCenter, cameraCenter, project } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
+import type { LocationPermission } from '@/fuel/location-error';
 import type { Coordinates, DoePriceLocation } from '@/fuel/api';
 import type { LocationFocus, MapSnapshot, Viewport, ZoomFocus } from './types';
 
@@ -21,11 +22,15 @@ const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new 
 const showMapCredits = false;
 export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, locations = [], onLocationChange, active = true, initialLocationPending = false }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false }: {
   location?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   onReturnToLocation?(): void;
+  onRequestLocation?(): void;
+  locationPermission?: LocationPermission;
+  locationNote?: string;
+  locationBusy?: boolean;
   locations?: DoePriceLocation[];
   onLocationChange?(location: DoePriceLocation, cityId?: string): void;
   active?: boolean;
@@ -47,6 +52,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
   const [locationRequest, setLocationRequest] = useState(0);
+  const [showLocationNote, setShowLocationNote] = useState(false);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
   const refreshRequest = useRef<Promise<void> | null>(null);
@@ -125,6 +131,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     !!indexBounds && longitude >= indexBounds[0] && longitude <= indexBounds[2] && latitude >= indexBounds[1] && latitude <= indexBounds[3];
   const locationFocus = useMemo(() => canLocate ? { latitude: latitude!, longitude: longitude!, request: locationRequest, areaBounds: userAreaBounds } : null,
     [canLocate, latitude, longitude, locationRequest, userAreaBounds]);
+  const viewport = snapshot.viewport;
+  const locationPoint = locationFocus && viewport ? project(locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
+    : [locationFocus.longitude, locationFocus.latitude], viewport) : null;
+  // Allow for camera coordinate rounding on both map renderers.
+  const centered = !!(locationPoint && viewport && Math.hypot(locationPoint[0] - viewport.width / 2, locationPoint[1] - viewport.height / 2) <= 4);
+  const blocked = locationPermission === 'blocked';
+  const locationActive = centered && !blocked;
+  const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
@@ -200,20 +214,34 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert">{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
-      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} focusBounds={target?.bbox} locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} hasLocationControl={canLocate} active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
+      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} focusBounds={target?.bbox} locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} hasLocationControl={showLocationControl} active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
-      {canLocate && <Pressable accessibilityRole="button" accessibilityLabel="Return to my location"
-        accessibilityHint="Center the map on your detected location."
+      {showLocationControl && <Pressable accessibilityRole="button"
+        accessibilityLabel={blocked ? 'Location access blocked' : canLocate ? 'Return to my location' : 'Use my location'}
+        accessibilityHint={blocked ? 'Show how to allow location access in settings.'
+          : canLocate ? 'Center the map on your detected location.' : 'Find your location to center the map.'}
+        accessibilityState={{ selected: locationActive, disabled: !canLocate && locationBusy }}
+        disabled={!canLocate && locationBusy}
         onPress={() => {
+          if (!canLocate || blocked) {
+            setShowLocationNote(true);
+            onRequestLocation?.();
+            return;
+          }
+          setShowLocationNote(false);
           clearSelection();
           setZoomCommand(null);
           setLocationRequest(value => value + 1);
           onReturnToLocation?.();
         }}
-        style={styles.locationButton}>
-        <AppIcon name="location" color="#76B4FF" />
+        style={[styles.locationButton, locationActive && styles.locationButtonActive]}>
+        <AppIcon name="location" color={locationActive ? '#76B4FF' : '#9DA9BA'}
+          locationState={blocked ? 'blocked' : locationActive ? 'active' : 'idle'} />
       </Pressable>}
     </View>
+    {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+      {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
+    </ThemedText>}
     <View style={styles.mapStatus} accessibilityLiveRegion="polite">
       {updatingMap && <View style={styles.loading}>
         <ActivityIndicator size="small" />
@@ -231,7 +259,8 @@ const styles = StyleSheet.create({
   levelButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: '#495569', borderRadius: 12, justifyContent: 'center' },
   levelButtonSelected: { borderColor: '#76B4FF', backgroundColor: '#21334B' }, levelButtonTextSelected: { color: '#76B4FF' }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
-  locationButton: { position: 'absolute', ...locationControl, borderRadius: 12, borderWidth: 1, borderColor: '#76B4FF', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029', zIndex: 20 },
+  locationButton: { position: 'absolute', ...locationControl, borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029', zIndex: 20 },
+  locationButtonActive: { borderColor: '#76B4FF' },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
   mapStatus: { minHeight: 44 },

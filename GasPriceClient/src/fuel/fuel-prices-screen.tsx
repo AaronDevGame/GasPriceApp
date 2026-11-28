@@ -287,6 +287,12 @@ export default function FuelPricesScreen() {
             </ThemedView>
             <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
               userLocation={deviceLocation}
+              onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
+                map.current?.clearSelection();
+                setSelection(null);
+                setCompanyOpen(false);
+              }) : undefined}
+              locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
               onReturnToLocation={() => { setSelection(null); setCompanyOpen(false); }}
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
               initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
