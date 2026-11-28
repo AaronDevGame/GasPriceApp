@@ -10,6 +10,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
+- Move nearby station cards with the map during a drag and show station names with a non-interactive Prices unavailable label when company prices are missing.
 - Restore the City view crosshair with permission and selection states, and use a map pin for My location.
 - Use the previous DOE company roster in estimated weekly changes and apply confirmed cuts to the previous city price ranges while the updated DOE prices are pending.
 - Show the same company fuel estimates used to calculate the map’s city ranges, with DOE-reported prices when those estimates are unavailable.

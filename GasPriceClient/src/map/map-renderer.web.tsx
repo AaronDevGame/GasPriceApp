@@ -6,8 +6,8 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers, type StationMarker } from './stations';
-import { StationPriceCards } from './station-price-cards';
-import { stationPriceZoom } from './station-prices';
+import { createStationCards, type StationCardFrame } from './station-cards.web';
+import { hasStationPrices, stationPriceZoom } from './station-prices';
 import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -62,7 +62,7 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   tail.style.display = edge ? 'block' : 'none';
 }
 function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
-  onPlaceCards: (cards: LabelRectangle[], projectPoint: (point: Point) => Point | null) => void) {
+  onPlaceCards: (frame: StationCardFrame, cityCards: LabelRectangle[]) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private userDot = document.createElement('div');
@@ -205,7 +205,8 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           const visible = map.getBounds();
           if (!paneCenter || !containerCenter || !visible) return;
           const host = map.getDiv();
-          const viewport = { bounds: geographicBounds(visible), width: host.clientWidth, height: host.clientHeight };
+          const viewport = { bounds: geographicBounds(visible), width: host.clientWidth, height: host.clientHeight,
+            zoom: map.getZoom() ?? 12 };
           const left = paneCenter.x - containerCenter.x;
           const top = paneCenter.y - containerCenter.y;
           const projectPoint = ([lng, lat]: Point): Point | null => {
@@ -264,7 +265,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             this.userDot.style.top = `${userPosition[1] + top}px`;
             this.userDot.style.zIndex = String(4 * this.cards.size + 1);
           }
-          onPlaceCards(cityCards, projectPoint);
+          onPlaceCards({ projectPoint, root: this.root, viewport, origin: [left, top], userPosition, zoomControl: zoom }, cityCards);
         }
         onRemove() {
           if (this.frame !== undefined) cancelAnimationFrame(this.frame);
@@ -293,7 +294,6 @@ export default function MapRenderer(props: MapRendererProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [priceStations, setPriceStations] = useState<StationMarker[]>([]);
   const key = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY;
   const version = props.snapshot.index!.version;
   const index = props.snapshot.index!;
@@ -331,7 +331,13 @@ export default function MapRenderer(props: MapRendererProps) {
         styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
-      const markers = new Map<string, { marker: google.maps.Marker; station: ReturnType<typeof stationMarkers>[number] }>();
+      const markers = new Map<string, { marker: google.maps.Marker; station: StationMarker; clickable: boolean }>();
+      const drawStationCards = createStationCards();
+      const pricingInView = (viewport?: Viewport) => {
+        const { active, stationPricing } = latest.current;
+        return active !== false && viewport && viewport.zoom >= stationPriceZoom && mapLevel(index, viewport) === 'city'
+          ? stationPricing : undefined;
+      };
       const labels = createLabels(instance, label => {
         cancelCardPan();
         const [lng, lat] = label.center;
@@ -354,14 +360,16 @@ export default function MapRenderer(props: MapRendererProps) {
           cardPanFrame.current = requestAnimationFrame(pan);
         }
         latest.current.onSelect(label.id);
-      }, (cards, projectPoint) => {
+      }, (frame, cards) => {
+        const pricing = pricingInView(frame.viewport);
+        const stations = pricing ? updateStations(frame.viewport, pricing) : [];
+        drawStationCards(frame, stations, pricing, latest.current.locationControlWidth);
         for (const { marker, station } of markers.values()) {
-          const point = projectPoint([station.lng, station.lat]);
+          const point = cards.length ? frame.projectPoint([station.lng, station.lat]) : null;
           const visible = !point || !stationPinOverlaps(point, cards);
           if (marker.getVisible() !== visible) marker.setVisible(visible);
         }
       });
-      labels.setMap(instance); overlay.current = labels;
       const readViewport = (): Viewport | undefined => {
         const visible = instance.getBounds();
         if (!visible || !host.current?.clientWidth || !host.current.clientHeight || !active) return;
@@ -370,22 +378,23 @@ export default function MapRenderer(props: MapRendererProps) {
       };
       const info = new google.maps.InfoWindow({ disableAutoPan: true });
       let openStationId: string | undefined;
-      // Let Maps move the existing markers with the camera. Reconcile once the viewport settles.
-      const updateStations = (viewport?: Viewport) => {
+      // In the street view, reconcile entering pins in the same draw as their cards.
+      const updateStations = (viewport?: Viewport, pricing = pricingInView(viewport)) => {
         const { snapshot, selected, active } = latest.current;
         const wanted = active !== false && viewport && mapLevel(index, viewport) === 'city'
           ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
           : [];
-        if (latest.current.stationPricing) setPriceStations(wanted);
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
           remaining.delete(station.id);
           const existing = markers.get(station.id);
-          if (existing?.station === station) continue;
+          const clickable = !pricing || hasStationPrices(station, pricing);
+          if (existing?.station === station && existing.clickable === clickable) continue;
           const { width, height, anchor } = stationPin;
           const options: google.maps.MarkerOptions = {
             position: { lat: station.lat, lng: station.lng },
             title: station.count > 1 ? station.count + ' fuel stations' : station.name,
+            clickable,
             icon: {
               url: Asset.fromModule(stationPinImage(station.count)).uri,
               scaledSize: new google.maps.Size(width, height),
@@ -398,16 +407,18 @@ export default function MapRenderer(props: MapRendererProps) {
           };
           if (existing) {
             existing.station = station;
+            existing.clickable = clickable;
             existing.marker.setOptions(options);
             continue;
           }
           const marker = new google.maps.Marker({ ...options, map: instance });
-          const entry = { marker, station };
+          const entry = { marker, station, clickable };
           markers.set(station.id, entry);
           marker.addListener('click', () => {
             const current = entry.station;
-            const pricing = latest.current.stationPricing;
-            if (pricing && (instance.getZoom() ?? 0) >= stationPriceZoom) {
+            const pricing = pricingInView(readViewport());
+            if (pricing) {
+              if (!hasStationPrices(current, pricing)) return;
               info.close();
               pricing.open(current);
               return;
@@ -438,7 +449,9 @@ export default function MapRenderer(props: MapRendererProps) {
           marker.setMap(null);
           markers.delete(id);
         }
+        return wanted;
       };
+      labels.setMap(instance); overlay.current = labels;
       refreshStations.current = () => {
         updateStations(readViewport());
         labels.scheduleDraw();
@@ -558,9 +571,6 @@ export default function MapRenderer(props: MapRendererProps) {
   return <View style={styles.fill}>
     <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level"
       style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0 }} />
-    {ready && priceMode && props.stationPricing && props.snapshot.viewport && <StationPriceCards viewport={props.snapshot.viewport}
-      stations={priceStations} userPoint={props.userPoint} locationControlWidth={props.locationControlWidth}
-      hasZoomControl pricing={props.stationPricing} />}
     {(!key || error || !ready) && <View style={styles.message}>
       <Text style={styles.text}>{!key ? 'The map is not available in this build.' : error ? 'The map could not load. Check your connection and retry.' : 'Loading map…'}</Text>
       {key && error && <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retry}><Text style={styles.text}>Retry map</Text></Pressable>}

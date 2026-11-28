@@ -1,0 +1,88 @@
+import { placeStationCards } from './station-card-layout';
+import { stationCard, type StationCard, type StationPricing } from './station-prices';
+import type { StationMarker } from './stations';
+import type { Point, Viewport } from './types';
+import classes from './map-renderer.module.css';
+
+export type StationCardFrame = {
+  root: HTMLElement;
+  viewport: Viewport;
+  projectPoint(point: Point): Point | null;
+  origin: Point;
+  userPosition?: Point | null;
+  zoomControl: boolean;
+};
+
+function createCard(card: StationCard, open: StationPricing['open']) {
+  const element = document.createElement(card.interactive ? 'button' : 'div');
+  element.className = classes.stationCard;
+  element.title = card.names.join(' · ');
+  if (element instanceof HTMLButtonElement) {
+    element.type = 'button';
+    element.addEventListener('click', () => open(card.station));
+    google.maps.OverlayView.preventMapHitsFrom(element);
+  }
+  for (const name of card.names) {
+    const heading = document.createElement('span');
+    heading.className = classes.stationName;
+    heading.textContent = name;
+    element.appendChild(heading);
+  }
+  const status = document.createElement('span');
+  status.className = classes.stationStatus;
+  status.textContent = card.status;
+  element.appendChild(status);
+  for (const { label, price } of card.rows ?? []) {
+    const row = document.createElement('span');
+    row.className = classes.stationPriceRow;
+    const grade = document.createElement('span');
+    grade.textContent = label;
+    const value = document.createElement('strong');
+    value.textContent = price;
+    row.append(grade, value);
+    element.appendChild(row);
+  }
+  element.style.width = `${card.width}px`;
+  element.style.height = `${card.height}px`;
+  return element;
+}
+
+export function createStationCards() {
+  const entries = new Map<string, { card: StationCard; element: HTMLElement }>();
+  let data: StationPricing | undefined;
+  let positions: ReturnType<typeof placeStationCards> | undefined;
+  return ({ root, viewport, projectPoint, origin, userPosition, zoomControl }: StationCardFrame,
+    stations: Iterable<StationMarker>, pricing: StationPricing | undefined, locationControlWidth: number) => {
+    if (!pricing || data?.source?.label !== pricing.source?.label || data?.lookup !== pricing.lookup || data?.open !== pricing.open) {
+      for (const { element } of entries.values()) element.remove();
+      entries.clear();
+      data = pricing;
+      if (!pricing) {
+        positions = undefined;
+        return;
+      }
+    }
+    const remaining = new Set(entries.keys());
+    for (const station of stations) {
+      remaining.delete(station.id);
+      const previous = entries.get(station.id);
+      if (previous?.card.station === station) continue;
+      previous?.element.remove();
+      const card = stationCard(station, pricing);
+      const element = createCard(card, pricing.open);
+      root.appendChild(element);
+      entries.set(station.id, { card, element });
+    }
+    for (const id of remaining) {
+      entries.get(id)?.element.remove();
+      entries.delete(id);
+    }
+    positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, projectPoint,
+      userPosition, locationControlWidth, zoomControl, positions);
+    for (const [id, { element }] of entries) {
+      const position = positions.get(id);
+      element.hidden = !position;
+      if (position) element.style.transform = `translate3d(${origin[0] + position.x - position.width / 2}px, ${origin[1] + position.y - position.height / 2}px, 0)`;
+    }
+  };
+}

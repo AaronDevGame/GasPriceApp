@@ -14,6 +14,24 @@ export type StationPricing = {
   open(station: StationMarker): void;
 };
 
+export const stationPricesUnavailable = 'Prices unavailable';
+
+export function hasStationPrices(station: StationMarker, pricing: StationPricing) {
+  return !!pricing.source && (station.members ?? [station]).some(member => !!pricing.lookup(member.name));
+}
+
+export function stationCard(station: StationMarker, pricing: StationPricing) {
+  const names = (station.members ?? [station]).map(member => member.name);
+  const { source } = pricing;
+  const rows = station.count === 1 && source ? pricing.lookup(station.name)?.rows : undefined;
+  const interactive = !!rows || (station.count > 1 && hasStationPrices(station, pricing));
+  const status = rows && source ? `${source.label} · ₱/L`
+    : interactive ? 'View station prices' : stationPricesUnavailable;
+  return { station, names, rows, interactive, status, width: 140, height: 24 + names.length * 14 + (rows?.length ?? 0) * 14 };
+}
+
+export type StationCard = ReturnType<typeof stationCard>;
+
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {
   const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();
   for (const price of prices) {
@@ -29,7 +47,7 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
     companies.set(key, company);
   }
 
-  return (stationName: string) => {
+  const match = (stationName: string) => {
     const exact = companies.get(companyKey(stationName));
     const words: string[] = stationName.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
     if (!exact && words.includes('GASUL')) return undefined;
@@ -51,6 +69,13 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
       const range = company.grades.get(grade.value);
       return { label: grade.shortLabel, price: range ? companyPriceLabel(range) : '—' };
     }) };
+  };
+  const matchesByName = new Map<string, ReturnType<typeof match>>();
+  return (stationName: string) => {
+    if (matchesByName.has(stationName)) return matchesByName.get(stationName);
+    const result = match(stationName);
+    matchesByName.set(stationName, result);
+    return result;
   };
 }
 

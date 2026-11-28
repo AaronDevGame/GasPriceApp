@@ -10,7 +10,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { stationPriceZoom } from './station-prices';
+import { hasStationPrices, stationPriceZoom, stationPricesUnavailable } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -160,6 +160,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return () => clearTimeout(timeout);
   }, [ready]);
   const level = snapshot.viewport ? mapLevel(index, snapshot.viewport) : 'country';
+  const priceMode = !!stationPricing && (snapshot.viewport?.zoom ?? 0) >= stationPriceZoom && level === 'city';
   const ids = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
   const shapes = useMemo(() => snapshot.features.flatMap(feature => {
     const areaId = ids.get(feature.id) ?? feature.id;
@@ -169,9 +170,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     }));
   }), [snapshot.features, ids]);
   const boundary = stationBoundary(snapshot.features, selected);
+  const movingStationBounds = priceMode ? liveBounds : null;
   const stations = useMemo(() => stationViewport && mapLevel(index, stationViewport) === 'city'
-    ? stationMarkers(stationViewport, boundary, index.cities.find(city => city.id === selected)?.bbox)
-    : [], [boundary, index, selected, stationViewport]);
+    ? stationMarkers(movingStationBounds ? { ...stationViewport, bounds: movingStationBounds } : stationViewport,
+      boundary, index.cities.find(city => city.id === selected)?.bbox)
+    : [], [boundary, index, movingStationBounds, selected, stationViewport]);
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
     if (station.count === 1) void Linking.openURL(stationDirections(station));
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },
@@ -186,7 +189,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       zIndex={highlighted ? 1 : 0} strokeColor={highlighted ? '#D38B00' : '#3F83BE'}
       fillColor={highlighted ? 'rgba(255, 209, 102, 0.33)' : 'rgba(52, 142, 240, 0.12)'} />;
   }), [shapes, visibleBounds, selected, onSelect]);
-  const priceMode = !!stationPricing && (snapshot.viewport?.zoom ?? 0) >= stationPriceZoom && level === 'city';
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected), [priceMode, snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
@@ -225,13 +227,16 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     }
     const { width, height, anchor } = stationPin;
     const isCluster = station.count > 1;
+    const canOpenPrices = priceMode && hasStationPrices(station, stationPricing);
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
       title={priceMode || isCluster ? undefined : station.name}
       description={priceMode || isCluster ? undefined : 'Get directions'}
-      accessibilityLabel={isCluster ? station.count + (priceMode ? ' fuel stations. View prices' : ' fuel stations. Zoom in') : station.name}
+      accessibilityLabel={priceMode ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. ${canOpenPrices ? 'View prices' : stationPricesUnavailable}`
+        : isCluster ? station.count + ' fuel stations. Zoom in' : station.name}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
-      onPress={priceMode ? () => stationPricing.open(station) : isCluster ? () => onStationPress(station) : undefined}
+      tappable={!priceMode || canOpenPrices}
+      onPress={canOpenPrices ? () => stationPricing.open(station) : !priceMode && isCluster ? () => onStationPress(station) : undefined}
       onCalloutPress={priceMode || isCluster ? undefined : () => onStationPress(station)}>
       <View style={{ width, height }}>
         <Image source={stationPinImage(station.count)} style={{ width, height }} />
@@ -286,7 +291,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.fill}
       initialRegion={{ ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
-      toolbarEnabled={false} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
+      toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
       {stationOverlays}

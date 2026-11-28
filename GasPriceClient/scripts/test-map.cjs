@@ -32,13 +32,14 @@ function harness(overrides = {}) {
     const exports = {}; modules.set(name, exports);
     const source = fs.readFileSync(path.join(root, 'src/map', name + '.ts'), 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    vm.runInNewContext(code, { exports, Date: Clock, Map, Set, Promise, URL, console,
+    vm.runInNewContext(code, { exports, Date: Clock, Map, Set, Promise, URL, console, ...overrides.globals,
       setTimeout: (fn, delay = 0) => { const key = ++id; timers.set(key, { fn, at: now + delay }); return key; }, clearTimeout: key => timers.delete(key),
       require: spec => {
         if (spec === './api') return { mapApi: api };
         if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
         if (spec.endsWith('.svg')) return spec;
+        if (spec.endsWith('.module.css')) return {};
         return load(spec.replace('./', ''));
       },
     }, { filename: name });
@@ -1068,7 +1069,7 @@ for (const marker of streetMarkers.filter(marker => marker.count > 1)) {
   assert.equal(marker.members.length, marker.count, 'Every grouped station is available in the price panel');
   assert(marker.members.every(station => containsFeature(imusBoundary, [station.lng, station.lat])));
 }
-const { stationPriceLookup } = stationHarness.load('station-prices');
+const { stationPriceLookup, stationCard } = stationHarness.load('station-prices');
 const lookup = stationPriceLookup([
   { oilCompany: 'FLYING V', fuelGrade: 'DIESEL', minPricePerLiter: 81.49, maxPricePerLiter: 81.50 },
   { oilCompany: 'Flying-V', fuelGrade: 'RON 91', minPricePerLiter: 61, maxPricePerLiter: 64.60 },
@@ -1083,6 +1084,55 @@ assert.equal(lookup('Petron Gasul'), undefined);
 assert.equal(lookup('Petronized Fuel'), undefined);
 assert.equal(lookup('Flying V and Petron'), undefined);
 assert.equal(lookup('Fuel station'), undefined);
+const namedStation = { id: 'local', name: 'Anabu Service Station', count: 1, lng: 180, lat: 200 };
+const pricedStation = { id: 'flying-v', name: 'Flying V Anabu', count: 1, lng: 420, lat: 200 };
+const pricing = { lookup, source: { label: 'City estimate' }, open() {} };
+const unpricedCard = stationCard(namedStation, pricing);
+assert.equal(unpricedCard.names[0], namedStation.name);
+assert.equal(unpricedCard.status, 'Prices unavailable');
+assert.equal(unpricedCard.interactive, false);
+assert.equal(stationCard(pricedStation, { lookup }).interactive, false, 'Names are visible before the price feed loads');
+assert.equal(stationCard(pricedStation, pricing).names[0], 'Flying V Anabu', 'Use the branch name on priced stations too');
+const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
+assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
+assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
+
+// Drive two live projection draws and ensure existing station elements move with the map.
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.style = {}; }
+  appendChild(child) { this.children.push(child); child.parent = this; }
+  append(...children) { children.forEach(child => this.appendChild(child)); }
+  addEventListener(name, callback) { this[name] = callback; }
+  remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
+}
+class Button extends Element {}
+const webCards = harness({ globals: {
+  HTMLButtonElement: Button,
+  document: { createElement: tag => tag === 'button' ? new Button(tag) : new Element(tag) },
+  google: { maps: { OverlayView: { preventMapHitsFrom() {} } } },
+} }).load('station-cards.web');
+const rootElement = new Element('div');
+const draw = webCards.createStationCards();
+let opened;
+const webPricing = { ...pricing, open: station => { opened = station; } };
+const frame = { root: rootElement, viewport: { width: 600, height: 420 }, origin: [0, 0],
+  projectPoint: point => point, zoomControl: false };
+draw(frame, [namedStation, pricedStation], webPricing, 0);
+const [unpricedElement, pricedElement] = rootElement.children;
+assert.equal(unpricedElement.tag, 'div');
+assert.equal(unpricedElement.click, undefined);
+assert.equal(unpricedElement.children[0].textContent, namedStation.name);
+assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
+assert.equal(pricedElement.tag, 'button');
+pricedElement.click();
+assert.equal(opened, pricedStation);
+assert.equal(unpricedElement.style.transform, 'translate3d(110px, 124px, 0)');
+draw({ ...frame, projectPoint: ([x, y]) => [x + 7, y + 3] }, [namedStation, pricedStation], webPricing, 0);
+assert.equal(rootElement.children[0], unpricedElement, 'Dragging moves the mounted name card');
+assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted price card');
+assert.equal(unpricedElement.style.transform, 'translate3d(117px, 127px, 0)');
+draw(frame, [], undefined, 0);
+assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 for (const [i, marker] of cityMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
   for (const other of cityMarkers.slice(i + 1)) {
