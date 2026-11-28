@@ -48,7 +48,7 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
   const positions = new Map<string, CityLabelPosition>();
   if (width < cityPinSize + 2 * cityCardInset || height < cityPinSize + 2 * cityCardInset) return positions;
   const priority = (label: MapLabel) => label.id === selected ? 0 :
-    label.priceRows.length ? (label.outdated ? 2 : 1) : label.skeletonWidths.length ? 3 : 4;
+    label.priceRows.length ? (label.outdated ? 2 : 1) : label.pending ? 3 : 4;
   const ordered = [...labels].sort((a, b) => priority(a) - priority(b));
   const center: Point = [width / 2, height / 2];
   const rectangle = ([x, y]: Point, size: Size) => ({ x, y, ...size });

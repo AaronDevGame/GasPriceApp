@@ -199,7 +199,7 @@ function lifecycle(h, initial = {}) {
   const labelLayout = panning.load('labels');
   const panLabels = (snapshot, selected) => labelLayout.placeLabels(labelLayout.mapLabels(snapshot, selected), snapshot.viewport);
   panCamera.onIdle(viewport);
-  assert.equal(panLabels(panningController.snapshot, imus.id)[0].skeletonWidths.length, 3, 'The rectangle appears before the first request');
+  assert.equal(panLabels(panningController.snapshot, imus.id)[0].pending, true, 'The rectangle appears before the first request');
   await panning.advance(750);
   await panning.advance(800);
   const settledFiles = panning.calls.files.length;
@@ -218,7 +218,7 @@ function lifecycle(h, initial = {}) {
   dragGate.resolve();
   await panning.flush();
   assert(panningController.snapshot.prices.has(manila.id), 'New prices publish before releasing the drag');
-  assert.equal(panLabels(panningController.snapshot, manila.id)[0].skeletonWidths.length, 0, 'Cached prices replace the skeleton');
+  assert.equal(panLabels(panningController.snapshot, manila.id)[0].pending, false, 'Cached prices replace the skeleton');
   panCamera.onMove(viewport);
   panCamera.onMove(bacoorViewport);
   await panning.advance(599);
@@ -511,12 +511,14 @@ function lifecycle(h, initial = {}) {
   assert.equal(withoutPrices.height, imusLabel.height - 32, 'Omitting both price rows shrinks the card');
   const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
-  assert(pendingDuringPan.skeletonWidths.length > 0);
+  assert(pendingDuringPan.pending);
+  assert.equal(pendingDuringPan.height, 24, 'Loading cards are one line tall with padding');
+  assert(pendingDuringPan.width < 130, 'A short city name produces a narrow loading card');
   const panned = { ...clipped, bounds: [120.926, 14.36, 120.971, 14.393] };
   const [updatedDuringPan] = mapLabels({ ...imusSnapshot, viewport: panned }, imus.id);
   assert.equal(updatedDuringPan.labelPoint, pendingDuringPan.labelPoint, 'Keep the preferred anchor as prices arrive during a drag');
   assert.deepEqual(updatedDuringPan.priceRows, imusLabel.priceRows);
-  assert.equal(updatedDuringPan.skeletonWidths.length, 0);
+  assert.equal(updatedDuringPan.pending, false);
   const [longitude, latitude] = imus.labelPoint;
   const edgeViewport = { ...clipped, bounds: [longitude - 0.075, latitude - 0.015, longitude - 0.015, latitude + 0.015] };
   const [edgeCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport }, imus.id);
@@ -802,7 +804,7 @@ function lifecycle(h, initial = {}) {
   assert.deepEqual(caviteLabel.center, caviteLabel.labelPoint, 'Center card taps on the peninsula also');
   const [noReport] = placeLabels({ ...imusSnapshot, prices: new Map([[imus.id,
     { ...imusPrices, status: 'unavailable', gasoline: null, diesel: null }]]) }, imus.id);
-  assert.equal(noReport.skeletonWidths.length, 0, 'A confirmed empty report has no skeleton');
+  assert.equal(noReport.pending, false, 'A confirmed empty report has no skeleton');
   assert.equal(noReport.coverage, 'No recent report');
   for (const [missing, fuel, name] of [['gasoline', 'diesel', 'Diesel'], ['diesel', 'gasoline', 'RON 91']]) {
     const partialSnapshot = { ...imusSnapshot, prices: new Map([[imus.id, { ...imusPrices, [missing]: null }]]) };

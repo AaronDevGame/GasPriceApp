@@ -7,12 +7,12 @@ export const mapLabelColors = {
   selected: { background: '#116453', border: '#92F4C8' },
   neutral: { background: 'rgba(60, 68, 77, 0.87)', border: '#9AA5B1' },
   unavailableText: '#E7EBF0',
-  skeleton: { background: 'rgba(17, 31, 48, 0.92)', border: '#7997B5', bar: '#58718C' },
+  skeleton: { background: 'rgba(17, 31, 48, 0.92)', border: '#7997B5' },
   textShadow: '#071322',
 };
 export const mapLabelShimmer = {
   durationMs: 1400,
-  gradient: 'linear-gradient(105deg, transparent 20%, #AFD4EF 50%, transparent 80%)',
+  gradient: 'linear-gradient(105deg, transparent 20%, rgba(175, 212, 239, 0.28) 50%, transparent 80%)',
 };
 export const mapLabelNozzle = { size: 14, gap: 4 };
 export const edgeMarker = {
@@ -48,7 +48,7 @@ const fuelNames = { gasoline: 'RON 91', diesel: 'Diesel' };
 const mapFuels = ['gasoline', 'diesel'] as const;
 export type MapLabel = {
   id: string; name: string; edgeName: string; priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string }[];
-  skeletonWidths: readonly number[]; coverage: string; accessibilityLabel: string; outdated: boolean;
+  pending: boolean; coverage: string; accessibilityLabel: string; outdated: boolean;
   center: Point; labelPoint: Point; bounds: Bounds; width: number; height: number; fontSize: number;
 };
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
@@ -253,20 +253,19 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     const priceRows = prices.map(({ fuel, amount, edgeText }) => ({
       fuel, edgeText, text: isSelected && prices.length === 1 ? `${fuelNames[fuel]} ${amount}` : amount,
     }));
-    const skeletonWidths = pending ? (level === 'city' ? [74, 62, 46] : [74, 62, 46, 58]) : [];
     const coverage = pending || compact ? '' : [priceLabel(price), !prices.length ? '' : level === 'city' ? (price.complete ? '' : 'Incomplete') :
       `${price.reported}/${price.total} cities with prices${price.complete ? '' : ' · incomplete'}`].filter(Boolean).join('\n');
     const accessibilityLabel = pending ? `${name}, loading fuel prices` :
       [name, ...prices.map(({ fuel, amount }) => compact ?
         `${fuelNames[fuel]} lowest price ${amount} per liter` : `${fuelNames[fuel]} ${amount}`), coverage].filter(Boolean).join(', ');
     const coverageLines = coverage ? coverage.split('\n') : [];
-    const height = 14 + (1 + (pending ? skeletonWidths.length : priceRows.length + coverageLines.length)) * 16;
+    const height = pending ? 24 : 14 + (1 + priceRows.length + coverageLines.length) * 16;
     const textWidth = (line: string) => line.length * fontSize * 0.64;
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
       ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
-    const width = Math.min(viewport.width - 16, Math.max(pending ? 154 : 130, contentWidth + 18));
+    const width = Math.min(viewport.width - 16, pending ? contentWidth + 18 : Math.max(130, contentWidth + 18));
     const peninsula = area.id === '0402105000' ? caviteCityLabelPoint : undefined;
-    return { id: area.id, priceRows, skeletonWidths, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
+    return { id: area.id, priceRows, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
       center: peninsula ?? boundsCenter(area.bbox), labelPoint: peninsula ?? area.labelPoint, bounds: area.bbox, width };
   });
 }

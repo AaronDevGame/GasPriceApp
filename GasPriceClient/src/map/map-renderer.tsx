@@ -188,7 +188,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const toMeasure: { label: MapLabel; key: string }[] = [];
   if (mobile) {
     for (const label of candidates) {
-      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.skeletonWidths]);
+      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.pending]);
       const measured = measurements.get(label.id);
       if (measured?.key === key) mobileSizes.set(label.id, { width: measured.width, height: measured.height });
       else toMeasure.push({ label, key });
@@ -226,7 +226,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
-    label.skeletonWidths.length > 0 && !mobilePositions?.get(label.id)?.pin);
+    label.pending && !mobilePositions?.get(label.id)?.pin);
   const shimmerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: `${shimmerOffset.get()}%` as const }],
   }));
@@ -236,10 +236,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     shimmerOffset.set(withRepeat(withTiming(100, { duration: mapLabelShimmer.durationMs, easing: Easing.linear }), -1));
     return () => cancelAnimation(shimmerOffset);
   }, [showShimmer, shimmerOffset]);
-  const renderContents = (label: MapLabel, edge: boolean, measuring = false) => {
+  const renderContents = (label: MapLabel, edge: boolean) => {
     const highlighted = label.id === selected;
     const hasPrices = label.priceRows.length > 0;
-    const pending = label.skeletonWidths.length > 0;
+    const pending = label.pending;
     const muted = !highlighted && !hasPrices && !pending;
     const priceStyle = [styles.price, edge
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
@@ -247,13 +247,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return <>
       <Text numberOfLines={mobile ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
         mobile && styles.cityName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
-      {pending ? label.skeletonWidths.map(width => (
-        <View key={width} style={[styles.skeletonRow, edge && styles.edgeSkeletonRow]}>
-          <View style={[styles.skeletonBar, { width: `${width}%` }]}>
-            {!measuring && showShimmer && <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />}
-          </View>
-        </View>
-      )) : <>
+      {!pending && <>
         {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
           {label.priceRows.map(({ fuel, text, edgeText }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
@@ -283,11 +277,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       style={[StyleSheet.absoluteFill, styles.measurements]}>
       {toMeasure.map(({ label, key }) => <View key={key + label.id}
         style={[styles.label, styles.cityCard, styles.measureCard, { maxWidth: size.width - 2 * cityCardInset },
-          !!label.skeletonWidths.length && styles.citySkeleton]}
+          label.pending && styles.loadingCityCard]}
         onLayout={({ nativeEvent: { layout: { width, height } } }) => {
           setMeasurements(old => new Map(old).set(label.id, { key, width, height }));
         }}>
-        {renderContents(label, false, true)}
+        {renderContents(label, false)}
       </View>)}
     </View>}
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -298,7 +292,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
-        const pending = label.skeletonWidths.length > 0;
+        const pending = label.pending;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
         const leader = city?.leader;
         return <Fragment key={label.id}>
@@ -313,11 +307,16 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
               map.current?.animateCamera({ center: coordinate(label.center) }, { duration: FUEL_CARD_PAN_DURATION_MS });
               onSelect(label.id);
             }}
-            style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard, { position: 'absolute', left, top,
+            style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard,
+              city && pending && styles.loadingCityCard, { position: 'absolute', left, top,
               zIndex: (edge ? 1 : position.atEdge ? 2 : 3) * labels.length - priority,
               width, height, backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
             {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
               <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
+            </View>}
+            {pending && showShimmer && !city?.pin && <View pointerEvents="none"
+              style={[styles.loadingSurface, edge && styles.edgeLabel]}>
+              <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
             </View>}
             {city?.pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
               : renderContents(label, edge)}
@@ -340,7 +339,7 @@ const styles = StyleSheet.create({
   cityCard: { paddingHorizontal: 8 },
   measurements: { opacity: 0 },
   measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
-  citySkeleton: { width: 110 },
+  loadingCityCard: { paddingVertical: 3 },
   cityName: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
@@ -354,9 +353,7 @@ const styles = StyleSheet.create({
     borderTopWidth: edgeMarker.tailHalfWidth, borderBottomWidth: edgeMarker.tailHalfWidth,
     borderTopColor: 'transparent', borderBottomColor: 'transparent',
   },
-  skeletonRow: { height: 16, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  edgeSkeletonRow: { height: 10 },
-  skeletonBar: { height: 7, borderRadius: 4, overflow: 'hidden', backgroundColor: mapLabelColors.skeleton.bar },
+  loadingSurface: { ...StyleSheet.absoluteFill, borderRadius: 7, overflow: 'hidden' },
   skeletonHighlight: { ...StyleSheet.absoluteFill, experimental_backgroundImage: mapLabelShimmer.gradient },
   unavailableText: { color: mapLabelColors.unavailableText },
   noReport: { fontStyle: 'italic' },

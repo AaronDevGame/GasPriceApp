@@ -54,7 +54,6 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   button.style.lineHeight = edge ? `${edgeMarker.lineHeight}px` : '16px';
   name.textContent = edge ? label.edgeName : label.name;
   name.style.fontSize = edge ? `${edgeMarker.nameFontSize}px` : '';
-  if (label.skeletonWidths.length) button.style.gap = edge ? '4px' : '9px';
   regular.style.display = edge ? 'none' : 'contents';
   compact.style.display = edge ? 'flex' : 'none';
   tail.style.display = edge ? 'block' : 'none';
@@ -78,7 +77,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           labels.forEach((label, priority) => {
             const selected = label.id === selectedId;
             const appearance = JSON.stringify([selected, label.center, label.accessibilityLabel, label.name, label.edgeName,
-              label.priceRows, label.skeletonWidths, label.coverage, label.width, label.height, label.fontSize]);
+              label.priceRows, label.pending, label.coverage, label.width, label.height, label.fontSize]);
             const previous = this.cards.get(label.id);
             const positioner = previous?.positioner ?? document.createElement('div');
             if (!previous) {
@@ -96,7 +95,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             google.maps.OverlayView.preventMapHitsFrom(card);
             card.addEventListener('click', () => onSelect(label));
             const hasPrices = label.priceRows.length > 0;
-            const pending = label.skeletonWidths.length > 0;
+            const pending = label.pending;
             const colors = selected ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
             card.setAttribute('aria-label', label.accessibilityLabel);
             if (selected) card.setAttribute('aria-current', 'true');
@@ -116,17 +115,9 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             card.append(regular, compact);
             if (pending) {
               card.setAttribute('aria-busy', 'true');
-              card.style.gap = '9px';
-              for (const width of label.skeletonWidths) {
-                const bar = document.createElement('span');
-                bar.setAttribute('aria-hidden', 'true');
-                bar.className = classes.skeletonBar;
-                bar.style.width = `${width}%`;
-                bar.style.backgroundColor = mapLabelColors.skeleton.bar;
-                bar.style.setProperty('--shimmer-gradient', mapLabelShimmer.gradient);
-                bar.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
-                card.append(bar);
-              }
+              card.className = classes.loadingMarker;
+              card.style.setProperty('--shimmer-gradient', mapLabelShimmer.gradient);
+              card.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
             } else {
               if (hasPrices) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
               for (const { fuel, text, edgeText } of label.priceRows) {

@@ -14,7 +14,7 @@
 }
 
 .cityCard button[aria-busy='true'] {
-  width: min(110px, var(--city-card-max-width)) !important;
+  padding-block: 3px !important;
 }
 
 .cityPin button {
@@ -60,18 +60,15 @@
   content: '';
 }
 
-.skeletonBar {
+.loadingMarker .cityName {
   position: relative;
-  flex: none;
-  height: 7px;
-  overflow: hidden;
-  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skeletonBar::after {
+  :not(.cityPin) > .loadingMarker::before {
     position: absolute;
     inset: 0;
+    pointer-events: none;
     background: var(--shimmer-gradient);
     animation: sweep var(--shimmer-duration) linear infinite;
     content: '';
