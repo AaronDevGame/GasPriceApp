@@ -290,15 +290,14 @@ function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, p
   return positions;
 }
 
-export function placeFuelMapLabels({ labels, viewport, projectPoint, level, screenWidth, selected, sizes,
+export function placeFuelMapLabels({ labels, viewport, projectPoint, level, compact = false, selected, sizes,
   hasLocationControl, hasZoomControl, collisionHidden }: {
   labels: readonly MapLabel[]; viewport: LabelSize; projectPoint: (point: Point) => Point | null;
-  level: ReturnType<typeof mapLevel>; screenWidth: number; selected: string | null;
+  level: ReturnType<typeof mapLevel>; compact?: boolean; selected: string | null;
   sizes: ReadonlyMap<string, LabelSize>; hasLocationControl: boolean; hasZoomControl: boolean;
   collisionHidden: Set<string>;
 }) {
-  const narrow = screenWidth < 900;
-  if (narrow || level !== 'city') {
+  if (compact || level !== 'city') {
     collisionHidden.clear();
   } else if (collisionHidden.size) {
     const currentIds = new Set(labels.map(label => label.id));
@@ -309,7 +308,7 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, scre
   const measured = labels.map(label => ({ ...label, ...sizes.get(label.id) }));
   const controls = cityLabelControls(viewport, hasLocationControl, hasZoomControl);
   if (level === 'city') {
-    if (!narrow) {
+    if (!compact) {
       // An estimate can hide neighboring cards and leave them hidden after measurement.
       return placeDesktopCityLabels(measured.filter(label => sizes.has(label.id)),
         viewport, projectPoint, controls, collisionHidden, selected);
@@ -319,7 +318,7 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, scre
       ([id, position]) => [id, { ...position, atEdge: false }],
     ));
   }
-  if (level === 'province' && !narrow) return placeDesktopProvinceLabels(measured, viewport, projectPoint, controls);
+  if (level === 'province' && !compact) return placeDesktopProvinceLabels(measured, viewport, projectPoint, controls);
   return placeAnchoredLabels(measured, viewport, projectPoint);
 }
 

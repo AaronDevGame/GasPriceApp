@@ -35,7 +35,6 @@ type LabelCard = {
   button: HTMLButtonElement;
   name: HTMLSpanElement;
   tail: HTMLSpanElement;
-  leader: HTMLSpanElement;
   regular: HTMLSpanElement;
   compact: HTMLSpanElement;
   edge: boolean;
@@ -158,16 +157,13 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const triangle = document.createElement('span');
             triangle.style.cssText = `position:absolute;left:${diameter / 2 - tailOverlap}px;top:${-tailHalfWidth}px;border-top:${tailHalfWidth}px solid transparent;border-bottom:${tailHalfWidth}px solid transparent;border-left:${tailLength}px solid ${colors.border};`;
             tail.append(triangle);
-            const leader = document.createElement('span');
-            leader.className = classes.cityLeader;
-            leader.style.color = colors.border;
             const edgeHitArea = document.createElement('span');
             edgeHitArea.style.cssText = `position:absolute;left:0;top:0;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);cursor:pointer;`;
             edgeHitArea.className = classes.edgeHitArea;
             google.maps.OverlayView.preventMapHitsFrom(edgeHitArea);
             edgeHitArea.addEventListener('click', () => card.click());
-            positioner.replaceChildren(edgeHitArea, tail, leader, card);
-            nextCards.set(label.id, { label, positioner, button: card, name, tail, leader, regular, compact, edge: false, appearance, priority });
+            positioner.replaceChildren(edgeHitArea, tail, card);
+            nextCards.set(label.id, { label, positioner, button: card, name, tail, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
             if (!nextCards.has(id)) {
@@ -224,20 +220,13 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           }
           const positions = placeFuelMapLabels({
             labels: [...this.cards.values()].map(({ label }) => label), viewport, projectPoint, level: this.level,
-            screenWidth: window.innerWidth, selected: this.selected, sizes, hasLocationControl: this.hasLocationControl,
+            selected: this.selected, sizes, hasLocationControl: this.hasLocationControl,
             hasZoomControl: zoom, collisionHidden: this.collisionHiddenCityCards,
           });
           const cityCards: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
-            const { label, positioner, priority, leader } = card;
+            const { label, positioner, priority } = card;
             const position = positions.get(label.id);
-            const line = position?.leader;
-            leader.style.display = line ? 'block' : 'none';
-            if (position && line) {
-              const [x, y] = line.anchor;
-              leader.style.width = `${line.length}px`;
-              leader.style.transform = `translate(${x - position.x}px, ${y - position.y}px) rotate(${line.angle}rad)`;
-            }
             const edge = position?.tailAngle !== undefined;
             positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : contentSized && position ? classes.contentCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
@@ -294,7 +283,6 @@ export default function MapRenderer(props: MapRendererProps) {
     if (!key || !host.current) return;
     let active = true;
     let resize: ResizeObserver | undefined;
-    let redrawOnResize: (() => void) | undefined;
     let disposeStations: (() => void) | undefined;
     const listeners: google.maps.MapsEventListener[] = [];
     const callbacks = window as unknown as { gm_authFailure?: () => void };
@@ -462,13 +450,10 @@ export default function MapRenderer(props: MapRendererProps) {
         setReady(true);
       };
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
-      redrawOnResize = () => labels.scheduleDraw();
-      window.addEventListener('resize', redrawOnResize);
     }).catch(() => { if (active) setError(true); });
     return () => {
       cancelCardPan();
       active = false; resize?.disconnect(); listeners.forEach(listener => listener.remove());
-      if (redrawOnResize) window.removeEventListener('resize', redrawOnResize);
       disposeStations?.();
       refreshStations.current = null;
       overlay.current?.setMap(null); overlay.current = null;

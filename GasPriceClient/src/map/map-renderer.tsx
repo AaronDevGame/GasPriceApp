@@ -200,7 +200,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const collisionHidden = new Set(hiddenCityCards);
   const positions = labelViewport ? placeFuelMapLabels({
     labels: candidates, viewport: labelViewport, projectPoint: point => project(point, labelViewport),
-    level, screenWidth, selected, sizes: measuredSizes, hasLocationControl: !!hasLocationControl,
+    level, compact: screenWidth < 900, selected, sizes: measuredSizes, hasLocationControl: !!hasLocationControl,
     hasZoomControl: Platform.OS === 'android', collisionHidden,
   }) : null;
   if (collisionHidden.size !== hiddenCityCards.size || [...collisionHidden].some(id => !hiddenCityCards.has(id))) {

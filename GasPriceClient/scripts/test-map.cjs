@@ -616,18 +616,20 @@ function lifecycle(h, initial = {}) {
   assert.equal(positionCities(pannedCity, null, -36).get('edge').pin, true);
   assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
 
-  const responsivePlacement = (screenWidth, offset) => placeFuelMapLabels({
-    labels: [screenLabel('edge', 25, 180, { width: 130 })], viewport: mobileFrame,
-    projectPoint: ([x, y]) => [x + offset, -y], level: 'city', screenWidth, selected: null, sizes: mobileSizes,
-    hasLocationControl: true, hasZoomControl: true, collisionHidden: new Set(),
-  }).get('edge');
-  const narrowCard = responsivePlacement(899, 0);
-  assert.equal(narrowCard.width, 110, 'Use the measured card width on a narrow screen');
-  assert.deepEqual(Array.from(narrowCard.leader.anchor), [25, 180]);
-  assert.equal(responsivePlacement(899, -36).pin, true, 'Keep a city dot at the edge on a narrow screen');
-  assert.equal(responsivePlacement(900, -36).x, -11, 'Let the card clip at its anchor on a wide screen');
-  assert(responsivePlacement(900, -80).tailAngle !== undefined,
-    'Use the measured width to switch to a wide-screen edge circle as soon as the card leaves the map');
+  for (const width of [320, 1024]) {
+    for (const level of ['city', 'province']) {
+      const placeWebCard = offset => placeFuelMapLabels({
+        labels: [screenLabel('edge', 25, 180, { width: 130 })], viewport: { ...mobileFrame, width },
+        projectPoint: ([x, y]) => [x + offset, -y], level, selected: null, sizes: mobileSizes,
+        hasLocationControl: true, hasZoomControl: true, collisionHidden: new Set(),
+      }).get('edge');
+      const card = placeWebCard(-36);
+      assert.equal(card.width, 110, 'Use the measured card width in the web layout');
+      assert.equal(card.x, -11, 'Let the web card clip at its anchor at any viewport width');
+      assert.equal(card.leader, undefined);
+      assert(placeWebCard(-80).tailAngle !== undefined, 'Show a web edge circle once the measured card leaves the map');
+    }
+  }
 
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
   const hiddenCaviteCards = new Set();
