@@ -42,7 +42,8 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   if (!item) return null;
   const { status, title } = item.article;
   const publicationDate = newsDate(item.publishedAtUtc);
-  const headline = status === 'confirmed' ? title.replace(/^\s*confirmed\s*:\s*/i, '') || title : title;
+  const statusPrefix = status === 'forecast' ? /^\s*forecast\s*:\s*/i : /^\s*confirmed\s*:\s*/i;
+  const headline = status === 'general' ? title : title.replace(statusPrefix, '') || title;
   return <View style={[styles.strip, { paddingRight: headerInset }]}>
     <View style={[styles.label, { width: labelWidth, paddingLeft: headerInset }]}>
       <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(status)}</ThemedText>

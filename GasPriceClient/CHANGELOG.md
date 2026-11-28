@@ -14,6 +14,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Remove the repeated “Forecast:” prefix from headlines beside the FORECAST label in the news ticker.
 - Use the desktop fuel map layout in mobile browsers, with geographically anchored cards, collision dots, and circular edge markers.
 - Align iOS and Android fuel map card sizing and basemap styling with the web.
 - Use the same map-edge spacing for desktop city circles on all four sides.
