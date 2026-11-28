@@ -1,7 +1,7 @@
 import { MapDataCache, MapRequestFailure, mapCache, priceRequestInterval } from './cache';
 import { areaBoundaries } from './area-boundaries';
-import { MAX_DETAIL_CITIES } from './geometry';
-import { mapLevel, visibleAreas } from './hierarchy';
+import { intersects, MAX_DETAIL_CITIES } from './geometry';
+import { fuelCardAreas, mapLevel, visibleAreas } from './hierarchy';
 import type { CityPrices, MapSnapshot, Viewport } from './types';
 
 const movingViewportInterval = 100;
@@ -195,7 +195,8 @@ export class MapController {
     const members = index && viewport ? visibleAreas(index, viewport).flatMap(area => area.members) : [];
     const due = this.retryAt || (this.authenticated && viewport ? this.cache.nextPriceRefreshAt(members) : Infinity);
     // Hide expired prices on time, even if backoff defers the next network attempt.
-    const deadline = Math.min(due, this.authenticated ? this.cache.nextPriceExpiry(members) : Infinity);
+    const cardMembers = index && viewport ? fuelCardAreas(index, viewport).flatMap(area => area.members) : [];
+    const deadline = Math.min(due, this.authenticated ? this.cache.nextPriceExpiry(cardMembers) : Infinity);
     if (!Number.isFinite(deadline)) return;
     this.expiryTimer = setTimeout(() => {
       this.publish();
@@ -224,8 +225,8 @@ export class MapController {
     const cities = viewport ? this.cache.cities(viewport, true) : [];
     const level = viewport && this.cache.index ? mapLevel(this.cache.index, viewport) : 'country';
     const detail = level === 'city' && candidates.length <= MAX_DETAIL_CITIES;
-    const areas = viewport && this.cache.index ? visibleAreas(this.cache.index, viewport) : [];
-    const members = areas.flatMap(area => area.members);
+    const cardAreas = viewport && this.cache.index ? fuelCardAreas(this.cache.index, viewport) : [];
+    const areas = viewport ? cardAreas.filter(area => intersects(area.bbox, viewport.bounds)) : [];
     const selected = areas.find(area => area.id === this.selected);
     const outlines = this.cache.index && areaBoundaries(level, this.cache.index.version);
     const features = outlines
@@ -236,10 +237,13 @@ export class MapController {
     const pendingPriceIds = new Set<string>();
     if (this.authenticated) {
       const canLoad = this.active && (this.moving || Date.now() >= this.retryAt);
-      for (const city of members) {
-        const price = this.cache.price(city.id);
-        if (price) prices.set(city.id, price);
-        else if (canLoad && this.cache.canLoadPrice(city.id)) pendingPriceIds.add(city.id);
+      for (const area of cardAreas) {
+        const canLoadArea = canLoad && viewport && intersects(area.bbox, viewport.bounds);
+        for (const city of area.members) {
+          const price = this.cache.price(city.id);
+          if (price) prices.set(city.id, price);
+          else if (canLoadArea && this.cache.canLoadPrice(city.id)) pendingPriceIds.add(city.id);
+        }
       }
     }
     this.update({ index: this.cache.index, viewport, cities, detail,

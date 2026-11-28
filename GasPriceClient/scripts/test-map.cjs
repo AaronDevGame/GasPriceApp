@@ -826,6 +826,53 @@ function lifecycle(h, initial = {}) {
   assert(geometry.containsFeature(caviteCityGeometry, caviteLabel.labelPoint));
   assert(caviteLabel.labelPoint[0] >= peninsula.bounds[0], 'Anchor the Cavite City card on the peninsula near Kawit');
   assert.deepEqual(caviteLabel.center, caviteLabel.labelPoint, 'Center card taps on the peninsula also');
+
+  const muntinlupa = index.cities.find(city => city.name === 'City of Muntinlupa');
+  const rightEdgeFrame = ([lng, lat], width, gap, zoom) => {
+    const pixelsPerDegree = 256 * 2 ** zoom / 360;
+    const east = lng - (width / 2 + gap) / pixelsPerDegree;
+    return { bounds: [east - 960 / pixelsPerDegree, lat - 0.04, east, lat + 0.04], width: 960, height: 600, zoom };
+  };
+  const fadeHarness = harness();
+  const fadeLabels = fadeHarness.load('labels').mapLabels;
+  const edgeSelections = [];
+  const fadeUI = lifecycle(fadeHarness, { onLocationChange: (_location, cityId) => edgeSelections.push(cityId) });
+  await fadeUI.settle();
+  const fadeController = fadeUI.controllers[0];
+  await fadeHarness.cache.loadPrices([muntinlupa]);
+  for (const [selected, width] of [[muntinlupa.id, 134], [null, 100]]) {
+    let previousOpacity = 1;
+    let previousScale = 1;
+    for (const gap of [selected ? 12 : 30, 65, 95, 97]) {
+      const frame = rightEdgeFrame(muntinlupa.labelPoint, width, gap, 12);
+      assert(!geometry.intersects(muntinlupa.bbox, frame.bounds), 'Muntinlupa has already left the map');
+      fadeController.idle(frame);
+      const label = fadeLabels(fadeController.snapshot, selected).find(label => label.id === muntinlupa.id);
+      assert.equal(label.priceRows.length, 2, 'Keep cached prices throughout the edge transition');
+      const circle = placeDesktopCityLabels([{ ...label, width }], frame, point => geometry.project(point, frame),
+        cityLabelControls(frame, true, true)).get(muntinlupa.id);
+      if (gap > 96) {
+        assert.equal(circle, undefined, 'Remove the circle once the card exceeds the fade distance');
+        continue;
+      }
+      assert(circle?.tailAngle !== undefined, 'Keep the circle after the geographic bounds leave');
+      assert(circle.opacity < previousOpacity && circle.scale < previousScale, 'Fade and shrink with card distance');
+      previousOpacity = circle.opacity;
+      previousScale = circle.scale;
+    }
+    assert(previousOpacity < 0.001 && Math.abs(previousScale * 60 - 48) < 0.01, 'Approach the target opacity and size');
+  }
+  fadeController.idle(rightEdgeFrame(muntinlupa.labelPoint, 100, 48, 12));
+  await fadeUI.settle();
+  fadeUI.camera().props.onSelect(muntinlupa.id);
+  assert.deepEqual(edgeSelections, [muntinlupa.id], 'Tapping an edge circle can still select the offscreen city');
+  fadeUI.dispose();
+  const caviteEdgeFrame = rightEdgeFrame(caviteLabel.labelPoint, caviteLabel.width, 48, 15);
+  const caviteEdgeSnapshot = { ...noReportSnapshot, index: { ...index, cities: [caviteCity] }, viewport: caviteEdgeFrame };
+  const [caviteEdge] = placeLabels(caviteEdgeSnapshot, caviteCity.id);
+  assert(caviteEdge?.position.tailAngle !== undefined, 'Use the peninsula card to place the Cavite City edge circle');
+  assert(Math.abs(caviteEdge.position.opacity - 0.5) < 0.001, 'Fade Cavite City based on the peninsula card distance');
+
   const [noReport] = placeLabels({ ...imusSnapshot, prices: new Map([[imus.id,
     { ...imusPrices, status: 'unavailable', gasoline: null, diesel: null }]]) }, imus.id);
   assert.equal(noReport.pending, false, 'A confirmed empty report has no skeleton');

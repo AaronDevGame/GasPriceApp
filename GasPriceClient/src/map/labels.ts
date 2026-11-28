@@ -1,5 +1,5 @@
 import { boundsCenter, project } from './geometry';
-import { areaPrices, mapLevel, visibleAreas } from './hierarchy';
+import { areaPrices, fuelCardAreas, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
 import { cityPinSize } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
@@ -57,11 +57,8 @@ type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number; 
 type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; scale?: number; pin?: boolean };
 const cardInset = 8;
 const edgeMarkerInset = 4;
-const maxOffscreenCardDistance = 96;
 const labelGap = 8;
 const edgeMarkerFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
-// Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
-const caviteCityLabelPoint: Point = [120.898, 14.481];
 function clampMarkerCenter([x, y]: Point, viewport: LabelSize, footprint: number): Point {
   const inset = edgeMarkerInset + footprint / 2;
   return [
@@ -111,11 +108,8 @@ function overlapsLabel(x: number, y: number, width: number, height: number, plac
 }
 export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint: (point: Point) => Point | null,
   placed: readonly LabelRectangle[]): LabelPosition | null {
-  const { width, height, bounds, labelPoint } = label;
+  const { width, height, labelPoint } = label;
   if (viewport.width <= 0 || viewport.height <= 0) return null;
-  const nw = projectPoint([bounds[0], bounds[3]]);
-  const se = projectPoint([bounds[2], bounds[1]]);
-  if (!nw || !se || nw[0] > viewport.width || se[0] < 0 || nw[1] > viewport.height || se[1] < 0) return null;
   const preferred = projectPoint(labelPoint);
   if (!preferred) return null;
 
@@ -233,7 +227,7 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
   if (!viewport) return [];
   if (!snapshot.index) return [];
   const level = mapLevel(snapshot.index, viewport);
-  const areas = visibleAreas(snapshot.index, viewport);
+  const areas = fuelCardAreas(snapshot.index, viewport);
   const sorted = areas.map(area => {
     const price = areaPrices(area, snapshot);
     const pending = !price.gasoline && !price.diesel && area.members.some(city => snapshot.pendingPriceIds.has(city.id));
@@ -270,9 +264,9 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
       ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
     const width = Math.min(viewport.width - 16, pending ? contentWidth + 18 : Math.max(130, contentWidth + 18));
-    const peninsula = area.id === '0402105000' ? caviteCityLabelPoint : undefined;
+    const pointOverride = fuelCardPointOverride(area);
     return { id: area.id, priceRows, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
-      center: peninsula ?? boundsCenter(area.bbox), labelPoint: peninsula ?? area.labelPoint, bounds: area.bbox, width };
+      center: pointOverride ?? boundsCenter(area.bbox), labelPoint: pointOverride ?? area.labelPoint, bounds: area.bbox, width };
   });
 }
 

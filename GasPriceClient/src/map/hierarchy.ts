@@ -1,5 +1,5 @@
-import { boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET } from './geometry';
-import type { Bounds, City, CityPrices, GeographicIndex, MapSnapshot, PriceRange, Viewport } from './types';
+import { boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project } from './geometry';
+import type { Bounds, City, CityPrices, GeographicIndex, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
@@ -69,6 +69,22 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
 }
 export function visibleAreas(index: GeographicIndex, viewport: Viewport) {
   return mapAreas(index, mapLevel(index, viewport)).filter(area => intersects(area.bbox, viewport.bounds));
+}
+export const maxOffscreenCardDistance = 96;
+// Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
+const caviteCityLabelPoint: Point = [120.898, 14.481];
+export const fuelCardPointOverride = (area: MapArea) => area.id === '0402105000' ? caviteCityLabelPoint : undefined;
+export function fuelCardAreas(index: GeographicIndex, viewport: Viewport) {
+  // Keep candidates around the viewport until their measured cards can finish fading.
+  // The vertical allowance also covers wrapped text in short map layouts.
+  const horizontal = viewport.width / 2 + maxOffscreenCardDistance;
+  const vertical = Math.max(96, viewport.height / 2) + maxOffscreenCardDistance;
+  return mapAreas(index, mapLevel(index, viewport)).filter(area => {
+    if (intersects(area.bbox, viewport.bounds)) return true;
+    const [x, y] = project(fuelCardPointOverride(area) ?? area.labelPoint, viewport);
+    return x >= -horizontal && x <= viewport.width + horizontal &&
+      y >= -vertical && y <= viewport.height + vertical;
+  });
 }
 export function areaPrices(area: MapArea, snapshot: Pick<MapSnapshot, 'prices'>) {
   const reports = area.members.map(city => snapshot.prices.get(city.id))

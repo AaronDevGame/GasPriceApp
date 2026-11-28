@@ -10,7 +10,7 @@ import { MapController } from './controller';
 import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
-import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel, visibleAreas } from './hierarchy';
+import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, inBox } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -151,7 +151,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     setZoomCommand(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
-    const area = visibleAreas(snapshot.index, snapshot.viewport).find(value => value.id === id);
+    const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
     if (!area || !authenticated) return;
     const city = !area.id.includes(':') ? area.members[0] : undefined;
     const known = locationForMapArea(area, locations);
