@@ -121,9 +121,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   [snapshot.index, locationCity, locationProvince]);
   const userCity = userLocation?.city;
   const userProvince = userLocation?.province;
-  const userAreaBounds = useMemo(() => snapshot.index && userCity && userProvince
-    ? mapAreaForLocation(snapshot.index, { city: userCity, province: userProvince })?.bbox : undefined,
+  const userArea = useMemo(() => snapshot.index && userCity && userProvince
+    ? mapAreaForLocation(snapshot.index, { city: userCity, province: userProvince }) : undefined,
     [snapshot.index, userCity, userProvince]);
+  const userAreaBounds = userArea?.bbox;
   const latitude = userCoordinates?.latitude;
   const longitude = userCoordinates?.longitude;
   const indexBounds = snapshot.index?.bbox;
@@ -135,13 +136,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const locationPoint: Point | null = locationFocus && (locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
     : [locationFocus.longitude, locationFocus.latitude]);
   const blocked = locationPermission === 'blocked';
-  const locationActive = !blocked && !!(locationPoint && viewport && inBox(locationPoint, viewport.bounds));
   const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
   const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
+  const browsingOtherArea = selected !== null && selected !== userArea?.id;
+  const locationActive = !blocked && !browsingOtherArea && !!(locationPoint && viewport && inBox(locationPoint, viewport.bounds));
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
