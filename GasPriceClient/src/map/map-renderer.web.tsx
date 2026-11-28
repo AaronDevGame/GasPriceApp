@@ -63,6 +63,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
+        private collisionHiddenCityCards = new Set<string>();
         private frame: number | undefined;
         private selected: string | null = null;
         private cities = false;
@@ -165,7 +166,10 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             nextCards.set(label.id, { label, positioner, button: card, name, tail, leader, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
-            if (!nextCards.has(id)) card.positioner.remove();
+            if (!nextCards.has(id)) {
+              this.collisionHiddenCityCards.delete(id);
+              card.positioner.remove();
+            }
           }
           this.cards = nextCards;
           this.draw();
@@ -223,7 +227,10 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
           if (this.cities && !mobile) {
             const labels = [...this.cards.values()].map(({ label, measured }) =>
               measured ? { ...label, width: measured.width, height: measured.height } : label);
-            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, controls);
+            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, controls,
+              this.collisionHiddenCityCards, this.selected);
+          } else {
+            this.collisionHiddenCityCards.clear();
           }
           const placed: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
@@ -264,6 +271,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
         onRemove() {
           if (this.frame !== undefined) cancelAnimationFrame(this.frame);
           this.frame = undefined;
+          this.collisionHiddenCityCards.clear();
           this.root.remove();
         }
       }

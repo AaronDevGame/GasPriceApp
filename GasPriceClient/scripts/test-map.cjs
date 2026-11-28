@@ -614,9 +614,10 @@ function lifecycle(h, initial = {}) {
   assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
 
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
+  const hiddenCaviteCards = new Set();
   const placeCavite = frame => {
     const labels = mapLabels({ ...noReportSnapshot, viewport: frame }, null);
-    const positions = placeDesktopCityLabels(labels, frame, point => geometry.project(point, frame), []);
+    const positions = placeDesktopCityLabels(labels, frame, point => geometry.project(point, frame), [], hiddenCaviteCards);
     return labels.filter(label => positions.has(label.id)).map(label => ({ ...label, position: positions.get(label.id) }));
   };
   for (const [west, south, atEdge, circular] of [
@@ -637,7 +638,11 @@ function lifecycle(h, initial = {}) {
     assert.equal(kawit.position.tailAngle !== undefined, circular);
     if (!circular) {
       assert(!cards.some(card => card.name === 'Noveleta'), 'Keep Noveleta hidden while Kawit’s full card crosses the edge');
+    } else {
+      assert(!cards.some(card => card.name === 'Noveleta'), 'Keep the clipped Noveleta card hidden after Kawit becomes a circle');
     }
+    assert(cards.some(card => card.name === 'Rosario' && card.position.tailAngle === undefined),
+      'Keep Rosario’s card visible throughout Kawit’s edge transition');
     for (const card of cards) {
       assert.equal(card.coverage, 'No recent report');
       if (card.position.tailAngle !== undefined) continue;
@@ -651,6 +656,20 @@ function lifecycle(h, initial = {}) {
     'Show both city cards again after zoom gives them room');
 
   const desktop = { width: 480, height: 500 };
+  const binan = screenLabel('binan', 80, 40, { width: 100, height: 46 });
+  const carmona = screenLabel('carmona', 184, 55, { width: 100, height: 46 });
+  const hiddenCarmonaCards = new Set();
+  const panCarmona = (dx, dy) => placeDesktopCityLabels([binan, carmona], desktop,
+    ([x, y]) => [x + dx, -y + dy], [], hiddenCarmonaCards);
+  assert(!panCarmona(0, 0).has('carmona'), 'Biñan initially overlaps Carmona');
+  const clippedCarmona = panCarmona(0, -66);
+  assert(clippedCarmona.get('binan')?.tailAngle !== undefined, 'Biñan still becomes a circle at the edge');
+  assert(!clippedCarmona.has('carmona'), 'Do not show a sliver of Carmona even when the full cards no longer collide');
+  assert(panCarmona(0, -79).get('carmona')?.tailAngle !== undefined, 'Show Carmona’s circle once its card is offscreen');
+  assert(!panCarmona(0, -66).has('carmona'), 'Keep Carmona’s full card hidden while it is clipped on the return pan');
+  assert.equal(panCarmona(-131, 0).get('carmona')?.x, 53, 'Show Carmona when it can fit without a collision');
+  assert.equal(panCarmona(-145, 0).get('carmona')?.x, 39, 'Let the visible Carmona card slide past the edge');
+
   const mendez = screenLabel('mendez', -65, 220, {
     width: 130, height: 46, bounds: [-100, -270, 30, -170], priceRows: [],
   });

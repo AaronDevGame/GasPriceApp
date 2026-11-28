@@ -78,6 +78,11 @@ function cardIsVisible({ x, y, width, height }: LabelRectangle, viewport: LabelS
     y + height / 2 > 0 && y - height / 2 < viewport.height;
 }
 
+function cardFitsViewport({ x, y, width, height }: LabelRectangle, viewport: LabelSize) {
+  return x - width / 2 >= 0 && x + width / 2 <= viewport.width &&
+    y - height / 2 >= 0 && y + height / 2 <= viewport.height;
+}
+
 export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   viewport: LabelSize): EdgeLabelPosition | undefined {
   if (cardIsVisible(position, viewport)) return;
@@ -120,7 +125,8 @@ export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint
 }
 
 export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: LabelSize,
-  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[]) {
+  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[],
+  collisionHidden = new Set<string>(), selected: string | null = null) {
   const positions = new Map<string, LabelPosition>();
   const cards: LabelRectangle[] = [];
   const circles: { label: MapLabel; position: LabelPosition }[] = [];
@@ -129,10 +135,17 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
     if (!position) continue;
     if (position.tailAngle !== undefined) {
       circles.push({ label, position });
-    } else if (!overlapsLabel(position.x, position.y, position.width, position.height, cards)) {
-      positions.set(label.id, position);
-      cards.push(position);
+      continue;
     }
+    if (overlapsLabel(position.x, position.y, position.width, position.height, cards)) {
+      collisionHidden.add(label.id);
+      continue;
+    }
+    // Let shown cards slide out, but wait for room before revealing a collision-hidden card.
+    if (label.id !== selected && collisionHidden.has(label.id) && !cardFitsViewport(position, viewport)) continue;
+    collisionHidden.delete(label.id);
+    positions.set(label.id, position);
+    cards.push(position);
   }
 
   const footprint = edgeMarkerFootprint;
