@@ -1,9 +1,11 @@
 import { MobileHeader } from '@/components/mobile-header';
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
+import { isAppForeground } from '@/auth/foreground';
 import { errorMessage } from '@/auth/http';
 import { StationLogo, stationBrand } from '@/components/station-brand';
 import { ThemedText } from '@/components/themed-text';
@@ -11,19 +13,24 @@ import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
 import { AppFooter } from '@/components/app-footer';
 import { ThemedView } from '@/components/themed-view';
 import { getFuelAdjustments, type FuelAdjustment, type FuelAdjustmentFeed } from '@/fuel/api';
+import { estimatedAdjustmentWeek } from '@/fuel/weekly-adjustment-estimate';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
+import { getNewsPage, type NewsItem } from '@/news/api';
+import { useNewsClock } from '@/news/use-news-clock';
 
 function dateLabel(value: string) {
   return new Date(`${value}T00:00:00`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function weekLabel(start: string, end: string) {
+function weekLabel(start: string, end: string, estimated = false) {
   const startDate = new Date(`${start}T00:00:00`);
   const endDate = new Date(`${end}T00:00:00`);
   const startOptions: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-  if (startDate.getFullYear() !== endDate.getFullYear()) startOptions.year = 'numeric';
-  return `${startDate.toLocaleDateString('en-PH', startOptions)} – ${dateLabel(end)}`;
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  if (!sameYear) startOptions.year = 'numeric';
+  const endLabel = estimated && sameYear ? endDate.toLocaleDateString('en-PH', startOptions) : dateLabel(end);
+  return `${startDate.toLocaleDateString('en-PH', startOptions)} – ${endLabel}`;
 }
 
 function Change({ label, amount }: { label: string; amount: number | null }) {
@@ -39,13 +46,17 @@ function Change({ label, amount }: { label: string; amount: number | null }) {
   </View>;
 }
 
-function AdjustmentCard({ item }: { item: FuelAdjustment }) {
-  const brand = stationBrand(item.oilCompany);
+type Adjustment = Pick<FuelAdjustment, 'effectiveDatePhilippines' | 'gasolineChangePerLiter' |
+  'dieselChangePerLiter' | 'keroseneChangePerLiter'> & { oilCompany: string | null; sourceUrl?: string };
+
+function AdjustmentCard({ item, estimated = false }: { item: Adjustment; estimated?: boolean }) {
+  const brand = item.oilCompany ? stationBrand(item.oilCompany) : null;
+  const { sourceUrl } = item;
   return <ThemedView type="backgroundElement" style={styles.card}>
     <View style={styles.cardHeader}>
       <View style={styles.brand}>
-        <StationLogo name={brand.name} logo={brand.logo} />
-        <ThemedText style={styles.company}>{brand.name}</ThemedText>
+        {brand && <StationLogo name={brand.name} logo={brand.logo} />}
+        <ThemedText style={styles.company}>{brand?.name ?? 'Nationwide adjustment'}</ThemedText>
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={styles.effectiveDate}>Effective {dateLabel(item.effectiveDatePhilippines)}</ThemedText>
     </View>
@@ -54,9 +65,9 @@ function AdjustmentCard({ item }: { item: FuelAdjustment }) {
       <Change label="Diesel" amount={item.dieselChangePerLiter} />
       <Change label="Kerosene" amount={item.keroseneChangePerLiter} />
     </View>
-    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.sourceUrl)} style={styles.sourceLink}>
-      <ThemedText type="smallBold" style={styles.accent}>View source notice ↗</ThemedText>
-    </Pressable>
+    {sourceUrl && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(sourceUrl)} style={styles.sourceLink}>
+      <ThemedText type="smallBold" style={styles.accent}>{estimated ? 'View confirmed source ↗' : 'View source notice ↗'}</ThemedText>
+    </Pressable>}
   </ThemedView>;
 }
 
@@ -64,11 +75,15 @@ export default function WeeklyChangesScreen() {
   const { session, loading: authLoading, error: authError } = useAuth();
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const focused = useIsFocused();
+  const now = useNewsClock();
   const [feed, setFeed] = useState<FuelAdjustmentFeed | null>(null);
+  const [news, setNews] = useState<NewsItem[]>([]);
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pending = useRef<Promise<void> | null>(null);
   const weekScroll = useRef<ScrollView>(null);
   const weekViewportWidth = useRef(0);
   const weekTabLayouts = useRef<Record<string, { x: number; width: number }>>({});
@@ -76,32 +91,53 @@ export default function WeeklyChangesScreen() {
   const [cardEntrance] = useState(() => new Animated.Value(1));
   const authenticated = session?.state === 'authenticated';
 
-  const load = useCallback(async (refresh = false) => {
-    if (!authenticated) return;
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try { setFeed(await getFuelAdjustments()); }
-    catch (failure) { setError(errorMessage(failure)); }
-    finally { setLoading(false); setRefreshing(false); }
+  const load = useCallback(() => {
+    if (!authenticated || pending.current) return pending.current ?? Promise.resolve();
+    const request = Promise.allSettled([getFuelAdjustments(), getNewsPage()]).then(([official, headlines]) => {
+      if (pending.current !== request) return;
+      pending.current = null;
+      if (official.status === 'fulfilled') {
+        setFeed(official.value);
+        setError(null);
+      } else setError(errorMessage(official.reason));
+      if (headlines.status === 'fulfilled') setNews(headlines.value.items);
+      setLoading(false);
+      setRefreshing(false);
+    });
+    pending.current = request;
+    return request;
   }, [authenticated]);
+  const refresh = () => {
+    setRefreshing(true);
+    return load();
+  };
 
   useEffect(() => {
-    if (!authenticated) return;
-    let active = true;
-    void getFuelAdjustments().then(
-      result => { if (active) setFeed(result); },
-      failure => { if (active) setError(errorMessage(failure)); },
-    ).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [authenticated]);
+    if (focused) void load();
+  }, [focused, load]);
+  useEffect(() => () => { pending.current = null; }, [authenticated]);
 
   useForegroundRefresh(() => {
-    if (authenticated && !loading && !refreshing) void load(true);
+    if (authenticated && focused && !loading) void refresh();
   });
 
-  const availableWeeks = feed?.groups ?? [];
+  const officialWeeks = authenticated ? feed?.groups ?? [] : [];
+  const estimate = authenticated && feed ? estimatedAdjustmentWeek(officialWeeks, news, now) : null;
+  const estimateStart = estimate?.weekStart;
+  const availableWeeks = estimate ? [estimate, ...officialWeeks] : officialWeeks;
   const activeWeek = availableWeeks.find(week => week.weekStart === selectedWeek) ?? availableWeeks[0];
+  const showingEstimate = activeWeek && 'cards' in activeWeek;
+  const activeCards = showingEstimate ? [...activeWeek.cards].map(([oilCompany, changes]) => ({
+    id: oilCompany ?? 'nationwide', oilCompany, effectiveDatePhilippines: activeWeek.weekStart,
+    gasolineChangePerLiter: changes.gasoline ?? null, dieselChangePerLiter: changes.diesel ?? null,
+    keroseneChangePerLiter: changes.kerosene ?? null, sourceUrl: activeWeek.sourceUrl,
+  })) : activeWeek?.adjustments ?? [];
+
+  useEffect(() => {
+    if (!estimateStart || !focused) return;
+    const timer = setInterval(() => { if (isAppForeground()) void load(); }, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [estimateStart, focused, load]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || availableWeeks.length === 0) return;
@@ -161,7 +197,7 @@ export default function WeeklyChangesScreen() {
     if (tab) {
       weekScroll.current?.scrollTo({ x: Math.max(0, tab.x + tab.width / 2 - weekViewportWidth.current / 2), animated: true });
     }
-    if (weekStart === activeWeek.weekStart) return;
+    if (weekStart === activeWeek?.weekStart) return;
     cardEntrance.stopAnimation();
     cardEntrance.setValue(0);
     setSelectedWeek(weekStart);
@@ -176,7 +212,7 @@ export default function WeeklyChangesScreen() {
   return <ThemedView style={styles.page}>
     <SafeAreaView style={styles.safe}>
       <RefreshableScrollView contentContainerStyle={styles.scroll}
-        refreshing={refreshing} onRefresh={() => load(true)}
+        refreshing={refreshing} onRefresh={refresh}
         refreshEnabled={authenticated && !loading}
       >
         <View style={styles.content}>
@@ -189,35 +225,41 @@ export default function WeeklyChangesScreen() {
           {authLoading || (authenticated && loading) ? <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Loading weekly changes…</ThemedText></View> : null}
           {!authenticated && !authLoading && <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Open Fuel Prices and tap Reconnect.'}</ThemedText>}
           {error && <ThemedText accessibilityRole="alert">{error} {Platform.OS === 'web' ? 'Pull down on a touch screen or reload this page to try again.' : 'Pull down to try again.'}</ThemedText>}
-          {authenticated && !loading && !error && feed?.groups.length === 0 && <ThemedView type="backgroundElement" style={styles.card}>
+          {authenticated && !loading && !error && feed && availableWeeks.length === 0 && <ThemedView type="backgroundElement" style={styles.card}>
             <ThemedText style={styles.company}>No weekly changes yet</ThemedText>
             <ThemedText>Changes will appear here when a DOE notice has been imported.</ThemedText>
           </ThemedView>}
-          {availableWeeks.length > 0 && <View style={styles.week}>
+          {activeWeek && <View style={styles.week}>
             <ScrollView ref={weekScroll} id="adjustment-week-tabs" horizontal showsHorizontalScrollIndicator
               onLayout={event => { weekViewportWidth.current = event.nativeEvent.layout.width; }}
               contentContainerStyle={styles.weekTabs} accessibilityLabel="Adjustment weeks">
               {availableWeeks.map(week => {
                 const selected = week.weekStart === activeWeek.weekStart;
+                const estimated = 'cards' in week;
+                const label = weekLabel(week.weekStart, week.weekEnd, estimated);
                 return <Pressable key={week.weekStart} accessibilityRole="tab" accessibilityState={{ selected }}
-                  accessibilityLabel={weekLabel(week.weekStart, week.weekEnd)} onPress={() => {
+                  accessibilityLabel={estimated ? `${label} (estimate)` : label} onPress={() => {
                     if (!suppressWeekPress.current) selectWeek(week.weekStart);
                   }}
                   onLayout={event => { weekTabLayouts.current[week.weekStart] = event.nativeEvent.layout; }}
                   style={[styles.weekTab, { backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
                     selected && styles.selectedWeekTab]}>
                   <ThemedText type="smallBold" style={selected ? styles.selectedWeekTabText : undefined}>
-                    {weekLabel(week.weekStart, week.weekEnd)}
+                    {label}{estimated && <ThemedText themeColor="textSecondary" style={styles.estimateLabel}> (estimate)</ThemedText>}
                   </ThemedText>
                 </Pressable>;
               })}
             </ScrollView>
             <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
               transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
-              {activeWeek.adjustments.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}><AdjustmentCard item={item} /></View>)}
+              {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
+                <AdjustmentCard item={item} estimated={showingEstimate} />
+              </View>)}
             </Animated.View>
           </View>}
-          <ThemedText type="small" themeColor="textSecondary">Based on DOE notices. These are changes per liter, not current pump prices.</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">{showingEstimate
+            ? 'Changes per liter from confirmed GasPriceApp News while the DOE company notice is pending.'
+            : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
         </View>
         <AppFooter />
       </RefreshableScrollView>
@@ -235,6 +277,7 @@ const styles = StyleSheet.create({
   weekTab: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 2, borderColor: 'transparent' },
   selectedWeekTab: { borderColor: '#76B4FF' },
   selectedWeekTabText: { color: '#76B4FF' },
+  estimateLabel: { fontSize: 12, lineHeight: 16 },
   card: { padding: 20, borderRadius: 14, gap: 16 },
   cardHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   brand: { flex: 1, minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: 10 },
