@@ -76,5 +76,5 @@ export function stationMarkers(view: Viewport | null, boundary?: Feature, cityBo
 export const stationClusterZoom = (zoom: number) => Math.min(MAX_ZOOM, zoom + 1.5);
 
 export function stationDirections(station: Station) {
-  return 'https://www.google.com/maps/dir/?api=1&destination=' + station.lat + ',' + station.lng;
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + station.lat + ',' + station.lng;
 }

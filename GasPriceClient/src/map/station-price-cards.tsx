@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { drivingRouteSummary, type DrivingRoute } from './driving-route';
 import { project } from './geometry';
 import { placeStationCards } from './station-card-layout';
-import { stationDirections, type StationMarker } from './stations';
+import { stationDirections, type Station, type StationMarker } from './stations';
 import { stationCard, stationPricesUnavailable, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
@@ -47,29 +48,56 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
   </View>;
 }
 
-export function StationPriceDetails({ station, pricing, close }: { station: StationMarker; pricing: StationPricing; close(): void }) {
+export type StationDirectionsState = { stationId: string } & (
+  { route: DrivingRoute; message?: never; loading?: never } |
+  { route?: never; message: string; loading?: boolean }
+);
+
+export function StationPriceDetails({ station, source, lookup, directions, getDirections, close }:
+  Pick<StationPricing, 'source' | 'lookup'> & {
+    station: StationMarker; directions: StationDirectionsState | null;
+    getDirections(station: Station): void; close(): void;
+  }) {
   return <View style={styles.details}>
     <View style={styles.detailsHeader}>
       <Text accessibilityRole="header" style={styles.detailsTitle}>
         {station.count > 1 ? `${station.count} fuel stations` : station.name}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close station prices" onPress={close} style={styles.action}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close station details" onPress={close} style={styles.action}>
         <Text style={styles.link}>Close</Text>
       </Pressable>
     </View>
     <ScrollView nestedScrollEnabled style={styles.detailsScroll} contentContainerStyle={styles.detailsContent}>
       {(station.members ?? [station]).map(member => {
-        const company = pricing.lookup(member.name);
+        const company = lookup(member.name);
+        const trip = directions?.stationId === member.id ? directions : null;
         return <View key={member.id} style={styles.detailsStation}>
           {station.count > 1 && <Text style={styles.detailsTitle}>{member.name}</Text>}
-          {company && pricing.source ? <>
-            <Text style={styles.grade}>{pricing.source.label} · {company.name} · ₱/L</Text>
+          {company && source ? <>
+            <Text style={styles.grade}>{source.label} · {company.name} · ₱/L</Text>
             <PriceRows rows={company.rows} />
-            <Pressable accessibilityRole="link" accessibilityLabel={`Get directions to ${member.name}`}
-              onPress={() => void Linking.openURL(stationDirections(member))} style={styles.action}>
-              <Text style={styles.link}>Get directions</Text>
-            </Pressable>
           </> : <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Get directions to ${member.name}`}
+            accessibilityState={{ disabled: trip?.loading }} disabled={trip?.loading}
+            onPress={() => getDirections(member)} style={styles.action}>
+            <Text style={styles.link}>Get directions</Text>
+          </Pressable>
+          {trip && <Text style={trip.route ? styles.trip : styles.grade} accessibilityLiveRegion="polite"
+            accessibilityRole={trip.message && !trip.loading ? 'alert' : undefined}>
+            {trip.route ? drivingRouteSummary(trip.route) : trip.message}
+          </Text>}
+          <Pressable accessibilityRole="link" accessibilityLabel={`Open ${member.name} in Google Maps`}
+            onPress={() => void Linking.openURL(stationDirections(member))} style={styles.action}>
+            <Text style={styles.link}>Open in Google Maps</Text>
+          </Pressable>
+          {trip?.route && <View style={styles.credits}>
+            <Text accessibilityRole="link" style={styles.grade} onPress={() => void Linking.openURL('https://www.geoapify.com/')}>
+              Powered by Geoapify
+            </Text>
+            <Text accessibilityRole="link" style={styles.grade} onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
+              © OpenStreetMap contributors
+            </Text>
+          </View>}
         </View>;
       })}
     </ScrollView>
@@ -93,4 +121,6 @@ const styles = StyleSheet.create({
   detailsStation: { gap: 3, paddingVertical: 4, borderTopWidth: 1, borderColor: '#465568' },
   action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   link: { color: '#8FC2FF', fontWeight: '600', fontSize: 13 },
+  trip: { color: '#F0F4FA', fontWeight: '600', fontSize: 13 },
+  credits: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
 });

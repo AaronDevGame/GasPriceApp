@@ -32,7 +32,7 @@ function harness(overrides = {}) {
     const exports = {}; modules.set(name, exports);
     const source = fs.readFileSync(path.join(root, 'src/map', name + '.ts'), 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    vm.runInNewContext(code, { exports, Date: Clock, Map, Set, Promise, URL, console, ...overrides.globals,
+    vm.runInNewContext(code, { exports, Date: Clock, Map, Set, Promise, URL, URLSearchParams, console, process: { env: {} }, ...overrides.globals,
       setTimeout: (fn, delay = 0) => { const key = ++id; timers.set(key, { fn, at: now + delay }); return key; }, clearTimeout: key => timers.delete(key),
       require: spec => {
         if (spec === './api') return { mapApi: api };
@@ -56,7 +56,7 @@ function harness(overrides = {}) {
   return { cache, calls, feed, Controller, load, flush, advance, timers, now: () => now };
 }
 // Exercise the actual map component lifecycle with its real cache/controller and fake camera/React.
-function lifecycle(h, initial = {}) {
+function lifecycle(h, initial = {}, requestLocation = async () => null) {
   const props = { active: true, ...initial }, cells = [], effects = [], visibility = new Set(), controllers = [];
   let cursor = 0, dirty = true, tree, focused = true, visible = true, handle, playerId = 1;
   const equal = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
@@ -75,7 +75,7 @@ function lifecycle(h, initial = {}) {
     const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src', file), 'utf8'), { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText;
-    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise, setTimeout, clearTimeout }); return exports;
+    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise, AbortController, setTimeout, clearTimeout }); return exports;
   }
   function requireModule(spec) {
     if (spec === 'react') return react;
@@ -93,6 +93,7 @@ function lifecycle(h, initial = {}) {
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
+    if (spec === '@/fuel/location') return { requestLocation };
     if (spec === '@/fuel/selection') return compile('fuel/selection.ts');
     return h.load(spec.replace('@/map/', '').replace('./', ''));
   }
@@ -209,6 +210,53 @@ function lifecycle(h, initial = {}) {
   assert(!statusText().includes('Updating map…'));
   assert(statusText().some(text => text.includes('Zoom or choose a level')));
   statusUI.dispose();
+
+  const routeRequests = [];
+  const routeHarness = harness({ globals: {
+    process: { env: { EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY: 'test-key' } },
+    fetch: (url, { signal }) => {
+      const result = deferred();
+      routeRequests.push({ url: new URL(url), signal, result });
+      return result.promise;
+    },
+  } });
+  const [lng, lat] = imus.labelPoint;
+  const station = { id: 'shell-test', name: 'Shell', count: 1, lat: lat + 0.01, lng };
+  const routeUI = lifecycle(routeHarness, {}, async () => ({ latitude: lat, longitude: lng }));
+  await routeUI.settle();
+  routeUI.camera().props.onIdle(viewport);
+  await routeUI.settle();
+  routeUI.camera().props.stationPricing.open(station);
+  await routeUI.settle();
+  const stationDetails = () => routeUI.nodes().find(node => node.type === 'StationPriceDetails').props;
+  const routePending = stationDetails().getDirections(station);
+  await routeUI.settle();
+  assert.equal(stationDetails().directions.loading, true);
+  const { url, result } = routeRequests[0];
+  assert.equal(url.searchParams.get('waypoints'), `${lat},${lng}|${station.lat},${station.lng}`);
+  assert.equal(url.searchParams.get('mode'), 'drive');
+  assert.equal(url.searchParams.get('units'), 'metric');
+  const routeResponse = { ok: true, json: async () => ({ features: [{
+    properties: { distance: 1234, time: 240 },
+    geometry: { type: 'MultiLineString', coordinates: [[[lng, lat], [lng + 0.001, lat], [lng, station.lat]]] },
+  }] }) };
+  result.resolve(routeResponse);
+  await routePending;
+  await routeUI.settle();
+  const route = routeUI.camera().props.route;
+  assert.equal(route.segments[0].length, 3, 'Send the road path to the map renderer');
+  assert.equal(routeHarness.load('driving-route').drivingRouteSummary(route), '1,234 m · Est. 4 min by car');
+  assert.equal(stationDetails().directions.route, route);
+  const oldRoute = stationDetails().getDirections(station);
+  await routeUI.settle();
+  stationDetails().close();
+  assert.equal(routeRequests[1].signal.aborted, true, 'Closing station details cancels the latest route lookup');
+  routeRequests[1].result.resolve(routeResponse);
+  await oldRoute;
+  await routeUI.settle();
+  assert.equal(routeUI.camera().props.route, undefined, 'A late response cannot restore a closed route');
+  routeUI.dispose();
+  console.log('PASS station directions request location, render the road path and trip summary, and discard closed routes');
 
   const dragGate = deferred();
   const panning = harness({ prices: (_version, ids, feed) => panning.calls.prices.length === 2 ? dragGate.promise.then(() => feed(ids)) : feed(ids) });

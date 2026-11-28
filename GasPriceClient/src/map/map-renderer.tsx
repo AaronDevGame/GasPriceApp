@@ -1,20 +1,21 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import MapView, { Marker, Polygon, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
+import { stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { hasStationPrices, showStationCards, stationPricesUnavailable } from './station-prices';
+import { hasStationPrices, showStationCards } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapBaseStyle } from './map-style';
+import { routeColor, routePadding } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -37,7 +38,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -53,6 +54,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const focusedZoom = useRef<MapRendererProps['zoomFocus']>(null);
   const focusedLocation = useRef<MapRendererProps['locationFocus']>(null);
   const focusedBounds = useRef<Bounds | null>(null);
+  const focusedRoute = useRef<MapRendererProps['route']>(undefined);
+  const routeSegments = useMemo(() => route?.segments.map(segment => segment.map(coordinate)), [route]);
   const [failure, setFailure] = useState(false);
   const bounds = useMemo(() => cameraBounds(index.bbox), [index]);
   const initialBounds = metroBounds ?? index.bbox;
@@ -153,6 +156,16 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     });
     return () => cancelAnimationFrame(frame);
   }, [ready, size, zoomFocus, active]);
+  useEffect(() => {
+    if (!route || !routeSegments) { focusedRoute.current = undefined; return; }
+    if (!ready || !size.width || active === false || focusedRoute.current === route) return;
+    const frame = requestAnimationFrame(() => {
+      map.current?.fitToCoordinates([coordinate(route.origin), coordinate(route.destination), ...routeSegments.flat()],
+        { edgePadding: routePadding, animated: true });
+      focusedRoute.current = route;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, size, active, route, routeSegments]);
   useEffect(() => () => { ++sequence.current; cancelLabelFrame(); }, [cancelLabelFrame]);
   useEffect(() => {
     if (ready) return;
@@ -178,10 +191,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const priceMode = !!stationPricing && !!stationView &&
     showStationCards(stations.length, stationView.zoom, stationPricing.atMyLocation);
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
-    if (station.count === 1) void Linking.openURL(stationDirections(station));
+    if (station.count === 1 || (priceMode && hasStationPrices(station, stationPricing))) stationPricing?.open(station);
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },
       zoom: stationClusterZoom(stationViewport?.zoom ?? 10) });
-  }, [stationViewport?.zoom]);
+  }, [priceMode, stationPricing, stationViewport?.zoom]);
   // Native Maps needs one overlay per separate island. Mount only the visible parts.
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
@@ -232,14 +245,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const canOpenPrices = priceMode && hasStationPrices(station, stationPricing);
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
-      title={priceMode || isCluster ? undefined : station.name}
-      description={priceMode || isCluster ? undefined : 'Get directions'}
-      accessibilityLabel={priceMode ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. ${canOpenPrices ? 'View prices' : stationPricesUnavailable}`
-        : isCluster ? station.count + ' fuel stations. Zoom in' : station.name}
+      accessibilityLabel={canOpenPrices ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. View prices`
+        : isCluster ? station.count + ' fuel stations. Zoom in' : `${station.name}. View station details`}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
-      tappable={!priceMode || canOpenPrices}
-      onPress={canOpenPrices ? () => stationPricing.open(station) : !priceMode && isCluster ? () => onStationPress(station) : undefined}
-      onCalloutPress={priceMode || isCluster ? undefined : () => onStationPress(station)}>
+      onPress={() => onStationPress(station)}>
       <View style={{ width, height }}>
         <Image source={stationPinImage(station.count)} style={{ width, height }} />
         {isCluster && <View style={styles.stationLabel}>
@@ -309,6 +318,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
+      {routeSegments?.map((segment, index) => <Polyline key={index} coordinates={segment}
+        strokeColor={routeColor} strokeWidth={5} zIndex={5} />)}
       {stationOverlays}
     </MapView>
     {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={stations} userPoint={userPoint}

@@ -9,15 +9,17 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { MapController } from './controller';
 import { mapCache } from './cache';
+import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
-import { StationPriceDetails } from './station-price-cards';
+import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
-import type { StationMarker } from './stations';
+import type { Station, StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, inBox } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
+import { requestLocation } from '@/fuel/location';
 import type { Coordinates, DoePriceLocation } from '@/fuel/api';
 import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './types';
 
@@ -62,6 +64,18 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [locationRequest, setLocationRequest] = useState<{ position?: Point }>({});
   const [showLocationNote, setShowLocationNote] = useState(false);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
+  const [directions, setDirections] = useState<StationDirectionsState | null>(null);
+  const directionsRequest = useRef<AbortController | null>(null);
+  const cancelDirections = useCallback(() => {
+    directionsRequest.current?.abort();
+    directionsRequest.current = null;
+  }, []);
+  useEffect(() => cancelDirections, [cancelDirections]);
+  const openStation = useCallback((station: StationMarker | null) => {
+    cancelDirections();
+    setDirections(null);
+    setStationDetails(station);
+  }, [cancelDirections]);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
   const refreshRequest = useRef<Promise<void> | null>(null);
@@ -81,8 +95,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [onForegroundRefreshChange]);
   const clearSelection = useCallback(() => {
     setMapSelection(null);
-    setStationDetails(null);
-  }, []);
+    openStation(null);
+  }, [openStation]);
   useEffect(() => {
     mapCache.setSession(authenticated ? String(session?.playerId ?? 'authenticated') : null);
     controller.current?.resetPriceRequests();
@@ -145,6 +159,46 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return inBox(point, indexBounds) ? point : null;
   }, [blocked, latitude, longitude, indexBounds]);
   const canLocate = !!userPoint;
+  const getDirections = async (station: Station) => {
+    cancelDirections();
+    if (!routingConfigured) {
+      setDirections({ stationId: station.id, message: 'In-app directions are unavailable in this build.' });
+      return;
+    }
+    const request = new AbortController();
+    directionsRequest.current = request;
+    setDirections({ stationId: station.id, loading: true, message: 'Getting driving directions…' });
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      let origin = userPoint;
+      if (!origin) {
+        const position = !blocked && (userCoordinates ?? await requestLocation());
+        if (directionsRequest.current !== request) return;
+        if (!position) {
+          setDirections({ stationId: station.id, message: 'Allow location access in your browser or device settings to get directions.' });
+          return;
+        }
+        origin = [position.longitude, position.latitude];
+        if (!indexBounds || !inBox(origin, indexBounds)) {
+          setDirections({ stationId: station.id, message: 'Your location is outside the Philippine map coverage.' });
+          return;
+        }
+      }
+      timeout = setTimeout(() => request.abort(), 15000);
+      const route = await fetchDrivingRoute(origin, [station.lng, station.lat], request.signal);
+      if (directionsRequest.current === request) setDirections({ stationId: station.id, route });
+    } catch {
+      if (directionsRequest.current === request) {
+        setDirections({ stationId: station.id, message: timeout === undefined
+          ? 'Your location is unavailable. Check Location Services and try again.'
+          : 'No driving route could be loaded. Try again or open Google Maps.' });
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (directionsRequest.current === request) directionsRequest.current = null;
+    }
+  };
+  const route: DrivingRoute | undefined = blocked ? undefined : directions?.route;
   const positionView = !!userPoint && locationRequest.position === userPoint;
   const cityBounds = positionView ? undefined : userArea?.bbox;
   const locationFocus = useMemo((): LocationFocus | null => userPoint && ({
@@ -186,14 +240,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
   const stationPricing = useMemo<StationPricing | undefined>(() => selected
-    ? { source: authenticated ? source : undefined, atMyLocation: positionView && !browsingOtherArea, lookup, open: setStationDetails }
-    : undefined, [selected, authenticated, source, positionView, browsingOtherArea, lookup]);
+    ? { source: authenticated ? source : undefined, atMyLocation: positionView && !browsingOtherArea, lookup, open: openStation }
+    : undefined, [selected, authenticated, source, positionView, browsingOtherArea, lookup, openStation]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
   const onSelect = useCallback((id: string) => {
     setZoomCommand(null);
-    setStationDetails(null);
+    openStation(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
     const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
@@ -206,7 +260,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId]);
+  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
@@ -223,7 +277,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         disabled={!snapshot.index || !snapshot.viewport}
         onPress={() => {
           if (!snapshot.index || !snapshot.viewport) return;
-          setStationDetails(null);
+          openStation(null);
           setZoomCommand({ location: locationFocus, focus: {
             zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
             ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
@@ -240,6 +294,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
       onPress={() => {
         if (!snapshot.index || !snapshot.viewport) return;
+        openStation(null);
         setMapSelection({ id: null, targetId });
         setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, snapshot.viewport, metroBounds) });
       }}>
@@ -262,7 +317,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert">{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
-      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint}
+      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         stationPricing={stationPricing}
         focusBounds={canLocate && target?.id === userArea?.id ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
@@ -297,8 +352,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My location</ThemedText>
         </Pressable>
       </View>}
-      {stationPricing && stationDetails && level === 'city' &&
-        <StationPriceDetails station={stationDetails} pricing={stationPricing} close={() => setStationDetails(null)} />}
+      {selected && stationDetails && (level === 'city' || directions) &&
+        <StationPriceDetails station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
+          getDirections={getDirections} close={() => openStation(null)} />}
     </View>
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
