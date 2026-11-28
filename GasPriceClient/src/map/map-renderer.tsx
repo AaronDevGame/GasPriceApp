@@ -182,24 +182,25 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
+  const contentSized = !!labelViewport && (level === 'city' || level === 'province');
   const mobile = level === 'city' && !!labelViewport;
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
-  const mobileSizes = new Map<string, { width: number; height: number }>();
+  const measuredSizes = new Map<string, { width: number; height: number }>();
   const toMeasure: { label: MapLabel; key: string }[] = [];
-  if (mobile) {
+  if (contentSized) {
     for (const label of candidates) {
       const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.pending]);
       const measured = measurements.get(label.id);
-      if (measured?.key === key) mobileSizes.set(label.id, { width: measured.width, height: measured.height });
+      if (measured?.key === key) measuredSizes.set(label.id, { width: measured.width, height: measured.height });
       else toMeasure.push({ label, key });
     }
   }
   const mobilePositions = mobile ? placeMobileCityLabels(candidates, labelViewport, point => project(point, labelViewport),
-    selected, mobileSizes, cityLabelControls(labelViewport, !!hasLocationControl, Platform.OS === 'android')) : undefined;
+    selected, measuredSizes, cityLabelControls(labelViewport, !!hasLocationControl, Platform.OS === 'android')) : undefined;
   const labels = mobilePositions ? candidates.flatMap(label => {
     const position = mobilePositions.get(label.id);
     return position ? [{ ...label, position: { ...position, atEdge: position.pin, tailAngle: undefined } }] : [];
-  }) : placeLabels(candidates, labelViewport);
+  }) : placeLabels(candidates.map(label => ({ ...label, ...measuredSizes.get(label.id) })), labelViewport);
   const cityCards = labels.filter(label => !label.position.atEdge).map(label => label.position);
   const stationOverlays = stations.map(station => {
     if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
@@ -245,14 +246,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
       : { fontSize: label.fontSize, lineHeight: label.fontSize + 4 }];
     return <>
-      <Text numberOfLines={mobile ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
-        mobile && styles.cityName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
+      <Text numberOfLines={contentSized && !edge ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
+        contentSized && !edge && styles.labelName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
       {!pending && <>
         {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
           {label.priceRows.map(({ fuel, text, edgeText }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
               <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />
-              <Text numberOfLines={mobile ? 1 : undefined} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
+              <Text numberOfLines={contentSized && !edge ? 1 : undefined} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
             </View>
           ))}
         </View>}
@@ -276,8 +277,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
       {toMeasure.map(({ label, key }) => <View key={key + label.id}
-        style={[styles.label, styles.cityCard, styles.measureCard, { maxWidth: size.width - 2 * cityCardInset },
-          label.pending && styles.loadingCityCard]}
+        style={[styles.label, styles.contentCard, styles.measureCard, { maxWidth: Math.max(0, size.width - 2 * cityCardInset) },
+          label.pending && styles.loadingCard]}
         onLayout={({ nativeEvent: { layout: { width, height } } }) => {
           setMeasurements(old => new Map(old).set(label.id, { key, width, height }));
         }}>
@@ -290,14 +291,15 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const edge = position.tailAngle !== undefined;
         const scale = edge ? position.scale ?? 1 : 1;
         const city = mobilePositions?.get(label.id);
+        const fullContentCard = contentSized && !edge;
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
         const pending = label.pending;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
         const leader = city?.leader;
-        const surfaceStyle = [styles.label, edge && styles.edgeLabel, city && styles.cityCard,
-          city && pending && styles.loadingCityCard, { width, height,
+        const surfaceStyle = [styles.label, edge && styles.edgeLabel, fullContentCard && styles.contentCard,
+          fullContentCard && pending && styles.loadingCard, { width, height,
             backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin];
         const contents = <>
           {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
@@ -345,11 +347,11 @@ const styles = StyleSheet.create({
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },
   label: { height: 46, paddingVertical: 5, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  cityCard: { paddingHorizontal: 8 },
+  contentCard: { paddingHorizontal: 8 },
   measurements: { opacity: 0 },
   measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
-  loadingCityCard: { paddingVertical: 3 },
-  cityName: { textAlign: 'center' },
+  loadingCard: { paddingVertical: 3 },
+  labelName: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
   cityLeader: { position: 'absolute', height: 2 },

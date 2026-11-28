@@ -14,6 +14,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Fit province and city fuel price cards to their content so cards with the same text have the same size across both views.
 - Keep desktop city dots anchored as offscreen city circles pass nearby.
 - Mute the map crosshair when another area is selected, even if the detected city is still visible.
 - Keep compact mobile city pins at their mapped positions when they overlap another pin or fuel card.

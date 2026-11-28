@@ -1,19 +1,19 @@
-.cityCard button {
+.contentCard button {
   width: max-content !important;
   min-width: min-content;
-  max-width: var(--city-card-max-width);
+  max-width: var(--content-card-max-width);
   height: auto !important;
   padding: 5px 8px !important;
 }
 
-.cityCard .cityName,
-.cityCard .cityStatus {
+.contentCard .labelName,
+.contentCard .labelStatus {
   max-width: 100%;
   white-space: pre-wrap !important;
   overflow-wrap: anywhere;
 }
 
-.cityCard button[aria-busy='true'] {
+.contentCard button[aria-busy='true'] {
   padding-block: 3px !important;
 }
 
@@ -60,7 +60,7 @@
   content: '';
 }
 
-.loadingMarker .cityName {
+.loadingMarker .labelName {
   position: relative;
 }
 
