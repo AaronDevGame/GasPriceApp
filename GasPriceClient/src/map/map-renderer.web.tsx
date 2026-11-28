@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
-import { stationPinAnchor, stationPinImage, stationPinLabel, stationPinSize } from './station-pin';
-import { stationDirections, stationMarkers } from './stations';
+import { stationPin, stationPinOverlaps } from './station-pin';
+import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -59,7 +59,8 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   compact.style.display = edge ? 'flex' : 'none';
   tail.style.display = edge ? 'block' : 'none';
 }
-function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void) {
+function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
+  onPlaceCards: (cards: LabelRectangle[], projectPoint: (point: Point) => Point | null) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
@@ -242,12 +243,14 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             }
           }
           const placed: LabelRectangle[] = [];
+          const cityCards: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
             const { label, positioner, priority, leader } = card;
             if (mobilePositions) {
               const position = mobilePositions.get(label.id);
               positioner.style.visibility = position ? 'visible' : 'hidden';
               if (!position) continue;
+              if (!position.pin) cityCards.push(position);
               setEdgeAppearance(card, false);
               positioner.className = position.pin ? classes.cityPin : classes.cityCard;
               positioner.style.zIndex = String((position.pin ? 1 : 2) * this.cards.size - priority);
@@ -268,12 +271,14 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (!desktopPositions && !position.atEdge) placed.push(position);
+              if (cities && !position.atEdge && !position.pin) cityCards.push(position);
               positioner.style.zIndex = String((position.pin ? 1 : edge ? 2 : position.atEdge ? 3 : 4) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
               setEdgeAppearance(card, edge);
             }
           }
+          onPlaceCards(cityCards, projectPoint);
         }
         onRemove() {
           if (this.frame !== undefined) cancelAnimationFrame(this.frame);
@@ -359,6 +364,12 @@ export default function MapRenderer(props: MapRendererProps) {
           cardPanFrame.current = requestAnimationFrame(pan);
         }
         latest.current.onSelect(label.id);
+      }, (cards, projectPoint) => {
+        for (const { marker, station } of markers.values()) {
+          const point = projectPoint([station.lng, station.lat]);
+          const visible = !point || !stationPinOverlaps(point, station.count, cards);
+          if (marker.getVisible() !== visible) marker.setVisible(visible);
+        }
       });
       labels.setMap(instance); overlay.current = labels;
       const readViewport = (): Viewport | undefined => {
@@ -378,14 +389,15 @@ export default function MapRenderer(props: MapRendererProps) {
           const existing = markers.get(station.id);
           if (existing && existing.station.count === station.count && existing.station.lat === station.lat &&
               existing.station.lng === station.lng && existing.station.name === station.name) continue;
+          const { image, width, height, anchor } = stationPin(station.count);
           const options: google.maps.MarkerOptions = {
             position: { lat: station.lat, lng: station.lng },
             title: station.count > 1 ? station.count + ' fuel stations' : station.name,
             icon: {
-              url: Asset.fromModule(stationPinImage(station.count)).uri,
-              scaledSize: new google.maps.Size(stationPinSize.width, stationPinSize.height),
-              anchor: new google.maps.Point(stationPinAnchor.x, stationPinAnchor.y),
-              labelOrigin: new google.maps.Point(stationPinLabel.x, stationPinLabel.y),
+              url: Asset.fromModule(image).uri,
+              scaledSize: new google.maps.Size(width, height),
+              anchor: new google.maps.Point(anchor.x, anchor.y),
+              labelOrigin: new google.maps.Point(width / 2, height / 2),
             },
             label: station.count > 1
               ? { text: String(station.count), color: '#fff', fontSize: '10px', fontWeight: '700' }
@@ -404,7 +416,7 @@ export default function MapRenderer(props: MapRendererProps) {
             if (current.count > 1) {
               info.close();
               instance.setCenter({ lat: current.lat, lng: current.lng });
-              instance.setZoom(Math.min(15, (instance.getZoom() ?? 10) + 2));
+              instance.setZoom(stationClusterZoom(instance.getZoom() ?? 10));
               return;
             }
             const link = document.createElement('a');
@@ -445,6 +457,7 @@ export default function MapRenderer(props: MapRendererProps) {
         const viewport = readViewport();
         if (viewport) {
           updateStations(viewport);
+          labels.scheduleDraw();
           latest.current.onIdle(viewport);
         }
       }));

@@ -920,9 +920,25 @@ function lifecycle(h, initial = {}) {
   console.log('PASS rectangle intersections, holes, camera zoom, exact price text and label collision/zoom policies');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
-const { stationMarkers } = harness().load('stations');
+const stationHarness = harness();
+const { stationClusterZoom, stationMarkers } = stationHarness.load('stations');
+const { MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationView = { bounds: imus.bbox, zoom: 12, width: 1000, height: 700 };
-const cluster = stationMarkers(stationView).find(marker => marker.count >= 3);
+const cityMarkers = stationMarkers(stationView);
+const streetMarkers = stationMarkers({ ...stationView, zoom: 16 });
+assert(streetMarkers.length > cityMarkers.length, 'Imus stations open up at street zoom');
+assert(streetMarkers.some(marker => marker.count === 1), 'Street zoom shows individual stations');
+assert(streetMarkers.some(marker => marker.count > 1), 'Street zoom still groups close stations');
+for (const [i, marker] of cityMarkers.entries()) {
+  const [x, y] = world([marker.lng, marker.lat]);
+  for (const other of cityMarkers.slice(i + 1)) {
+    const [otherX, otherY] = world([other.lng, other.lat]);
+    const spacing = Math.max(Math.abs(x - otherX), Math.abs(y - otherY)) * 256 * 2 ** stationView.zoom;
+    assert(spacing >= 119, 'City markers are spaced even across grid cell boundaries');
+  }
+}
+assert.equal(stationClusterZoom(MAX_ZOOM - 1), MAX_ZOOM, 'Clusters can open past the former zoom 15 cap');
+const cluster = cityMarkers.find(marker => marker.count >= 3);
 assert(cluster, 'Imus has a station cluster at city zoom');
 const { lat, lng } = cluster;
 const edgeView = { ...stationView, bounds: [lng, lat - 0.000001, lng + 0.000001, lat + 0.000001] };
@@ -930,7 +946,7 @@ const atEdge = stationMarkers(edgeView).find(marker => marker.id === cluster.id)
 assert.deepEqual(atEdge, cluster, 'A cluster keeps its position and count when its members move offscreen');
 const beyondEdge = { ...edgeView, bounds: [lng + 0.000001, lat - 0.000001, lng + 0.000002, lat + 0.000001] };
 assert(!stationMarkers(beyondEdge).some(marker => marker.id === cluster.id), 'A cluster can move offscreen');
-console.log('PASS station cluster counts and coordinates stay stable at the map edge');
+console.log('PASS station markers stay spaced, open up with zoom, and keep stable counts at the map edge');
 
 // App config uses native keys only in the native plugin, never in public extra metadata.
 const envNames = ['GOOGLE_MAPS_ANDROID_API_KEY', 'GOOGLE_MAPS_IOS_API_KEY', 'ANDROID_APPLICATION_ID', 'IOS_BUNDLE_IDENTIFIER'];

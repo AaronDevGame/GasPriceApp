@@ -7,8 +7,8 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
-import { stationPinAnchor, stationPinImage, stationPinLabel, stationPinSize } from './station-pin';
-import { stationDirections, stationMarkers } from './stations';
+import { stationPin, stationPinOverlaps } from './station-pin';
+import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
@@ -166,21 +166,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
     if (station.count === 1) void Linking.openURL(stationDirections(station));
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },
-      zoom: Math.min(15, (stationViewport?.zoom ?? 10) + 2) });
+      zoom: stationClusterZoom(stationViewport?.zoom ?? 10) });
   }, [stationViewport?.zoom]);
-  const stationOverlays = useMemo(() => stations.map(station => <Marker key={station.id}
-      coordinate={{ latitude: station.lat, longitude: station.lng }}
-      title={station.count > 1 ? station.count + ' fuel stations' : station.name}
-      description={station.count > 1 ? 'Zoom in to see stations' : 'Get directions'}
-      anchor={{ x: stationPinAnchor.x / stationPinSize.width, y: stationPinAnchor.y / stationPinSize.height }}
-      onCalloutPress={() => onStationPress(station)}>
-      <View style={stationPinSize}>
-        <Image source={stationPinImage(station.count)} style={stationPinSize} />
-        {station.count > 1 && <View style={styles.stationLabel}>
-          <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
-        </View>}
-      </View>
-    </Marker>), [stations, onStationPress]);
   // Native Maps needs one overlay per separate island. Mount only the visible parts.
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
@@ -211,6 +198,29 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const position = mobilePositions.get(label.id);
     return position ? [{ ...label, position: { ...position, atEdge: position.pin, tailAngle: undefined } }] : [];
   }) : placeLabels(candidates, labelViewport);
+  const cityCards = labels.filter(label => !label.position.atEdge).map(label => label.position);
+  const stationOverlays = stations.map(station => {
+    if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), station.count, cityCards)) {
+      return null;
+    }
+    const { image, width, height, anchor } = stationPin(station.count);
+    const isCluster = station.count > 1;
+    return <Marker key={station.id}
+      coordinate={{ latitude: station.lat, longitude: station.lng }}
+      title={isCluster ? undefined : station.name}
+      description={isCluster ? undefined : 'Get directions'}
+      accessibilityLabel={isCluster ? station.count + ' fuel stations. Zoom in' : station.name}
+      anchor={{ x: anchor.x / width, y: anchor.y / height }}
+      onPress={isCluster ? () => onStationPress(station) : undefined}
+      onCalloutPress={isCluster ? undefined : () => onStationPress(station)}>
+      <View style={{ width, height }}>
+        <Image source={image} style={{ width, height }} />
+        {isCluster && <View style={styles.stationLabel}>
+          <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
+        </View>}
+      </View>
+    </Marker>;
+  });
   const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
@@ -319,8 +329,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   </View>;
 }
 const styles = StyleSheet.create({
-  stationLabel: { position: 'absolute', top: stationPinLabel.y - 7, height: 14,
-    left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
+  stationLabel: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   stationCount: { color: 'white', fontSize: 10, lineHeight: 14, fontWeight: '700', includeFontPadding: false },
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },
