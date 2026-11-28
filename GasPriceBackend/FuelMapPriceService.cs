@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 public sealed record FuelMapRange(decimal MinPrice, decimal MaxPrice, string Currency = "PHP", string Unit = "liter");
+public sealed record FuelMapCompanyPrice(string OilCompany, string FuelGrade, decimal MinPricePerLiter, decimal MaxPricePerLiter);
 public sealed record FuelMapCityPrices(string CityId, string Scope, string Status, string GasolineGrade,
     FuelMapRange? Gasoline, FuelMapRange? Diesel, DateOnly? WeekStart, DateOnly? WeekEnd,
     DateOnly? MonitoringStart, DateOnly? MonitoringEnd, string[] SourceUrls, DateTime? FetchedAtUtc,
@@ -14,6 +15,7 @@ public sealed record FuelMapCityPrices(string CityId, string Scope, string Statu
     public FuelMapRange? ReportedGasoline95 { get; init; }
     public FuelMapRange? ReportedDiesel { get; init; }
     public FuelMapAdjustment[] Adjustments { get; init; } = [];
+    public FuelMapCompanyPrice[] EstimatedCompanyPrices { get; init; } = [];
 }
 public sealed record FuelMapPriceFeed(string BoundaryVersion, string GasolineGrade, string DieselGrade,
     DateTime GeneratedAtUtc, DateTime ExpiresAtUtc, string FreshnessPolicy, IReadOnlyList<FuelMapCityPrices> Items);
@@ -111,7 +113,9 @@ public sealed class FuelMapPriceService(AppDbContext db, FuelMapGeography geogra
                 Gasoline95 = estimate.HasValue ? Range(estimate.Value.Rows, Gasoline95Grade) : reportedGasoline95,
                 ReportedGasoline95 = reportedGasoline95,
                 ReportedGasoline = reportedGasoline, ReportedDiesel = reportedDiesel,
-                Adjustments = estimate?.Applied ?? []
+                Adjustments = estimate?.Applied ?? [],
+                EstimatedCompanyPrices = estimate?.Rows.Select(row => new FuelMapCompanyPrice(
+                    row.OilCompany, row.FuelGrade, row.MinPricePerLiter, row.MaxPricePerLiter)).ToArray() ?? []
             };
         }).ToArray();
         return new(FuelMapGeography.Version, GasolineGrade, DieselGrade, now,
