@@ -34,6 +34,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   const arrow = summary.direction === 'down' ? '↓' : summary.direction === 'up' ? '↑' : summary.direction === 'flat' ? '↔' : '';
   const change = summary.direction !== 'none' ? `${arrow} ${summary.amount}`.trim() : null;
   const notice = advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
+  const headingStyle = compact ? styles.compactHeadingText : styles.headingText;
   const priceView = <View style={!compact && styles.desktopPrice}>
     {amount && <ThemedText type="smallBold" style={styles.amount}>{amount}</ThemedText>}
     <View style={styles.priceCaption}>
@@ -53,8 +54,8 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
           <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain"
             tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
           <View style={[styles.fuelText, compact && styles.compactFuelText]}>
-            <ThemedText type="smallBold" style={styles.headingText}>{label}</ThemedText>
-            {change && <ThemedText type="smallBold" style={[styles.headingText, { color: changeColor }]}>{change}</ThemedText>}
+            <ThemedText type="smallBold" style={headingStyle}>{label}</ThemedText>
+            {change && <ThemedText type="smallBold" style={[headingStyle, { color: changeColor }]}>{change}</ThemedText>}
           </View>
         </View>
         {!compact && priceView}
@@ -63,7 +64,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     </View>
     {compact && priceView}
     <View style={styles.noticeRow}>
-      <ThemedText type="small" themeColor="textSecondary">{notice}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={compact && styles.compactStatus}>{notice}</ThemedText>
     </View>
   </Pressable>;
 }
@@ -150,10 +151,10 @@ export function FuelAdviceNotices({ compact = false, active = true }: { compact?
 
 const styles = StyleSheet.create({
   notices: { flexDirection: 'row', flexGrow: 1, flexShrink: 1, gap: 10 },
-  compactNotices: { flexWrap: 'wrap' },
+  compactNotices: { gap: 8 },
   desktopNotices: { flexBasis: 340 },
   notice: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 8, gap: 3 },
-  compactNotice: { flexBasis: 205 },
+  compactNotice: { paddingHorizontal: 8 },
   noticeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   noticeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
   noticeMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -164,6 +165,8 @@ const styles = StyleSheet.create({
   compactFuelText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   nozzle: { width: 18, height: 18, flexShrink: 0 },
   headingText: { fontSize: 13 },
+  compactHeadingText: { fontSize: 12, lineHeight: 18 },
+  compactStatus: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
   desktopPrice: { flex: 1, minWidth: 0 },
   amount: { fontSize: 13, fontVariant: ['tabular-nums'] },
   priceCaption: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
