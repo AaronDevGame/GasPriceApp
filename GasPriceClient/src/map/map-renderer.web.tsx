@@ -48,6 +48,7 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   const { button, label, name, regular, compact, tail } = card;
   button.style.width = `${edge ? edgeMarker.diameter : label.width}px`;
   button.style.height = `${edge ? edgeMarker.diameter : label.height}px`;
+  if (!edge) button.style.transform = 'translate(-50%,-50%)';
   button.style.borderRadius = edge ? '50%' : '7px';
   button.style.padding = edge ? `${edgeMarker.padding}px` : '4px';
   button.style.fontSize = `${edge ? edgeMarker.fontSize : label.fontSize}px`;
@@ -156,7 +157,12 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const leader = document.createElement('span');
             leader.className = classes.cityLeader;
             leader.style.color = colors.border;
-            positioner.replaceChildren(tail, leader, card);
+            const edgeHitArea = document.createElement('span');
+            edgeHitArea.style.cssText = `position:absolute;left:0;top:0;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);cursor:pointer;`;
+            edgeHitArea.className = classes.edgeHitArea;
+            google.maps.OverlayView.preventMapHitsFrom(edgeHitArea);
+            edgeHitArea.addEventListener('click', () => card.click());
+            positioner.replaceChildren(edgeHitArea, tail, leader, card);
             nextCards.set(label.id, { label, positioner, button: card, name, tail, leader, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
@@ -259,7 +265,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             leader.style.display = 'none';
             const position = desktopPositions ? desktopPositions.get(label.id) : labelPosition(label, viewport, projectPoint, placed);
             const edge = position?.tailAngle !== undefined;
-            positioner.className = position?.pin ? classes.cityPin : cities && position && !edge ? classes.cityCard : '';
+            positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : cities && position ? classes.cityCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (!desktopPositions && !position.atEdge) placed.push(position);
@@ -267,8 +273,12 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               positioner.style.zIndex = String((position.pin ? 1 : edge ? 2 : position.atEdge ? 3 : 4) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               positioner.style.opacity = String(position.opacity ?? 1);
-              if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
               setEdgeAppearance(card, edge);
+              if (edge) {
+                const scale = position.scale ?? 1;
+                card.button.style.transform = `translate(-50%,-50%) scale(${scale})`;
+                card.tail.style.transform = `rotate(${position.tailAngle}rad) scale(${scale})`;
+              }
             }
           }
           onPlaceCards(cityCards, projectPoint);

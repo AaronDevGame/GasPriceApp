@@ -16,7 +16,7 @@ export const mapLabelShimmer = {
 };
 export const mapLabelNozzle = { size: 14, gap: 4 };
 export const edgeMarker = {
-  diameter: 60, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,
+  diameter: 60, minDiameter: 48, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,
   fontSize: 9, nameFontSize: 8, lineHeight: 11, padding: 4, columnWidth: 24, nozzleSize: 11,
 };
 
@@ -53,8 +53,8 @@ export type MapLabel = {
 };
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
-type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number };
-type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; pin?: boolean };
+type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number; scale: number };
+type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; scale?: number; pin?: boolean };
 const cardInset = 8;
 const edgeMarkerInset = 4;
 const maxOffscreenCardDistance = 96;
@@ -94,14 +94,15 @@ export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   if (distance >= maxOffscreenCardDistance) return;
   const remaining = 1 - distance / maxOffscreenCardDistance;
   const opacity = remaining * remaining * (3 - 2 * remaining);
-  const { diameter } = edgeMarker;
+  const { diameter, minDiameter } = edgeMarker;
+  const scale = (minDiameter + (diameter - minDiameter) * opacity) / diameter;
   const footprint = edgeMarkerFootprint;
   if (viewport.width < footprint + 2 * edgeMarkerInset || viewport.height < footprint + 2 * edgeMarkerInset) return;
 
   const [px, py] = preferred;
   const [cx, cy] = clampMarkerCenter(preferred, viewport, footprint);
   const tailAngle = Math.atan2(py - cy, px - cx);
-  return { x: cx, y: cy, width: diameter, height: diameter, tailAngle, opacity };
+  return { x: cx, y: cy, width: diameter, height: diameter, tailAngle, opacity, scale };
 }
 
 function overlapsLabel(x: number, y: number, width: number, height: number, placed: readonly LabelRectangle[]) {

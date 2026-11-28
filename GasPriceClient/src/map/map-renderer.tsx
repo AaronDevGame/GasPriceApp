@@ -288,6 +288,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       {labels.map((label, priority) => {
         const { position } = label;
         const edge = position.tailAngle !== undefined;
+        const scale = edge ? position.scale ?? 1 : 1;
         const city = mobilePositions?.get(label.id);
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
@@ -295,6 +296,20 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const pending = label.pending;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
         const leader = city?.leader;
+        const surfaceStyle = [styles.label, edge && styles.edgeLabel, city && styles.cityCard,
+          city && pending && styles.loadingCityCard, { width, height,
+            backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin];
+        const contents = <>
+          {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
+            <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
+          </View>}
+          {pending && showShimmer && !city?.pin && <View pointerEvents="none"
+            style={[styles.loadingSurface, edge && styles.edgeLabel]}>
+            <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
+          </View>}
+          {city?.pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
+            : renderContents(label, edge)}
+        </>;
         return <Fragment key={label.id}>
           {leader && <View pointerEvents="none" style={[styles.cityLeader, {
             width: leader.length, left: (leader.anchor[0] + position.x - leader.length) / 2,
@@ -307,20 +322,13 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
               map.current?.animateCamera({ center: coordinate(label.center) }, { duration: FUEL_CARD_PAN_DURATION_MS });
               onSelect(label.id);
             }}
-            style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard,
-              city && pending && styles.loadingCityCard, { position: 'absolute', left, top,
+            style={[!edge && surfaceStyle, { position: 'absolute', left, top, width, height,
               zIndex: (edge ? 1 : position.atEdge ? 2 : 3) * labels.length - priority,
-              width, height, opacity: position.tailAngle === undefined ? 1 : position.opacity,
-              backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
-            {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
-              <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
-            </View>}
-            {pending && showShimmer && !city?.pin && <View pointerEvents="none"
-              style={[styles.loadingSurface, edge && styles.edgeLabel]}>
-              <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
-            </View>}
-            {city?.pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
-              : renderContents(label, edge)}
+              opacity: position.tailAngle === undefined ? 1 : position.opacity }]}>
+            {edge ? <View pointerEvents="none" style={[surfaceStyle,
+              { transform: [{ scale }] }]}>
+              {contents}
+            </View> : contents}
           </Pressable>
         </Fragment>;
       })}

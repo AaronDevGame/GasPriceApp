@@ -79,3 +79,12 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
 }
+
+.edgeHitArea {
+  display: none;
+}
+
+.edgePositioner > .edgeHitArea {
+  display: block;
+  pointer-events: auto;
+}

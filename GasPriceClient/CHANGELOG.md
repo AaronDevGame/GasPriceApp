@@ -7,7 +7,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
-- Fade circular map markers as their fuel price cards move farther offscreen.
+- Fade and shrink circular map markers as their fuel price cards move farther offscreen, keeping their tap area full-size.
 - Sweep a shimmer across loading fuel cards and edge circles, center the area name, and size loading city cards to the label.
 - Request map location access on tap, show a slash when permission is blocked, and highlight the crosshair while the detected city’s map position is visible.
 - Show fuel stations only inside the selected city in Cities view. Cluster counts include stations within that city. Give city price cards priority over overlapping station markers.

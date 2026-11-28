@@ -775,15 +775,21 @@ function lifecycle(h, initial = {}) {
     const actual = !position ? 'hidden' : position.tailAngle === undefined ? 'card' : 'circle';
     assert.equal(actual, expected, 'Use the gap from the card even while its long city boundary intersects the map');
   }
-  const opacityAtGap = gap => {
+  const markerAtGap = gap => {
     const anchor = [-50 - gap, 150];
-    return edgeLabelPosition(anchor, { x: anchor[0], y: anchor[1], width: 100, height: 60 }, panned)?.opacity;
+    return edgeLabelPosition(anchor, { x: anchor[0], y: anchor[1], width: 100, height: 60 }, panned);
   };
+  const opacityAtGap = gap => markerAtGap(gap)?.opacity;
   assert.equal(opacityAtGap(0), 1);
   assert.equal(opacityAtGap(48), 0.5);
   assert(opacityAtGap(24) > opacityAtGap(48) && opacityAtGap(72) < opacityAtGap(48));
   assert(opacityAtGap(95) > 0 && opacityAtGap(95) < 0.01);
   assert.equal(opacityAtGap(96), undefined);
+  assert.equal(markerAtGap(0).scale, 1);
+  assert.equal(markerAtGap(48).scale, 0.9);
+  const nearLimit = markerAtGap(95);
+  assert(nearLimit.scale > 0.8 && nearLimit.scale < 0.801);
+  assert.deepEqual([nearLimit.width, nearLimit.height], [60, 60]);
 
   for (const { labelPoint: anchor, width, height, circle } of [
     { labelPoint: [-49.75, 150], width: 100, height: 60, circle: false },
