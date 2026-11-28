@@ -648,7 +648,7 @@ function lifecycle(h, initial = {}) {
     width: 130, height: 46, bounds: [-100, -270, 30, -170], priceRows: [],
   });
   const tagaytay = screenLabel('tagaytay', 133, 260, { width: 130, height: 62 });
-  const otherCircle = screenLabel('other', -65, 105, { width: 130, height: 46, bounds: [-95, -150, 40, -60] });
+  const otherCircle = screenLabel('other', -65, 220, { width: 130, height: 46, bounds: [-95, -270, 40, -170] });
   const station = { x: 43, y: 195, width: 40, height: 36 };
   const reserved = [...cityLabelControls(desktop, true, true), station];
   const projectDesktop = ([x, y]) => [x, -y];
@@ -657,18 +657,23 @@ function lifecycle(h, initial = {}) {
   assert.equal(shownTagaytay?.tailAngle, undefined);
   assert.equal(shownTagaytay?.x, 133, 'Keep Tagaytay at its anchor when the selected Mendez card becomes an edge circle');
   const circleFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
-  const occupiedByCards = [...reserved, shownTagaytay];
+  assert.deepEqual(desktopPositions.get('other'), desktopPositions.get('mendez'), 'Circles can share an edge position');
+  const edgeCardOverlap = screenLabel('priced-edge', 43, 220, { width: 130, height: 62 });
+  const stacked = placeDesktopCityLabels([mendez, edgeCardOverlap], desktop, projectDesktop, []);
+  for (const id of [mendez.id, edgeCardOverlap.id]) {
+    assert.equal(stacked.get(id)?.x, 43);
+    assert.equal(stacked.get(id)?.y, 220, 'Keep a full card and a circle at their overlapping positions');
+  }
   for (const label of [mendez, otherCircle]) {
     const circle = desktopPositions.get(label.id);
     assert(circle && circle.tailAngle !== undefined, 'Use a free position for each edge circle');
     assert.equal(circle.x, 4 + circleFootprint / 2, 'A card exiting left keeps its indicator on the left edge');
     assert.equal(circle.tailAngle, Math.atan2(-label.labelPoint[1] - circle.y, label.labelPoint[0] - circle.x));
-    for (const rect of occupiedByCards) {
+    for (const rect of reserved) {
       assert(Math.abs(circle.x - rect.x) >= (circleFootprint + rect.width) / 2 ||
         Math.abs(circle.y - rect.y) >= (circleFootprint + rect.height) / 2,
       'Keep the full edge indicator, including its tail, clear of other overlays');
     }
-    occupiedByCards.push({ ...circle, width: circleFootprint, height: circleFootprint });
   }
   const blocked = placeDesktopCityLabels([mendez, tagaytay], desktop, projectDesktop,
     [{ x: desktop.width / 2, y: desktop.height / 2, ...desktop }]);

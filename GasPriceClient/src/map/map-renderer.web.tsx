@@ -265,7 +265,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (!desktopPositions && !position.atEdge) placed.push(position);
-              positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
+              positioner.style.zIndex = String((edge ? 1 : position.atEdge ? 2 : 3) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
               setEdgeAppearance(card, edge);

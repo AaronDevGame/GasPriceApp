@@ -302,7 +302,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
               onSelect(label.id);
             }}
             style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard, { position: 'absolute', left, top,
-              zIndex: (position.atEdge ? 1 : 2) * labels.length - priority,
+              zIndex: (edge ? 1 : position.atEdge ? 2 : 3) * labels.length - priority,
               width, height, backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
             {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
               <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
