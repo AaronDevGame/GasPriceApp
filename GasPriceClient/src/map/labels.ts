@@ -1,6 +1,6 @@
 import { boundsCenter, project } from './geometry';
 import { areaPrices, fuelCardAreas, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
-import { cityPinSize } from './mobile-city-labels';
+import { cityPinSize, type CityLabelControl } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelColors = {
@@ -160,7 +160,7 @@ export function placeDesktopProvinceLabels(labels: readonly MapLabel[], viewport
 }
 
 export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: LabelSize,
-  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[],
+  projectPoint: (point: Point) => Point | null, obstacles: readonly CityLabelControl[],
   collisionHidden = new Set<string>(), selected: string | null = null) {
   const positions = new Map<string, LabelPosition>();
   const cards: LabelRectangle[] = [];
@@ -191,26 +191,23 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
   // Edge circles and fallback pins do not reserve space for each other.
   placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
   const footprint = edgeMarkerFootprint;
-  // The attribution strip is the bottom boundary of the usable overlay.
-  const bottomStrip = obstacles.find(rect => rect.x - rect.width / 2 <= 0 &&
-    rect.x + rect.width / 2 >= viewport.width && rect.y + rect.height / 2 === viewport.height);
-  const usable = bottomStrip ? { ...viewport, height: bottomStrip.y - bottomStrip.height / 2 - labelGap } : viewport;
-  for (const { label, position } of usable.height < footprint + 2 * edgeMarkerInset ? [] : circles) {
+  const circleObstacles = obstacles.filter(obstacle => !obstacle.attributionReserve);
+  for (const { label, position } of circles) {
     const anchor = projectPoint(label.labelPoint);
     if (!anchor) continue;
-    const [x, y] = clampMarkerCenter([position.x, position.y], usable, footprint);
+    const { x, y } = position;
     const crossedSide = anchor[0] + label.width / 2 <= 0 || anchor[0] - label.width / 2 >= viewport.width;
     const crossedTopOrBottom = anchor[1] + label.height / 2 <= 0 || anchor[1] - label.height / 2 >= viewport.height;
-    const free = ([cx, cy]: Point) => !overlapsLabel(cx, cy, footprint, footprint, obstacles);
+    const free = ([cx, cy]: Point) => !overlapsLabel(cx, cy, footprint, footprint, circleObstacles);
     let center: Point | undefined = [x, y];
     if (!free(center)) {
-      const alternatives = obstacles.flatMap(other => {
+      const alternatives = circleObstacles.flatMap(other => {
         const dx = (other.width + footprint) / 2 + labelGap;
         const dy = (other.height + footprint) / 2 + labelGap;
         const points: Point[] = [];
         if (crossedSide) points.push([x, other.y - Math.ceil(dy)], [x, other.y + Math.ceil(dy)]);
         if (crossedTopOrBottom) points.push([other.x - Math.ceil(dx), y], [other.x + Math.ceil(dx), y]);
-        return points.map(point => clampMarkerCenter(point, usable, footprint));
+        return points.map(point => clampMarkerCenter(point, viewport, footprint));
       });
       alternatives.sort(([ax, ay], [bx, by]) => Math.hypot(ax - x, ay - y) - Math.hypot(bx - x, by - y));
       center = alternatives.find(free);
