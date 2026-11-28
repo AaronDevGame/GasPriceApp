@@ -77,7 +77,7 @@ public static class FuelMapEstimates
                     events.SelectMany(item => item.SourceUrls).Distinct(StringComparer.Ordinal).ToArray()));
             }
             if (row.MinPricePerLiter + delta <= 0 || row.MaxPricePerLiter + delta > 999999.99m) return null;
-            shifted.Add(new DoeFuelPrice { FuelGrade = row.FuelGrade,
+            shifted.Add(new DoeFuelPrice { OilCompany = row.OilCompany, FuelGrade = row.FuelGrade,
                 MinPricePerLiter = row.MinPricePerLiter + delta, MaxPricePerLiter = row.MaxPricePerLiter + delta });
         }
         return applied.Count == 0 ? null : (shifted.ToArray(), applied.DistinctBy(item =>

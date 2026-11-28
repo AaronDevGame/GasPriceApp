@@ -27,6 +27,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     : `${price.area} · DOE${price.baselineDate ? ` ${reportDate(price.baselineDate)}` : ''}${price.outdated ? ' · Outdated' : ''}`
     : [area, prices.loading ? 'Checking prices…' : 'Price unavailable'].filter(Boolean).join(' · ');
   const [focused, setFocused] = useState(false);
+  const [priceWidth, setPriceWidth] = useState(0);
   const label = fuel === 'gasoline' ? 'Gasoline 91' : 'Diesel';
   const summary = adviceSummary(advice, loading, error);
   const changeColor = advice?.reason === 'forecast_only' ? theme.adviceWait
@@ -34,12 +35,20 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   const arrow = summary.direction === 'down' ? '↓' : summary.direction === 'up' ? '↑' : summary.direction === 'flat' ? '↔' : '';
   const change = summary.direction !== 'none' ? `${arrow} ${summary.amount}`.trim() : null;
   const notice = advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
-  const headingStyle = compact ? styles.compactHeadingText : styles.headingText;
-  const priceView = <View style={!compact && styles.desktopPrice}>
-    {amount && <ThemedText type="smallBold" style={styles.amount}>{amount}</ThemedText>}
+  const narrow = compact && priceWidth > 0 && priceWidth < 118;
+  const headingStyle = compact ? [styles.compactHeadingText, narrow && styles.narrowText] : styles.headingText;
+  const displayAmount = compact ? amount?.replace('–₱', '–') : amount;
+  // Use the same tabular character allowance as the compact location summary.
+  const amountSize = compact && displayAmount && priceWidth > 0
+    ? Math.min(13, Math.floor(priceWidth / (displayAmount.length * 0.65)))
+    : 13;
+  const priceView = <View style={!compact && styles.desktopPrice}
+    onLayout={compact ? event => setPriceWidth(event.nativeEvent.layout.width) : undefined}>
+    {displayAmount && <ThemedText type="smallBold" numberOfLines={compact ? 1 : undefined} adjustsFontSizeToFit={compact}
+      style={[styles.amount, compact && { fontSize: amountSize, lineHeight: amountSize + 4 }]}>{displayAmount}</ThemedText>}
     <View style={styles.priceCaption}>
       {area && <AppIcon name="map-pin" color={theme.textSecondary} />}
-      <ThemedText type="small" themeColor="textSecondary" style={styles.priceLabel}>{priceLabel}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.priceLabel, narrow && styles.narrowCaption]}>{priceLabel}</ThemedText>
     </View>
   </View>;
   return <Pressable accessibilityRole="button"
@@ -64,7 +73,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     </View>
     {compact && priceView}
     <View style={styles.noticeRow}>
-      <ThemedText type="small" themeColor="textSecondary" style={compact && styles.compactStatus}>{notice}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[compact && styles.compactStatus, narrow && styles.narrowText]}>{notice}</ThemedText>
     </View>
   </Pressable>;
 }
@@ -167,6 +176,8 @@ const styles = StyleSheet.create({
   headingText: { fontSize: 13 },
   compactHeadingText: { fontSize: 12, lineHeight: 18 },
   compactStatus: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
+  narrowText: { fontSize: 11, lineHeight: 15 },
+  narrowCaption: { fontSize: 10, lineHeight: 14 },
   desktopPrice: { flex: 1, minWidth: 0 },
   amount: { fontSize: 13, fontVariant: ['tabular-nums'] },
   priceCaption: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },

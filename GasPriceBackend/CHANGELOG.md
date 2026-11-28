@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Include company-level estimates in the map feed when confirmed adjustments provide enough coverage to estimate city prices.
+
 ### Fixed
 - Accept published DOE weekly monitoring periods before their end date approaches. Preserve printed dates while rejecting reversed, unpaired, overlong periods and starts beyond tomorrow in Philippine time.
 

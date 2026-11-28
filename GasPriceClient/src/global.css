@@ -46,3 +46,22 @@
 #adjustment-week-tabs.is-dragging::-webkit-scrollbar-thumb {
   background: #208aef;
 }
+
+#map-level-tabs {
+  overflow-x: auto;
+  scrollbar-color: #208aef transparent;
+  scrollbar-width: thin;
+}
+
+#map-level-tabs::-webkit-scrollbar {
+  height: 8px;
+}
+
+#map-level-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#map-level-tabs::-webkit-scrollbar-thumb {
+  background: #208aef;
+  border-radius: 8px;
+}

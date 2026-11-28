@@ -15,6 +15,9 @@ export type PolygonGeometry = { type: 'Polygon'; coordinates: Point[][] } |
 export type Feature = { type: 'Feature'; id: string; properties: { cityId: string } | { areaId: string }; geometry: PolygonGeometry };
 export type BoundaryFile = { type: 'FeatureCollection'; features: Feature[] };
 export type PriceRange = { minPrice: number; maxPrice: number; currency: 'PHP'; unit: 'liter' };
+export type CompanyPrice = {
+  oilCompany: string; fuelGrade: string; minPricePerLiter: number; maxPricePerLiter: number;
+};
 export type CityPrices = {
   cityId: string; scope: 'city'; status: 'available' | 'partial' | 'unavailable'; gasolineGrade: 'RON 91';
   gasoline: PriceRange | null; diesel: PriceRange | null; expiresAtUtc: string;
@@ -24,6 +27,7 @@ export type CityPrices = {
   monitoringEnd?: string | null;
   sourceUrls?: string[]; reportedGasoline?: PriceRange | null; reportedDiesel?: PriceRange | null;
   reportedGasoline95?: PriceRange | null;
+  estimatedCompanyPrices?: CompanyPrice[];
   adjustments?: { fuel: string; oilCompany: string | null; effectiveDate: string; effectiveAtUtc: string;
     changePerLiter: number; sourceUrls: string[] }[];
 };

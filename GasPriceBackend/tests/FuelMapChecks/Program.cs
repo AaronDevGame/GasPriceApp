@@ -134,8 +134,18 @@ otherCompanyRow.FetchedAtUtc = baseline[0].FetchedAtUtc; otherCompanyRow.OilComp
 var companyChanges = changes.Select(c => c with { OilCompany = "Fixture" }).Concat(new[] {
     Change("gasoline", 10, 5, "Other"), Change("gasoline", 17, 2, "Other") }).ToArray();
 var companyFeed = FuelMapPriceService.BuildFeed([imusId], baseline.Append(otherCompanyRow), geo, estimateNow, companyChanges).Items[0];
-Check(companyFeed.Gasoline is { MinPrice: 47, MaxPrice: 66 },
-    "Company-specific changes are applied before combining the city range");
+Check(companyFeed.Gasoline is { MinPrice: 47, MaxPrice: 66 } &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Other", "RON 91", 47, 52)) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 91", 61, 66)) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 95", 67, 71)) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "DIESEL", 51, 56)),
+    "The city range combines the exact estimates returned for each company and fuel");
+var official = Row("Imus City", "Cavite", min: 62, max: 67);
+official.WeekStart = new(2026, 11, 17); official.WeekEnd = estimateToday;
+official.FetchedAtUtc = estimateNow;
+var officialFeed = FuelMapPriceService.BuildFeed([imusId], baseline.Append(official), geo, estimateNow, changes).Items[0];
+Check(officialFeed.PriceKind == "doe_reported" && officialFeed.EstimatedCompanyPrices.Length == 0 &&
+    officialFeed.Gasoline is { MinPrice: 62, MaxPrice: 67 }, "A newer DOE report replaces the estimates");
 Check(Estimated(changes.Concat(changes.Select(c => c with { OilCompany = "Fixture" })).ToArray()).Adjustments.Length == 4,
     "National and company corroboration yields one applied change per company/fuel/date");
 var futureChange = Change("gasoline", 24, 10);
@@ -246,6 +256,16 @@ try
         estimatedItem.GetProperty("adjustments").GetArrayLength() > 0 &&
         estimatedItem.GetProperty("reportedGasoline").GetProperty("minPrice").GetDecimal() == 58,
         "HTTP queries stored confirmed notices and returns estimates with baseline and evidence");
+    var estimatedCompanies = estimatedItem.GetProperty("estimatedCompanyPrices");
+    foreach (var (grade, field) in new[] { ("RON 91", "gasoline"), ("DIESEL", "diesel") })
+    {
+        var company = estimatedCompanies.EnumerateArray().Single(row => row.GetProperty("fuelGrade").GetString() == grade);
+        var range = estimatedItem.GetProperty(field);
+        Check(company.GetProperty("oilCompany").GetString() == "Fixture" &&
+            company.GetProperty("minPricePerLiter").GetDecimal() == range.GetProperty("minPrice").GetDecimal() &&
+            company.GetProperty("maxPricePerLiter").GetDecimal() == range.GetProperty("maxPrice").GetDecimal(),
+            "HTTP company estimates match the ranges shown on the map");
+    }
     foreach (var body in new[] { "{", "[]", "{}", Body(), Body("9999999999"), Body("138060000"),
         Body(Enumerable.Repeat("1380600000", 2001).ToArray()), new string(' ', 32769),
         Body("1380600000").Replace("\"cityIds\":", "\"extra\":0,\"cityIds\":"),

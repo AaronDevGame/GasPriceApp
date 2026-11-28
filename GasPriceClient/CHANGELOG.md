@@ -7,6 +7,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
+- Show the same company fuel estimates used to calculate the map’s city ranges, with DOE-reported prices when those estimates are unavailable.
 - Pin a compact local fuel price bar while scrolling, with the area, price source, and all three fuel ranges visible while browsing the map.
 - Always show the DOE company prices section and update it whenever a city is selected, including cities with no recent DOE prices.
 - Simplify the fuel map controls, show the geographic level hint below the map while it loads, and collapse the station attribution below the map after five seconds.
@@ -17,6 +18,8 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Use smaller search and location controls in the sticky fuel price bar on narrow phones.
+- Shrink text on narrow header fuel cards and keep price ranges on one line.
 - Keep the Gasoline 91 and Diesel header cards side by side on narrow screens.
 - Keep DOE company price ranges on one line and show the peso sign in each reported price.
 - Keep all five geographic map buttons on one row with 48-unit touch targets on mobile.
