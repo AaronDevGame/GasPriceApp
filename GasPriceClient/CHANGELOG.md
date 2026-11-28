@@ -18,6 +18,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Use smaller search and location controls in the sticky fuel price bar on narrow phones.
 - Shrink text on narrow header fuel cards and keep price ranges on one line.
 - Keep the Gasoline 91 and Diesel header cards side by side on narrow screens.
 - Keep DOE company price ranges on one line and show the peso sign in each reported price.

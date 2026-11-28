@@ -79,7 +79,8 @@ export default function FuelPricesScreen() {
   const [mapRefreshing, setMapRefreshing] = useState(false);
   const { session, loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
+  const compactLocationActions = width < 400;
   const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
   const authenticated = identity !== null;
   const browseSession = useMemo(() => ({ identity }), [identity]);
@@ -273,7 +274,7 @@ export default function FuelPricesScreen() {
                   {summary.label} · ₱/L
                 </ThemedText>}
               </View>
-              <View style={styles.actions}>
+              <View style={[styles.actions, compactLocationActions && styles.compactActions]}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Choose city or province"
                   accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
                   onPress={() => {
@@ -281,8 +282,13 @@ export default function FuelPricesScreen() {
                     if (!showCities) scroll.current?.scrollTo({ y: topHeight, animated: false });
                     setShowCities(!showCities);
                   }}
-                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: showCities ? theme.text : theme.backgroundSelected, opacity: pressed || !authenticated ? 0.6 : 1 }]}>
-                  <AppIcon name="search" color={theme.text} />
+                  style={({ pressed }) => [styles.iconButton, { opacity: pressed || !authenticated ? 0.6 : 1 }]}>
+                  <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
+                    { backgroundColor: theme.background, borderColor: showCities ? theme.text : theme.backgroundSelected }]}>
+                    <View style={compactLocationActions && styles.compactIcon}>
+                      <AppIcon name="search" color={theme.text} />
+                    </View>
+                  </View>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Return to my location' : 'Allow location access'}
                   accessibilityState={{ disabled: fuel.busy || !authenticated }} disabled={fuel.busy || !authenticated}
@@ -293,8 +299,13 @@ export default function FuelPricesScreen() {
                     setSelection(null);
                     void fuel.useLocation();
                   }}
-                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, opacity: pressed || fuel.busy || !authenticated ? 0.6 : 1 }]}>
-                  <AppIcon name="location" color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
+                  style={({ pressed }) => [styles.iconButton, { opacity: pressed || fuel.busy || !authenticated ? 0.6 : 1 }]}>
+                  <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
+                    { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+                    <View style={compactLocationActions && styles.compactIcon}>
+                      <AppIcon name="location" color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
+                    </View>
+                  </View>
                 </Pressable>
               </View>
             </View>
@@ -399,7 +410,11 @@ const styles = StyleSheet.create({
   areaTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
   summaryLabel: { fontSize: 12, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: 6 },
-  iconButton: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  compactActions: { gap: 0 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  iconFace: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  compactIconFace: { width: 34, height: 34, borderRadius: 9 },
+  compactIcon: { transform: [{ scale: 0.75 }] },
   cityList: { gap: 8, paddingVertical: 10 }, search: { borderWidth: 1, borderRadius: 10, padding: 12 },
   cityOption: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#77777733' },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
