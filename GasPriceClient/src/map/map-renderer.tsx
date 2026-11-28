@@ -7,7 +7,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
-import { stationPin, stationPinOverlaps } from './station-pin';
+import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
@@ -200,10 +200,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   }) : placeLabels(candidates, labelViewport);
   const cityCards = labels.filter(label => !label.position.atEdge).map(label => label.position);
   const stationOverlays = stations.map(station => {
-    if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), station.count, cityCards)) {
+    if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
       return null;
     }
-    const { image, width, height, anchor } = stationPin(station.count);
+    const { width, height, anchor } = stationPin;
     const isCluster = station.count > 1;
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
@@ -214,7 +214,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       onPress={isCluster ? () => onStationPress(station) : undefined}
       onCalloutPress={isCluster ? undefined : () => onStationPress(station)}>
       <View style={{ width, height }}>
-        <Image source={image} style={{ width, height }} />
+        <Image source={stationPinImage(station.count)} style={{ width, height }} />
         {isCluster && <View style={styles.stationLabel}>
           <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
         </View>}
@@ -329,7 +329,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   </View>;
 }
 const styles = StyleSheet.create({
-  stationLabel: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  stationLabel: { position: 'absolute', top: stationPinLabel.y - 7, height: 14,
+    left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   stationCount: { color: 'white', fontSize: 10, lineHeight: 14, fontWeight: '700', includeFontPadding: false },
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },

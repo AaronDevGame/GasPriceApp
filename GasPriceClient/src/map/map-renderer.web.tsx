@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
-import { stationPin, stationPinOverlaps } from './station-pin';
+import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
@@ -367,7 +367,7 @@ export default function MapRenderer(props: MapRendererProps) {
       }, (cards, projectPoint) => {
         for (const { marker, station } of markers.values()) {
           const point = projectPoint([station.lng, station.lat]);
-          const visible = !point || !stationPinOverlaps(point, station.count, cards);
+          const visible = !point || !stationPinOverlaps(point, cards);
           if (marker.getVisible() !== visible) marker.setVisible(visible);
         }
       });
@@ -389,15 +389,15 @@ export default function MapRenderer(props: MapRendererProps) {
           const existing = markers.get(station.id);
           if (existing && existing.station.count === station.count && existing.station.lat === station.lat &&
               existing.station.lng === station.lng && existing.station.name === station.name) continue;
-          const { image, width, height, anchor } = stationPin(station.count);
+          const { width, height, anchor } = stationPin;
           const options: google.maps.MarkerOptions = {
             position: { lat: station.lat, lng: station.lng },
             title: station.count > 1 ? station.count + ' fuel stations' : station.name,
             icon: {
-              url: Asset.fromModule(image).uri,
+              url: Asset.fromModule(stationPinImage(station.count)).uri,
               scaledSize: new google.maps.Size(width, height),
               anchor: new google.maps.Point(anchor.x, anchor.y),
-              labelOrigin: new google.maps.Point(width / 2, height / 2),
+              labelOrigin: new google.maps.Point(stationPinLabel.x, stationPinLabel.y),
             },
             label: station.count > 1
               ? { text: String(station.count), color: '#fff', fontSize: '10px', fontWeight: '700' }
