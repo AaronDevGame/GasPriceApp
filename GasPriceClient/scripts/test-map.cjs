@@ -467,7 +467,7 @@ function lifecycle(h, initial = {}) {
   }
   assert(navigationBounds[0] < index.bbox[0] && navigationBounds[1] < index.bbox[1]);
   assert(navigationBounds[2] > index.bbox[2] && navigationBounds[3] > index.bbox[3]);
-  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels } = h.load('labels');
+  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels, placeDesktopProvinceLabels } = h.load('labels');
   const placeLabels = (snapshot, selected) => layout(mapLabels(snapshot, selected), snapshot.viewport);
   assert.equal(rangeText(h.feed([imus.id]).items[0].gasoline), '₱58.20–₱62.40/L');
   assert.equal(rangeText(null), '—');
@@ -618,7 +618,8 @@ function lifecycle(h, initial = {}) {
   const placeCavite = frame => {
     const labels = mapLabels({ ...noReportSnapshot, viewport: frame }, null);
     const positions = placeDesktopCityLabels(labels, frame, point => geometry.project(point, frame), [], hiddenCaviteCards);
-    return labels.filter(label => positions.has(label.id)).map(label => ({ ...label, position: positions.get(label.id) }));
+    return labels.filter(label => positions.has(label.id) && !positions.get(label.id).pin)
+      .map(label => ({ ...label, position: positions.get(label.id) }));
   };
   for (const [west, south, atEdge, circular] of [
     [120.819, 14.38, false, false],
@@ -661,13 +662,14 @@ function lifecycle(h, initial = {}) {
   const hiddenCarmonaCards = new Set();
   const panCarmona = (dx, dy) => placeDesktopCityLabels([binan, carmona], desktop,
     ([x, y]) => [x + dx, -y + dy], [], hiddenCarmonaCards);
-  assert(!panCarmona(0, 0).has('carmona'), 'Biñan initially overlaps Carmona');
+  assert.equal(panCarmona(0, 0).get('carmona')?.pin, true, 'Show Carmona as a dot when Biñan overlaps its card');
   const clippedCarmona = panCarmona(0, -66);
   assert(clippedCarmona.get('binan')?.tailAngle !== undefined, 'Biñan still becomes a circle at the edge');
   assert(!clippedCarmona.has('carmona'), 'Do not show a sliver of Carmona even when the full cards no longer collide');
   assert(panCarmona(0, -79).get('carmona')?.tailAngle !== undefined, 'Show Carmona’s circle once its card is offscreen');
   assert(!panCarmona(0, -66).has('carmona'), 'Keep Carmona’s full card hidden while it is clipped on the return pan');
   assert.equal(panCarmona(-131, 0).get('carmona')?.x, 53, 'Show Carmona when it can fit without a collision');
+  assert(!panCarmona(-131, 0).get('carmona')?.pin, 'Restore the full Carmona card when it fits');
   assert.equal(panCarmona(-145, 0).get('carmona')?.x, 39, 'Let the visible Carmona card slide past the edge');
 
   const mendez = screenLabel('mendez', -65, 220, {
@@ -677,6 +679,19 @@ function lifecycle(h, initial = {}) {
   const otherCircle = screenLabel('other', -65, 220, { width: 130, height: 46, bounds: [-95, -270, 40, -170] });
   const reserved = cityLabelControls(desktop, true, true);
   const projectDesktop = ([x, y]) => [x, -y];
+  const province = screenLabel('province', 184, 100, { width: 100, height: 46 });
+  const neighbor = screenLabel('neighbor', 80, 100, { width: 100, height: 46 });
+  const duplicateAnchor = { ...province, id: 'duplicate-anchor' };
+  const crowdedProvince = { ...neighbor, id: 'crowded' };
+  const provinces = placeDesktopProvinceLabels([neighbor, province, duplicateAnchor, crowdedProvince], desktop, projectDesktop, []);
+  assert.equal(provinces.get('province')?.pin, true, 'Show a dot for a suppressed province card');
+  assert(!provinces.has(duplicateAnchor.id), 'Hide a dot that would overlap another dot');
+  assert(!provinces.has(crowdedProvince.id), 'Hide a dot that would overlap a full card');
+  const provinceSelected = placeDesktopProvinceLabels([province, neighbor], desktop, projectDesktop, []);
+  assert(!provinceSelected.get('province')?.pin, 'Give the selected province the full card');
+  assert.equal(provinceSelected.get('neighbor')?.pin, true);
+  assert(!placeDesktopProvinceLabels([neighbor, province], desktop, projectDesktop,
+    [{ x: 184, y: 100, width: 20, height: 20 }]).has(province.id), 'Keep dots clear of map controls');
   const desktopPositions = placeDesktopCityLabels([mendez, tagaytay, otherCircle], desktop, projectDesktop, reserved);
   const shownTagaytay = desktopPositions.get('tagaytay');
   assert.equal(shownTagaytay?.tailAngle, undefined);

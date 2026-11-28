@@ -1,5 +1,6 @@
 import { boundsCenter, project } from './geometry';
 import { areaPrices, mapLevel, visibleAreas } from './hierarchy';
+import { cityPinSize } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelColors = {
@@ -53,7 +54,7 @@ export type MapLabel = {
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
 type EdgeLabelPosition = LabelRectangle & { tailAngle: number };
-type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number };
+type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; pin?: boolean };
 const cardInset = 8;
 const edgeMarkerInset = 4;
 const maxOffscreenCardDistance = 96;
@@ -124,11 +125,48 @@ export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint
   return { ...centered, atEdge };
 }
 
+function placeFallbackPins(labels: readonly MapLabel[], viewport: LabelSize,
+  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[],
+  positions: Map<string, LabelPosition>) {
+  const occupied = [...obstacles, ...Array.from(positions.values(), position =>
+    position.tailAngle === undefined ? position : { ...position, width: edgeMarkerFootprint, height: edgeMarkerFootprint })];
+  for (const label of labels) {
+    const anchor = projectPoint(label.labelPoint);
+    if (!anchor) continue;
+    const [x, y] = anchor;
+    const pin = { x, y, width: cityPinSize, height: cityPinSize, atEdge: false, pin: true };
+    if (!cardFitsViewport(pin, viewport) || overlapsLabel(x, y, pin.width, pin.height, occupied)) continue;
+    positions.set(label.id, pin);
+    occupied.push(pin);
+  }
+  return positions;
+}
+
+export function placeDesktopProvinceLabels(labels: readonly MapLabel[], viewport: LabelSize,
+  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[]) {
+  const positions = new Map<string, LabelPosition>();
+  const placed: LabelRectangle[] = [];
+  const suppressed: MapLabel[] = [];
+  for (const label of labels) {
+    const position = labelPosition(label, viewport, projectPoint, []);
+    if (!position) continue;
+    const fullCard = position.tailAngle === undefined;
+    if (fullCard && overlapsLabel(position.x, position.y, position.width, position.height, placed)) {
+      suppressed.push(label);
+      continue;
+    }
+    positions.set(label.id, position);
+    if (fullCard) placed.push(position);
+  }
+  return placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
+}
+
 export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: LabelSize,
   projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[],
   collisionHidden = new Set<string>(), selected: string | null = null) {
   const positions = new Map<string, LabelPosition>();
   const cards: LabelRectangle[] = [];
+  const suppressed: MapLabel[] = [];
   const circles: { label: MapLabel; position: LabelPosition }[] = [];
   for (const label of labels) {
     const position = labelPosition(label, viewport, projectPoint, []);
@@ -139,10 +177,14 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
     }
     if (overlapsLabel(position.x, position.y, position.width, position.height, cards)) {
       collisionHidden.add(label.id);
+      suppressed.push(label);
       continue;
     }
     // Let shown cards slide out, but wait for room before revealing a collision-hidden card.
-    if (label.id !== selected && collisionHidden.has(label.id) && !cardFitsViewport(position, viewport)) continue;
+    if (label.id !== selected && collisionHidden.has(label.id) && !cardFitsViewport(position, viewport)) {
+      suppressed.push(label);
+      continue;
+    }
     collisionHidden.delete(label.id);
     positions.set(label.id, position);
     cards.push(position);
@@ -153,8 +195,7 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
   const bottomStrip = obstacles.find(rect => rect.x - rect.width / 2 <= 0 &&
     rect.x + rect.width / 2 >= viewport.width && rect.y + rect.height / 2 === viewport.height);
   const usable = bottomStrip ? { ...viewport, height: bottomStrip.y - bottomStrip.height / 2 - labelGap } : viewport;
-  if (usable.height < footprint + 2 * edgeMarkerInset) return positions;
-  for (const { label, position } of circles) {
+  for (const { label, position } of usable.height < footprint + 2 * edgeMarkerInset ? [] : circles) {
     const anchor = projectPoint(label.labelPoint);
     if (!anchor) continue;
     const [x, y] = clampMarkerCenter([position.x, position.y], usable, footprint);
@@ -178,7 +219,7 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
     const [cx, cy] = center;
     positions.set(label.id, { ...position, x: cx, y: cy, tailAngle: Math.atan2(anchor[1] - cy, anchor[0] - cx) });
   }
-  return positions;
+  return placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
 }
 
 export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLabel[] {

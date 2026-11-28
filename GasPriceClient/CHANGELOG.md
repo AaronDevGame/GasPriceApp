@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Show clickable dots for overlapping city and province fuel price cards on desktop web when there is room at the location.
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
