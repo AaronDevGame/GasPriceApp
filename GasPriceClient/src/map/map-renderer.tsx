@@ -310,7 +310,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard,
               city && pending && styles.loadingCityCard, { position: 'absolute', left, top,
               zIndex: (edge ? 1 : position.atEdge ? 2 : 3) * labels.length - priority,
-              width, height, backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
+              width, height, opacity: position.tailAngle === undefined ? 1 : position.opacity,
+              backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
             {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
               <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
             </View>}

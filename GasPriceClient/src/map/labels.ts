@@ -53,8 +53,8 @@ export type MapLabel = {
 };
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
-type EdgeLabelPosition = LabelRectangle & { tailAngle: number };
-type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; pin?: boolean };
+type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number };
+type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; pin?: boolean };
 const cardInset = 8;
 const edgeMarkerInset = 4;
 const maxOffscreenCardDistance = 96;
@@ -90,7 +90,10 @@ export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   const { x, y, width, height } = position;
   const gapX = Math.max(0, -x - width / 2, x - width / 2 - viewport.width);
   const gapY = Math.max(0, -y - height / 2, y - height / 2 - viewport.height);
-  if (Math.hypot(gapX, gapY) > maxOffscreenCardDistance) return;
+  const distance = Math.hypot(gapX, gapY);
+  if (distance >= maxOffscreenCardDistance) return;
+  const remaining = 1 - distance / maxOffscreenCardDistance;
+  const opacity = remaining * remaining * (3 - 2 * remaining);
   const { diameter } = edgeMarker;
   const footprint = edgeMarkerFootprint;
   if (viewport.width < footprint + 2 * edgeMarkerInset || viewport.height < footprint + 2 * edgeMarkerInset) return;
@@ -98,7 +101,7 @@ export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   const [px, py] = preferred;
   const [cx, cy] = clampMarkerCenter(preferred, viewport, footprint);
   const tailAngle = Math.atan2(py - cy, px - cx);
-  return { x: cx, y: cy, width: diameter, height: diameter, tailAngle };
+  return { x: cx, y: cy, width: diameter, height: diameter, tailAngle, opacity };
 }
 
 function overlapsLabel(x: number, y: number, width: number, height: number, placed: readonly LabelRectangle[]) {

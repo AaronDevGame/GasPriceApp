@@ -240,6 +240,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             if (mobilePositions) {
               const position = mobilePositions.get(label.id);
               positioner.style.visibility = position ? 'visible' : 'hidden';
+              positioner.style.opacity = '1';
               if (!position) continue;
               if (!position.pin) cityCards.push(position);
               setEdgeAppearance(card, false);
@@ -265,6 +266,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);
               positioner.style.zIndex = String((position.pin ? 1 : edge ? 2 : position.atEdge ? 3 : 4) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
+              positioner.style.opacity = String(position.opacity ?? 1);
               if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
               setEdgeAppearance(card, edge);
             }

@@ -767,14 +767,24 @@ function lifecycle(h, initial = {}) {
   const { edgeLabelPosition } = h.load('labels');
   const longArea = { ...higherPriority, width: 100, height: 60, bounds: [-1000, -1000, 1000, 1000] };
   for (const [x, y, expected] of [
-    [-49, 150, 'card'], [-50, 150, 'circle'], [-146, 150, 'circle'], [-147, 150, 'hidden'],
+    [-49, 150, 'card'], [-50, 150, 'circle'], [-145, 150, 'circle'], [-146, 150, 'hidden'],
     [-122, -102, 'hidden'], [-110, -90, 'circle'], [300, -127, 'hidden'],
-    [-146, 150, 'circle'], [-49, 150, 'card'],
+    [-145, 150, 'circle'], [-49, 150, 'card'],
   ]) {
     const position = labelPosition({ ...longArea, labelPoint: [x, -y] }, panned, ([lng, lat]) => [lng, -lat], []);
     const actual = !position ? 'hidden' : position.tailAngle === undefined ? 'card' : 'circle';
     assert.equal(actual, expected, 'Use the gap from the card even while its long city boundary intersects the map');
   }
+  const opacityAtGap = gap => {
+    const anchor = [-50 - gap, 150];
+    return edgeLabelPosition(anchor, { x: anchor[0], y: anchor[1], width: 100, height: 60 }, panned)?.opacity;
+  };
+  assert.equal(opacityAtGap(0), 1);
+  assert.equal(opacityAtGap(48), 0.5);
+  assert(opacityAtGap(24) > opacityAtGap(48) && opacityAtGap(72) < opacityAtGap(48));
+  assert(opacityAtGap(95) > 0 && opacityAtGap(95) < 0.01);
+  assert.equal(opacityAtGap(96), undefined);
+
   for (const { labelPoint: anchor, width, height, circle } of [
     { labelPoint: [-49.75, 150], width: 100, height: 60, circle: false },
     { labelPoint: [-50, 150], width: 100, height: 60, circle: true },
