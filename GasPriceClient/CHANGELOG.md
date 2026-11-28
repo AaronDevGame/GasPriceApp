@@ -16,6 +16,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Keep all five geographic map buttons on one row with 48-unit touch targets on mobile.
 - Remove the repeated “Forecast:” prefix from headlines beside the FORECAST label in the news ticker.
 - Fit each fuel price range on one line in the mobile price summary.
 - Use the desktop fuel map layout in mobile browsers, with geographically anchored cards, collision dots, and circular edge markers.

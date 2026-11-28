@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
@@ -173,9 +173,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
+  const { width } = useWindowDimensions();
+  const compactLevelButtons = width < 600;
   const showLevelHint = !snapshot.viewport || snapshot.loading;
   return <View style={styles.wrapper}>
-    <View style={styles.levelButtons} accessibilityLabel="Map geographic levels">
+    <ScrollView horizontal contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+      accessibilityLabel="Map geographic levels">
       {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
         accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
         accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
@@ -187,10 +190,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
           } });
         }}
-        style={[styles.levelButton, !!snapshot.viewport && level === item.level && styles.levelButtonSelected, !snapshot.viewport && styles.levelButtonDisabled]}>
-        <ThemedText type="smallBold" style={!!snapshot.viewport && level === item.level ? styles.levelButtonTextSelected : undefined}>{item.label}</ThemedText>
+        style={[styles.levelButton, compactLevelButtons && styles.compactLevelButton, !!snapshot.viewport && level === item.level && styles.levelButtonSelected, !snapshot.viewport && styles.levelButtonDisabled]}>
+        <ThemedText type="smallBold" numberOfLines={1}
+          style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
+          {compactLevelButtons && item.level === 'island' ? 'Islands' : item.label}
+        </ThemedText>
       </Pressable>)}
-    </View>
+    </ScrollView>
     {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
       onPress={() => {
         if (!snapshot.index || !snapshot.viewport) return;
@@ -263,8 +269,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   </View>;
 }
 const styles = StyleSheet.create({
-  levelButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  levelButtons: { flexDirection: 'row', gap: 8 },
+  compactLevelButtons: { gap: 4 },
   levelButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: '#495569', borderRadius: 12, justifyContent: 'center' },
+  compactLevelButton: { minHeight: 48, minWidth: 48, paddingHorizontal: 4, alignItems: 'center' },
+  compactLevelButtonText: { fontSize: 11, lineHeight: 16 },
   levelButtonSelected: { borderColor: '#76B4FF', backgroundColor: '#21334B' }, levelButtonTextSelected: { color: '#76B4FF' }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
   locationButton: { position: 'absolute', ...locationControl, borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029', zIndex: 20 },
