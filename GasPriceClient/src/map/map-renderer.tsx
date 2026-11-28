@@ -8,7 +8,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
+import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
@@ -161,8 +161,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       outer: rings[0].map(coordinate), holes: rings.slice(1).map(ring => ring.map(coordinate)),
     }));
   }), [snapshot.features, ids]);
+  const boundary = stationBoundary(snapshot.features, selected);
   const stations = useMemo(() => stationViewport && mapLevel(index, stationViewport) === 'city'
-    ? stationMarkers(stationViewport) : [], [index, stationViewport]);
+    ? stationMarkers(stationViewport, boundary, index.cities.find(city => city.id === selected)?.bbox)
+    : [], [boundary, index, selected, stationViewport]);
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
     if (station.count === 1) void Linking.openURL(stationDirections(station));
     else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },

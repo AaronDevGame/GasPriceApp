@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationClusterZoom, stationDirections, stationMarkers } from './stations';
+import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -303,6 +303,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const focusedLocation = useRef<MapRendererProps['locationFocus']>(null);
   const shapes = useRef<AreaPolygon[]>([]);
   const overlay = useRef<LabelOverlay | null>(null);
+  const refreshStations = useRef<(() => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -311,6 +312,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const index = props.snapshot.index!;
   const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
   const areaIds = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
+  const boundary = stationBoundary(props.snapshot.features, props.selected);
   useEffect(() => { latest.current = props; }, [props]);
   useEffect(() => {
     if (!key || !host.current) return;
@@ -381,8 +383,11 @@ export default function MapRenderer(props: MapRendererProps) {
       const info = new google.maps.InfoWindow({ disableAutoPan: true });
       let openStationId: string | undefined;
       // Let Maps move the existing markers with the camera. Reconcile once the viewport settles.
-      const updateStations = (viewport: Viewport) => {
-        const wanted = mapLevel(index, viewport) === 'city' ? stationMarkers(viewport) : [];
+      const updateStations = (viewport?: Viewport) => {
+        const { snapshot, selected, active } = latest.current;
+        const wanted = active !== false && viewport && mapLevel(index, viewport) === 'city'
+          ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
+          : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
           remaining.delete(station.id);
@@ -440,6 +445,10 @@ export default function MapRenderer(props: MapRendererProps) {
           markers.delete(id);
         }
       };
+      refreshStations.current = () => {
+        updateStations(readViewport());
+        labels.scheduleDraw();
+      };
       disposeStations = () => {
         info.close();
         for (const { marker } of markers.values()) {
@@ -485,6 +494,7 @@ export default function MapRenderer(props: MapRendererProps) {
       active = false; resize?.disconnect(); listeners.forEach(listener => listener.remove());
       if (redrawOnResize) window.removeEventListener('resize', redrawOnResize);
       disposeStations?.();
+      refreshStations.current = null;
       overlay.current?.setMap(null); overlay.current = null;
       map.current = null;
       if (callbacks.gm_authFailure === authFailure) callbacks.gm_authFailure = previousAuthFailure;
@@ -543,6 +553,9 @@ export default function MapRenderer(props: MapRendererProps) {
       });
     }
   }, [ready, props.snapshot.features, areaIds, props.selected]);
+  useEffect(() => {
+    if (ready) refreshStations.current?.();
+  }, [ready, props.active, props.selected, boundary]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected, level, !!props.hasLocationControl);

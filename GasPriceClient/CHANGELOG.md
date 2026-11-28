@@ -7,7 +7,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
-- Show fuel stations in Cities view with spaced, numbered clusters with stacked pins that open on tap. Give city price cards priority over overlapping station markers.
+- Show fuel stations only inside the selected city in Cities view. Cluster counts include stations within that city. Give city price cards priority over overlapping station markers.
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed

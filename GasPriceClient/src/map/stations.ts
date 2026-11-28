@@ -1,22 +1,31 @@
 import data from './data/fuel-stations.json';
-import { MAX_ZOOM, world } from './geometry';
-import type { Viewport } from './types';
+import { containsFeature, MAX_ZOOM, world } from './geometry';
+import type { Bounds, Feature, Viewport } from './types';
 
 type Station = { id: string; name: string; lat: number; lng: number };
 type Group = Station & { count: number };
 
-let cachedClusters: { zoom: number; groups: Group[] } | undefined;
 const stationPins: Group[] = data.map(station => ({ ...station, count: 1 }));
 const projectedPins = stationPins.map(station => ({ station, point: world([station.lng, station.lat]) }));
 
-function clustersAtZoom(zoom: number): Group[] {
-  if (cachedClusters?.zoom === zoom) return cachedClusters.groups;
+type ProjectedPin = typeof projectedPins[number];
+let cachedCity: { boundary: Feature; pins: ProjectedPin[]; clusters?: { zoom: number; groups: Group[] } } | undefined;
+
+export function stationBoundary(features: readonly Feature[], selected: string | null) {
+  return features.find(feature => 'cityId' in feature.properties && feature.properties.cityId === selected);
+}
+
+function withinBounds({ lng, lat }: Station, [west, south, east, north]: Bounds) {
+  return lng >= west && lng <= east && lat >= south && lat <= north;
+}
+
+function clustersAtZoom(pins: ProjectedPin[], zoom: number): Group[] {
   // Keep more space between markers at city zoom, then open up the map at street zoom.
   const spacing = Math.max(42, Math.min(120, 120 - (zoom - 12) * 20));
   const cell = spacing / (256 * 2 ** zoom);
   const grid = new Map<string, { group: Group; x: number; y: number }>();
   const groups: Group[] = [];
-  for (const { station, point: [x, y] } of projectedPins) {
+  for (const { station, point: [x, y] } of pins) {
     const column = Math.floor(x / cell);
     const row = Math.floor(y / cell);
     let nearest: Group | undefined;
@@ -41,15 +50,25 @@ function clustersAtZoom(zoom: number): Group[] {
       groups.push(group);
     }
   }
-  cachedClusters = { zoom, groups };
   return groups;
 }
 
-export function stationMarkers(view: Viewport | null): Group[] {
-  if (!view) return [];
-  const [west, south, east, north] = view.bounds;
-  const markers = view.zoom >= MAX_ZOOM ? stationPins : clustersAtZoom(Math.floor(view.zoom * 2) / 2);
-  return markers.filter(({ lng, lat }) => lng >= west && lng <= east && lat >= south && lat <= north);
+export function stationMarkers(view: Viewport | null, boundary?: Feature, cityBounds?: Bounds): Group[] {
+  if (!view || !boundary || !cityBounds) return [];
+  if (cachedCity?.boundary !== boundary) {
+    const pins = projectedPins.filter(({ station }) =>
+      withinBounds(station, cityBounds) && containsFeature(boundary, [station.lng, station.lat]));
+    cachedCity = { boundary, pins };
+  }
+
+  if (view.zoom >= MAX_ZOOM) {
+    return cachedCity.pins.filter(({ station }) => withinBounds(station, view.bounds)).map(({ station }) => station);
+  }
+  const zoom = Math.floor(view.zoom * 2) / 2;
+  if (cachedCity.clusters?.zoom !== zoom) {
+    cachedCity.clusters = { zoom, groups: clustersAtZoom(cachedCity.pins, zoom) };
+  }
+  return cachedCity.clusters.groups.filter(marker => withinBounds(marker, view.bounds));
 }
 
 export const stationClusterZoom = (zoom: number) => Math.min(MAX_ZOOM, zoom + 1.5);

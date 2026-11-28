@@ -921,11 +921,30 @@ function lifecycle(h, initial = {}) {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
-const { stationClusterZoom, stationMarkers } = stationHarness.load('stations');
-const { MAX_ZOOM, world } = stationHarness.load('geometry');
-const stationView = { bounds: imus.bbox, zoom: 12, width: 1000, height: 700 };
-const cityMarkers = stationMarkers(stationView);
-const streetMarkers = stationMarkers({ ...stationView, zoom: 16 });
+const { stationBoundary, stationClusterZoom, stationMarkers } = stationHarness.load('stations');
+const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
+const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>
+  JSON.parse(fs.readFileSync(path.join(dataRoot, file + '.geojson'), 'utf8')).features);
+const imusBoundary = stationBoundary(stationFeatures, imus.id);
+const bacoorBoundary = stationBoundary(stationFeatures, bacoor.id);
+assert(imusBoundary && bacoorBoundary, 'Both adjacent city boundaries are available');
+const [west, south, east, north] = imus.bbox;
+const stationView = { bounds: [Math.min(west, bacoor.bbox[0]), Math.min(south, bacoor.bbox[1]),
+  Math.max(east, bacoor.bbox[2]), Math.max(north, bacoor.bbox[3])], zoom: 12, width: 1000, height: 700 };
+const imusMarkers = view => stationMarkers(view, imusBoundary, imus.bbox);
+assert.equal(stationMarkers(stationView, stationBoundary(stationFeatures, null)).length, 0);
+const cityMarkers = imusMarkers(stationView);
+const streetMarkers = imusMarkers({ ...stationView, zoom: 16 });
+const individualView = { ...stationView, zoom: MAX_ZOOM };
+const imusIndividuals = imusMarkers(individualView);
+const bacoorIndividuals = stationMarkers(individualView, bacoorBoundary, bacoor.bbox);
+assert(imusIndividuals.length && bacoorIndividuals.length, 'Both cities have mapped stations');
+assert(imusIndividuals.every(({ lng, lat }) => containsFeature(imusBoundary, [lng, lat])));
+assert(bacoorIndividuals.every(({ lng, lat }) => containsFeature(bacoorBoundary, [lng, lat])));
+assert(bacoorIndividuals.some(({ lng, lat }) => !containsFeature(imusBoundary, [lng, lat])));
+assert.equal(cityMarkers.reduce((count, marker) => count + marker.count, 0), imusIndividuals.length,
+  'Cluster counts only include stations inside Imus, even with Bacoor visible');
+assert.deepEqual(imusMarkers(stationView), cityMarkers, 'Switching back restores the selected city clusters');
 assert(streetMarkers.length > cityMarkers.length, 'Imus stations open up at street zoom');
 assert(streetMarkers.some(marker => marker.count === 1), 'Street zoom shows individual stations');
 assert(streetMarkers.some(marker => marker.count > 1), 'Street zoom still groups close stations');
@@ -942,11 +961,11 @@ const cluster = cityMarkers.find(marker => marker.count >= 3);
 assert(cluster, 'Imus has a station cluster at city zoom');
 const { lat, lng } = cluster;
 const edgeView = { ...stationView, bounds: [lng, lat - 0.000001, lng + 0.000001, lat + 0.000001] };
-const atEdge = stationMarkers(edgeView).find(marker => marker.id === cluster.id);
+const atEdge = imusMarkers(edgeView).find(marker => marker.id === cluster.id);
 assert.deepEqual(atEdge, cluster, 'A cluster keeps its position and count when its members move offscreen');
 const beyondEdge = { ...edgeView, bounds: [lng + 0.000001, lat - 0.000001, lng + 0.000002, lat + 0.000001] };
-assert(!stationMarkers(beyondEdge).some(marker => marker.id === cluster.id), 'A cluster can move offscreen');
-console.log('PASS station markers stay spaced, open up with zoom, and keep stable counts at the map edge');
+assert(!imusMarkers(beyondEdge).some(marker => marker.id === cluster.id), 'A cluster can move offscreen');
+console.log('PASS station markers follow the selected boundary, stay spaced, and keep stable counts at the map edge');
 
 // App config uses native keys only in the native plugin, never in public extra metadata.
 const envNames = ['GOOGLE_MAPS_ANDROID_API_KEY', 'GOOGLE_MAPS_IOS_API_KEY', 'ANDROID_APPLICATION_ID', 'IOS_BUNDLE_IDENTIFIER'];
