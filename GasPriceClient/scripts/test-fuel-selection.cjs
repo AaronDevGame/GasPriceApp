@@ -85,7 +85,9 @@ function harness(options = {}) {
       isActive() { return true; } dispose() {} select() {}
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
-    'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', TextInput: 'TextInput', Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
+    'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
+      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1 }),
+      Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
     '@/fuel/api': api, '@/fuel/selection': selection, '@/fuel/use-fuel-prices': { useFuelPrices: () => fuel },
@@ -156,6 +158,8 @@ function harness(options = {}) {
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
   assert.equal(h.button('View DOE company prices'), undefined);
   assert(h.button('Sort:'), 'The initial company report is shown automatically');
+  const rangeCell = h.nodes().find(n => n.props?.children === '₱64.00–75.08');
+  assert.equal(rangeCell?.props.numberOfLines, 1, 'Company price ranges use a peso sign and one line');
 
   let finishCebu;
   h.setResponse(() => new Promise(resolve => { finishCebu = resolve; }));

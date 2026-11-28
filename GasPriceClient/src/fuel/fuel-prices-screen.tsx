@@ -2,7 +2,7 @@ import { AppIcon } from '@/components/app-icon';
 import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type ScrollView } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -63,7 +63,7 @@ function companyRows(prices: DoeFuelPrice[], sortByPrice: boolean) {
 
 function priceLabel(range: PriceRange) {
   const low = range.minPricePerLiter.toFixed(2);
-  return range.minPricePerLiter === range.maxPricePerLiter ? low : `${low}–\u200b${range.maxPricePerLiter.toFixed(2)}`;
+  return range.minPricePerLiter === range.maxPricePerLiter ? low : `${low}–${range.maxPricePerLiter.toFixed(2)}`;
 }
 
 export default function FuelPricesScreen() {
@@ -78,6 +78,7 @@ export default function FuelPricesScreen() {
   const [mapRefreshing, setMapRefreshing] = useState(false);
   const { session, loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
   const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
   const authenticated = identity !== null;
   const browseSession = useMemo(() => ({ identity }), [identity]);
@@ -220,6 +221,8 @@ export default function FuelPricesScreen() {
   const localReport = showingLocal && fuel.doePrices?.prices.length ? fuel.doePrices : null;
   const summaryReport = localReport ?? (report?.prices.length ? report : null);
   const rows = report ? companyRows(report.prices, sortByPrice) : [];
+  const hasThreeDigitPrice = report?.prices.some(price => price.maxPricePerLiter >= 99.995);
+  const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
   return <ThemedView style={styles.page}>
@@ -315,23 +318,25 @@ export default function FuelPricesScreen() {
                 </Pressable>
                 <ThemedText type="small" themeColor="textSecondary">DOE reported · ₱/L · {report.weekStart} to {report.weekEnd}</ThemedText>
               </View>
-              {rows.length ? <ThemedView type="backgroundElement" style={styles.table}>
-                <View style={styles.priceRow}>
-                  <ThemedText type="smallBold" style={styles.company}>Company</ThemedText>
-                  {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={styles.amount}>{grade.label}</ThemedText>)}
-                </View>
-                {rows.map(company => <View key={company.name} style={[styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
-                  <ThemedText type="smallBold" style={styles.company}>{company.name}</ThemedText>
-                  {grades.map(grade => {
-                    const range = company.prices.get(grade.value);
-                    const label = range ? priceLabel(range) : '—';
-                    return <ThemedText key={grade.value} type="small" style={styles.amount}
-                      accessibilityLabel={`${company.name}, ${grade.label}, ${range ? label + ' pesos per liter' : 'not reported'}`}>
-                      {label}
-                    </ThemedText>;
-                  })}
-                </View>)}
-              </ThemedView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
+              {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
+                <ThemedView type="backgroundElement" style={[styles.table, { minWidth: tableMinWidth }]}>
+                  <View style={styles.priceRow}>
+                    <ThemedText type="smallBold" style={styles.company}>Company</ThemedText>
+                    {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={styles.amount}>{grade.label}</ThemedText>)}
+                  </View>
+                  {rows.map(company => <View key={company.name} style={[styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
+                    <ThemedText type="smallBold" style={styles.company}>{company.name}</ThemedText>
+                    {grades.map(grade => {
+                      const range = company.prices.get(grade.value);
+                      const label = range ? priceLabel(range) : '—';
+                      return <ThemedText key={grade.value} type="small" numberOfLines={1} style={[styles.amount, styles.price]}
+                        accessibilityLabel={`${company.name}, ${grade.label}, ${range ? label + ' pesos per liter' : 'not reported'}`}>
+                        {range ? `₱${label}` : label}
+                      </ThemedText>;
+                    })}
+                  </View>)}
+                </ThemedView>
+              </ScrollView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
             </>}
             {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
           </View>
@@ -357,7 +362,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   comparison: { gap: 16 },
   comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12, rowGap: 4 },
-  table: { borderRadius: 14, paddingHorizontal: 8 },
+  tableContent: { flexGrow: 1 },
+  table: { flex: 1, borderRadius: 14, paddingHorizontal: 8 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12 },
-  company: { flex: 1.15 }, amount: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  price: { fontSize: 12, lineHeight: 18 },
 });
