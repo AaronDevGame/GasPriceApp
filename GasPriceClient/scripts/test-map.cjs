@@ -72,7 +72,7 @@ function lifecycle(h, initial = {}) {
     const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src', file), 'utf8'), { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText;
-    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise }); return exports;
+    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise, setTimeout, clearTimeout }); return exports;
   }
   function requireModule(spec) {
     if (spec === 'react') return react;

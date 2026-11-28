@@ -48,6 +48,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const locating = useRef(initialLocationPending);
   const updateActivity = useRef<((visible: boolean) => void) | null>(null);
   const [showCredits, setShowCredits] = useState(false);
+  const [showStationCredit, setShowStationCredit] = useState(true);
   const [snapshot, setSnapshot] = useState(empty);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
@@ -133,6 +134,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const locationFocus = useMemo(() => canLocate ? { latitude: latitude!, longitude: longitude!, request: locationRequest, areaBounds: userAreaBounds } : null,
     [canLocate, latitude, longitude, locationRequest, userAreaBounds]);
   const viewport = snapshot.viewport;
+  const hasViewport = !!viewport;
+  useEffect(() => {
+    if (!eligible || !hasViewport) return;
+    const timeout = setTimeout(() => setShowStationCredit(false), 5000);
+    return () => clearTimeout(timeout);
+  }, [eligible, hasViewport]);
   const locationPoint: Point | null = locationFocus && (locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
     : [locationFocus.longitude, locationFocus.latitude]);
   const blocked = locationPermission === 'blocked';
@@ -166,8 +173,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
+  const showLevelHint = !snapshot.viewport || snapshot.loading;
   return <View style={styles.wrapper}>
-    <ThemedText type="small" themeColor="textSecondary">Select a reported city or province to update the company list below. Broader areas show map ranges only.</ThemedText>
     <View style={styles.levelButtons} accessibilityLabel="Map geographic levels">
       {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
         accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
@@ -184,7 +191,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ThemedText type="smallBold" style={!!snapshot.viewport && level === item.level ? styles.levelButtonTextSelected : undefined}>{item.label}</ThemedText>
       </Pressable>)}
     </View>
-    <ThemedText type="small" themeColor="textSecondary">{levelNames[level]} · Zoom or choose a level</ThemedText>
     {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
       onPress={() => {
         if (!snapshot.index || !snapshot.viewport) return;
@@ -193,9 +199,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       }}>
       <ThemedText type="smallBold">Center on Metro Manila</ThemedText>
     </Pressable>}
-    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
-      <ThemedText style={styles.attribution}>Fuel stations © OpenStreetMap contributors · ODbL</ThemedText>
-    </Pressable>
     {showMapCredits && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCredits }}
       onPress={() => setShowCredits(value => !value)}>
       <ThemedText type="small" themeColor="textSecondary">Map credits {showCredits ? '↑' : '↓'}</ThemedText>
@@ -246,11 +249,17 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ActivityIndicator size="small" />
         <ThemedText type="small">Updating map…</ThemedText>
       </View>}
-      {/* Reserve the same space at every font size, including when the message wraps. */}
-      <ThemedText type="small" aria-hidden={!noPrices} style={!noPrices && styles.hiddenStatus}>
+      {showLevelHint ? <ThemedText type="small" themeColor="textSecondary">
+        {levelNames[level]} · Zoom or choose a level
+      </ThemedText> : <ThemedText type="small" aria-hidden={!noPrices} style={!noPrices && styles.hiddenStatus}>
         No city reports in this view in the last 30 days.
-      </ThemedText>
+      </ThemedText>}
     </View>
+    {showStationCredit ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
+      <ThemedText style={styles.attribution}>Fuel stations © OpenStreetMap contributors · ODbL</ThemedText>
+    </Pressable> : <Pressable accessibilityRole="button" onPress={() => setShowStationCredit(true)}>
+      <ThemedText style={styles.attribution}>Station credits</ThemedText>
+    </Pressable>}
   </View>;
 }
 const styles = StyleSheet.create({
@@ -263,7 +272,7 @@ const styles = StyleSheet.create({
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
   hiddenStatus: { opacity: 0 },
-  loading: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   error: { gap: 6 },
   retry: { alignSelf: 'flex-start', padding: 10, borderRadius: 8, backgroundColor: '#293B50' },
   attribution: { color: '#98A8BB', fontSize: 10, lineHeight: 15 },
