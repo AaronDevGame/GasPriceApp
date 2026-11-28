@@ -16,7 +16,7 @@ import { StationPriceDetails, type StationDirectionsState } from './station-pric
 import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import type { Station, StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
-import { boundsCenter, cameraCenter, inBox } from './geometry';
+import { boundsCenter, cameraCenter, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
@@ -27,7 +27,12 @@ const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new 
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
 const locationIconColors = { selected: '#76B4FF', idle: '#9DA9BA' };
-export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void; returnToLocation(): boolean };
+export type FuelMapHandle = {
+  refresh(): Promise<void>;
+  clearSelection(): void;
+  returnToLocation(): boolean;
+  focusStation(station: StationMarker, cityId: string): boolean;
+};
 
 export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
   location?: DoePriceLocation | null;
@@ -95,6 +100,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [onForegroundRefreshChange]);
   const clearSelection = useCallback(() => {
     setMapSelection(null);
+    setZoomCommand(null);
     openStation(null);
   }, [openStation]);
   useEffect(() => {
@@ -217,17 +223,24 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!userPoint) return false;
     setShowLocationNote(false);
     clearSelection();
-    setZoomCommand(null);
     setLocationRequest({ position: mode === 'position' ? userPoint : undefined });
     onReturnToLocation?.();
     return true;
   }, [userPoint, clearSelection, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
-  useImperativeHandle(ref, () => ({ refresh, clearSelection, returnToLocation }), [refresh, clearSelection, returnToLocation]);
   const showLocationControl = !!snapshot.index;
   const locationControlWidth = 2 * locationControl.width + locationControl.gap;
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
+  const focusStation = useCallback((station: StationMarker, cityId: string) => {
+    if (!snapshot.index || !authenticated || stationPriceSource?.cityId !== cityId) return false;
+    setMapSelection({ id: cityId, targetId });
+    setZoomCommand({ location: locationFocus, focus: { center: [station.lng, station.lat], zoom: MAX_ZOOM } });
+    openStation(station);
+    return true;
+  }, [snapshot.index, authenticated, stationPriceSource?.cityId, targetId, locationFocus, openStation]);
+  useImperativeHandle(ref, () => ({ refresh, clearSelection, returnToLocation, focusStation }),
+    [refresh, clearSelection, returnToLocation, focusStation]);
   const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
   const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;

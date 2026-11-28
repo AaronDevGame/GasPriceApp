@@ -1,7 +1,7 @@
 import { companyFuelGrades, companyPriceLabel } from '@/fuel/company-prices';
 import { companyKey } from '@/fuel/weekly-adjustment-estimate';
 import type { StationMarker } from './stations';
-import type { CompanyPrice } from './types';
+import type { CompanyPrice, Point } from './types';
 
 export type StationPriceSource = {
   cityId: string;
@@ -81,4 +81,20 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
 
 export function stationHasCard({ count }: StationMarker) {
   return count > 0 && count <= 3;
+}
+
+export function nearestStationsByCompany(stations: readonly StationMarker[], prices: readonly CompanyPrice[],
+  [lng, lat]: Point) {
+  const lookup = stationPriceLookup(prices);
+  const nearest = new Map<string, { station: StationMarker; distance: number }>();
+  const longitudeScale = Math.cos(lat * Math.PI / 180);
+  for (const station of stations) {
+    const company = lookup(station.name);
+    if (!company) continue;
+    const key = companyKey(company.name);
+    const distance = ((station.lng - lng) * longitudeScale) ** 2 + (station.lat - lat) ** 2;
+    const previous = nearest.get(key);
+    if (!previous || distance < previous.distance) nearest.set(key, { station, distance });
+  }
+  return nearest;
 }

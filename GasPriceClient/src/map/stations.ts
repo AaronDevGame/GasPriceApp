@@ -55,22 +55,30 @@ function clustersAtZoom(pins: ProjectedPin[], zoom: number): StationMarker[] {
   return groups;
 }
 
-export function stationMarkers(view: Viewport | null, boundary?: Feature, cityBounds?: Bounds): StationMarker[] {
-  if (!view || !boundary || !cityBounds) return [];
+function cityPins(boundary: Feature, cityBounds: Bounds) {
   if (cachedCity?.boundary !== boundary) {
     const pins = projectedPins.filter(({ station }) =>
       withinBounds(station, cityBounds) && containsFeature(boundary, [station.lng, station.lat]));
     cachedCity = { boundary, pins };
   }
+  return cachedCity;
+}
 
+export function cityStations(boundary: Feature, cityBounds: Bounds) {
+  return cityPins(boundary, cityBounds).pins.map(({ station }) => station);
+}
+
+export function stationMarkers(view: Viewport | null, boundary?: Feature, cityBounds?: Bounds): StationMarker[] {
+  if (!view || !boundary || !cityBounds) return [];
+  const city = cityPins(boundary, cityBounds);
   if (view.zoom >= MAX_ZOOM) {
-    return cachedCity.pins.filter(({ station }) => withinBounds(station, view.bounds)).map(({ station }) => station);
+    return city.pins.filter(({ station }) => withinBounds(station, view.bounds)).map(({ station }) => station);
   }
   const zoom = Math.floor(view.zoom * 2) / 2;
-  if (cachedCity.clusters?.zoom !== zoom) {
-    cachedCity.clusters = { zoom, groups: clustersAtZoom(cachedCity.pins, zoom) };
+  if (city.clusters?.zoom !== zoom) {
+    city.clusters = { zoom, groups: clustersAtZoom(city.pins, zoom) };
   }
-  return cachedCity.clusters.groups.filter(marker => withinBounds(marker, view.bounds));
+  return city.clusters.groups.filter(marker => withinBounds(marker, view.bounds));
 }
 
 export const stationClusterZoom = (zoom: number) => Math.min(MAX_ZOOM, zoom + 1.5);

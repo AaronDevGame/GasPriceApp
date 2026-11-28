@@ -20,6 +20,7 @@ function compile(name, overrides = {}) {
       if (spec in overrides) return overrides[spec];
       if (spec.endsWith('.svg')) return spec;
       const target = spec.startsWith('@/') ? spec.slice(2) : path.posix.join(path.posix.dirname(name), spec);
+      if (spec.endsWith('.json')) return require(path.join(root, target));
       return compile(target);
     },
   }, { filename });
@@ -55,7 +56,8 @@ function harness(options = {}) {
   const cells = [], pendingEffects = [], calls = [];
   const prices = new Map();
   const listeners = new Set();
-  const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadPrices() {},
+  const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadPrices() {}, async loadBoundaries() {},
+    feature: id => options.boundary?.id === id ? options.boundary : undefined,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
   const auth = { session: { state: 'authenticated' }, loading: false, restore: async () => { calls.push('restore'); } };
   const fuel = { localItem: null, doePrices: null, resolvedArea: null, userCoordinates: null,
@@ -70,7 +72,7 @@ function harness(options = {}) {
   const react = {
     useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = options.snapshot && initial?.index === null && 'viewport' in initial ? options.snapshot : typeof initial === 'function' ? initial() : initial;
       return [cells[i], value => { const next = typeof value === 'function' ? value(cells[i]) : value; if (!Object.is(next, cells[i])) { cells[i] = next; dirty = true; } }]; },
-    useMemo: memo, useImperativeHandle: () => {},
+    useMemo: memo, useImperativeHandle: (ref, create) => { if (ref) ref.current = create(); },
     useRef: current => memo(() => ({ current }), []), useCallback: (fn, deps) => memo(() => fn, deps),
     useEffect: (fn, deps) => { const i = cursor++; if (!cells[i] || !equal(cells[i].deps, deps)) pendingEffects.push(() => { cells[i]?.cleanup?.(); cells[i] = { deps, cleanup: fn() }; }); },
   };
@@ -146,7 +148,10 @@ function harness(options = {}) {
   reload.render(); await reload.settle();
   assert.equal(summary(reload).props.prices.gasoline91, cityPrices.gasoline, 'Show cached Manila prices when location access is unavailable');
 
-  const imusEstimate = harness({ now: Date.parse('2026-11-29T03:00:00+08:00'), news: [{
+  const imusCity = index.cities.find(city => city.id === cityId(imusLocation));
+  const boundaryFile = fs.readFileSync(path.join(__dirname, '../../GasPriceBackend/Geography', index.version, imusCity.fileId + '.geojson'), 'utf8');
+  const imusBoundary = JSON.parse(boundaryFile).features.find(feature => feature.id === imusCity.id);
+  const imusEstimate = harness({ boundary: imusBoundary, now: Date.parse('2026-11-29T03:00:00+08:00'), news: [{
     publishedAtUtc: '2026-11-23T10:00:00Z', supersededById: null, article: {
       category: 'adjustment', status: 'confirmed', effectiveDatePhilippines: '2026-11-24', effectiveAtUtc: null,
       adjustments: [['gasoline', -3], ['diesel', -2.60]].map(([fuel, amount]) => ({
@@ -175,6 +180,29 @@ function harness(options = {}) {
   assert.equal(source.cityId, cityId(imusLocation));
   assert.equal(source.label, 'City estimate');
   assert.equal(source.prices[0].minPricePerLiter, 81.49);
+  const flyingV = imusEstimate.button('Flying V');
+  assert(flyingV, 'A company with a matching station is clickable');
+  const imusScroll = imusEstimate.nodes().find(node => node.type === 'RefreshableScrollView');
+  const imusHeader = imusScroll.props.children[0];
+  const mapWrapper = imusEstimate.nodes().find(node => node.props?.children?.type === 'FuelMap');
+  imusHeader.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
+  mapWrapper.props.onLayout({ nativeEvent: { layout: { y: 200, height: 600 } } });
+  let stationScroll;
+  imusScroll.props.ref.current = { scrollTo: value => { stationScroll = value; } };
+  map(imusEstimate).ref.current = {
+    focusStation(station, id) {
+      assert.equal(id, imusCity.id);
+      assert.equal(station.count, 1);
+      assert.match(station.name, /flying\s*v/i);
+      assert(compile('map/geometry').containsFeature(imusBoundary, [station.lng, station.lat]));
+      return true;
+    },
+    async refresh() {},
+  };
+  await imusEstimate.settle();
+  imusEstimate.button('Flying V').props.onPress();
+  assert.equal(stationScroll.y, 244, 'Tapping a company scrolls the map into view');
+  assert.equal(stationScroll.animated, true);
   imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'estimated', weekEnd: imusReport.weekEnd,
     estimatedCompanyPrices: imusReport.prices.map(row => ({ ...row, minPricePerLiter: 77, maxPricePerLiter: 77 })),
     adjustments: [{ fuel: 'diesel', oilCompany: 'Flying V', effectiveDate: '2026-11-24', changePerLiter: -4 }],
@@ -196,13 +224,15 @@ function harness(options = {}) {
   imusEstimate.setResponse(async () => ({ selected: { ...updatedImus, city: null, scope: 'province' } }));
   imusEstimate.foreground(); await imusEstimate.settle();
   assert.equal(map(imusEstimate).stationPriceSource, undefined, 'Province reports do not supply station prices');
+  assert.equal(imusEstimate.button('Flying V'), undefined, 'Province-wide prices do not link to a city station');
 
   const comparison = harness({ comparison: { fuel: 'diesel', location: cebu } }); await comparison.settle();
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
   let comparisonOffset;
   scroll.props.ref.current = { scrollTo: ({ y }) => { comparisonOffset = y; } };
   assert.deepEqual(Array.from(scroll.props.stickyHeaderIndices), [1]);
-  const [header, companySection] = comparison.nodes().filter(n => n.props?.onLayout);
+  const header = scroll.props.children[0];
+  const companySection = comparison.nodes().filter(n => n.type === 'View' && n.props?.onLayout).at(-1);
   header.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
   companySection.props.onLayout({ nativeEvent: { layout: { y: 600 } } });
   await comparison.settle();
@@ -281,7 +311,7 @@ function harness(options = {}) {
   assert(h.nodes().some(n => n.props?.title === 'Reconnect'));
   assert.equal(summary(h), undefined);
   let selectedCity;
-  const mapProps = { userCoordinates: null, onReturnToLocation: () => { returned++; },
+  const mapProps = { ref: { current: null }, userCoordinates: null, onReturnToLocation: () => { returned++; },
     onLocationChange: (location, id) => { selectedCity = { location, id }; } };
   let returned = 0;
   const mapSnapshot = { index, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
@@ -434,6 +464,18 @@ function harness(options = {}) {
   assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
   assert.equal(stationDetails.props.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
   assert.equal(camera(), preciseFocus, 'Viewing station prices does not move the camera');
+  renderer().onSelect(bacoor); await mapHarness.settle();
+  const branch = { id: 'branch', name: 'Flying V Anabu', count: 1, lng: 120.94, lat: 14.43 };
+  const mapHandle = mapProps.ref.current;
+  assert.equal(mapHandle.focusStation(branch, bacoor), false, 'Reject a city outside the current company price source');
+  assert(mapHandle.focusStation(branch, imus.id));
+  await mapHarness.settle();
+  assert.equal(renderer().selected, imus.id, 'Focus restores the report city when a different area is highlighted');
+  assert.deepEqual([...renderer().zoomFocus.center], [branch.lng, branch.lat]);
+  assert.equal(renderer().zoomFocus.zoom, compile('map/geometry').MAX_ZOOM);
+  const branchDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails').props;
+  assert.equal(branchDetails.station, branch);
+  assert.equal(branchDetails.lookup(branch.name).rows[0].price, '84.09–84.10');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'City view fits the detected city again');
   assert.equal(myLocation().accessibilityState.selected, false);

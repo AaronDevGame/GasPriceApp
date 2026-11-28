@@ -23,11 +23,13 @@ import { useLatestNews } from '@/news/use-latest-news';
 import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
+import { containsFeature } from '@/map/geometry';
 import { cityPriceLabel, reportDate } from '@/map/labels';
-import type { CompanyPrice } from '@/map/types';
-import { estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
+import { cityStations, type StationMarker } from '@/map/stations';
+import type { CompanyPrice, Point } from '@/map/types';
+import { companyKey, estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
 import { companyFuelGrades as grades, companyPriceLabel } from '@/fuel/company-prices';
-import type { StationPriceSource } from '@/map/station-prices';
+import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
 
 const scrollPadding = 20;
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
@@ -69,6 +71,9 @@ export default function FuelPricesScreen() {
   const news = useLatestNews({ refreshOnForeground: false });
   const map = useRef<FuelMapHandle>(null);
   const scroll = useRef<ScrollView>(null);
+  const scrollHeight = useRef(0);
+  const stickyHeight = useRef(0);
+  const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
@@ -192,7 +197,10 @@ export default function FuelPricesScreen() {
     if (!focused || !comparison || comparisonY === null || authLoading) return;
     const frame = requestAnimationFrame(() => {
       if (authenticated && comparison.location &&
-          (!visibleSelection || !sameLocation(visibleSelection, comparison.location))) choose(comparison.location);
+          (!visibleSelection || !sameLocation(visibleSelection, comparison.location))) {
+        map.current?.clearSelection();
+        choose(comparison.location);
+      }
       // The sticky bar's height is also the offset needed to keep the heading visible.
       scroll.current?.scrollTo({ y: topHeight + comparisonY, animated: false });
       setComparison(null);
@@ -229,7 +237,8 @@ export default function FuelPricesScreen() {
   const mapEstimate = currentMapPrices?.priceKind === 'estimated' ? currentMapPrices : undefined;
   const mapCompanyPrices = mapEstimate?.estimatedCompanyPrices?.length ? mapEstimate.estimatedCompanyPrices : undefined;
   const confirmed = useMemo(() => latestConfirmedAdjustment(news.feed, news.now), [news.feed, news.now]);
-  const fallbackEstimate = mapCompanyPrices ? null : estimateCompanyPrices(report, confirmed, news.now);
+  const fallbackEstimate = useMemo(() => mapCompanyPrices ? null : estimateCompanyPrices(report, confirmed, news.now),
+    [mapCompanyPrices, report, confirmed, news.now]);
   const estimateLabel = mapCompanyPrices && mapEstimate ? cityPriceLabel(mapEstimate) :
     fallbackEstimate ? `Estimated · ${reportDate(fallbackEstimate.asOf)}` : null;
   const tablePrices = mapCompanyPrices?.map(price => ({
@@ -259,6 +268,29 @@ export default function FuelPricesScreen() {
     ? { cityId: selectedCity.id, prices: mapCompanyPrices ?? fallbackEstimate?.prices ?? report?.prices ?? [],
       label: estimateLabel ? 'City estimate' : 'DOE city range' }
     : undefined;
+  const stationPrices = stationPriceSource?.prices;
+  const cityBoundary = selectedCity && stationPrices ? mapCache.feature(selectedCity.id) : undefined;
+  useEffect(() => {
+    if (focused && selectedCity && stationPrices?.length && !cityBoundary) {
+      void mapCache.loadBoundaries([selectedCity]).catch(() => { /* Company prices remain readable without map pins. */ });
+    }
+  }, [focused, selectedCity, stationPrices, cityBoundary]);
+  const { latitude, longitude } = fuel.userCoordinates ?? {};
+  const stationsByCompany = useMemo(() => {
+    if (!selectedCity || !cityBoundary || !stationPrices?.length) return undefined;
+    const userPoint: Point | undefined = fuel.locationPermission !== 'blocked' && latitude !== undefined && longitude !== undefined
+      ? [longitude, latitude] : undefined;
+    const origin = userPoint && containsFeature(cityBoundary, userPoint) ? userPoint : selectedCity.labelPoint;
+    return nearestStationsByCompany(cityStations(cityBoundary, selectedCity.bbox), stationPrices, origin);
+  }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
+  const focusStation = (station: StationMarker) => {
+    if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
+    const layout = mapLayout.current;
+    if (layout) {
+      const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + stickyHeight.current) : 0;
+      scroll.current?.scrollTo({ y: topHeight + layout.y + hiddenHeight, animated: true });
+    }
+  };
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
@@ -266,6 +298,7 @@ export default function FuelPricesScreen() {
   return <ThemedView style={styles.page}>
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
+        onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
@@ -276,7 +309,7 @@ export default function FuelPricesScreen() {
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
         </View>
-        <ThemedView style={styles.stickyBar}>
+        <ThemedView style={styles.stickyBar} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <ThemedView type="backgroundElement" style={[styles.card, styles.priceBar]}>
             <View style={styles.locationHeading}>
               <View style={styles.areaHeading}>
@@ -332,7 +365,10 @@ export default function FuelPricesScreen() {
               placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
               style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]} />
             {locations.slice(0, 30).map(location => <Pressable key={`${location.city}|${location.province}`}
-              accessibilityRole="button" onPress={() => choose(location)}
+              accessibilityRole="button" onPress={() => {
+                map.current?.clearSelection();
+                choose(location);
+              }}
               style={styles.cityOption}>
               <ThemedText>{location.city || location.province}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
@@ -346,16 +382,18 @@ export default function FuelPricesScreen() {
           {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
           {!summary && (manual || cachedPrices) &&
             <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
-          <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
-            userLocation={deviceLocation} stationPriceSource={stationPriceSource}
-            onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
-              map.current?.clearSelection();
-              setSelection(null);
-            }) : undefined}
-            locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
-            onReturnToLocation={() => setSelection(null)}
-            locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-            initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
+          <View onLayout={event => { mapLayout.current = event.nativeEvent.layout; }}>
+            <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
+              userLocation={deviceLocation} stationPriceSource={stationPriceSource}
+              onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
+                map.current?.clearSelection();
+                setSelection(null);
+              }) : undefined}
+              locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
+              onReturnToLocation={() => setSelection(null)}
+              locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
+              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
+          </View>
           <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <ThemedText style={styles.sectionTitle}>{!estimateLabel && report?.prices.length ? doeCoverageLabel(report) :
               visibleSelection ? doeLocationLabel(visibleSelection) : 'Company prices'}</ThemedText>
@@ -387,30 +425,40 @@ export default function FuelPricesScreen() {
                     <ThemedText type="smallBold" style={styles.company}>Company</ThemedText>
                     {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={styles.amount}>{grade.label}</ThemedText>)}
                   </View>
-                  {rows.map(company => <View key={company.name} style={[styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
-                    <ThemedText type="smallBold" style={styles.company}>{company.name}</ThemedText>
-                    {grades.map(grade => {
-                      const range = company.prices.get(grade.value);
-                      const label = range ? companyPriceLabel(range) : '—';
-                      const change = range?.changePerLiter;
-                      const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
-                        `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
-                      return <View key={grade.value} style={styles.priceCell}>
-                        <ThemedText type="small" numberOfLines={1} style={styles.price}
-                          accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
-                            `${estimateLabel ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
-                          {range ? `₱${label}` : label}
-                        </ThemedText>
-                        {changeLabel && <ThemedText type="small" numberOfLines={1}
-                          themeColor={change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary'}
-                          style={styles.price}
-                          accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
-                            `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
-                          {changeLabel}
-                        </ThemedText>}
-                      </View>;
-                    })}
-                  </View>)}
+                  {rows.map(company => {
+                    const station = stationsByCompany?.get(companyKey(company.name))?.station;
+                    const Row = station ? Pressable : View;
+                    const rowStyle = [styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }];
+                    return <Row key={company.name} {...(station ? {
+                      accessibilityRole: 'button' as const,
+                      accessibilityHint: 'Zooms to the station and opens its price details.',
+                      onPress: () => focusStation(station),
+                      style: ({ pressed }: { pressed: boolean }) => [rowStyle, pressed && { backgroundColor: theme.backgroundSelected }],
+                    } : { style: rowStyle })}>
+                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink]}>{company.name}</ThemedText>
+                      {grades.map(grade => {
+                        const range = company.prices.get(grade.value);
+                        const label = range ? companyPriceLabel(range) : '—';
+                        const change = range?.changePerLiter;
+                        const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
+                          `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
+                        return <View key={grade.value} style={styles.priceCell}>
+                          <ThemedText type="small" numberOfLines={1} style={styles.price}
+                            accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
+                              `${estimateLabel ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
+                            {range ? `₱${label}` : label}
+                          </ThemedText>
+                          {changeLabel && <ThemedText type="small" numberOfLines={1}
+                            themeColor={change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary'}
+                            style={styles.price}
+                            accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
+                              `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
+                            {changeLabel}
+                          </ThemedText>}
+                        </View>;
+                      })}
+                    </Row>;
+                  })}
                 </ThemedView>
               </ScrollView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
             </>}
@@ -451,6 +499,7 @@ const styles = StyleSheet.create({
   table: { flex: 1, borderRadius: 14, paddingHorizontal: 8 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12 },
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  companyLink: { color: '#76B4FF', textDecorationLine: 'underline' },
   priceCell: { flex: 1, minWidth: 0 },
   price: { textAlign: 'right', fontVariant: ['tabular-nums'], fontSize: 12, lineHeight: 18 },
 });
