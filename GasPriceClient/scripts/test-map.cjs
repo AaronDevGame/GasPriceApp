@@ -620,7 +620,7 @@ function lifecycle(h, initial = {}) {
     [120.819, 14.38, false, false],
     [120.808, 14.38, true, false],
     [120.796, 14.38, true, false],
-    [120.780, 14.38, true, true],
+    [120.780, 14.38, true, false],
     [120.819, 14.38, false, false],
   ]) {
     const frame = { bounds: [west, south, west + 0.105, south + 0.08], width: 360, height: 242, zoom: 14 };
@@ -644,11 +644,11 @@ function lifecycle(h, initial = {}) {
     'Show both city cards again after zoom gives them room');
 
   const desktop = { width: 480, height: 500 };
-  const mendez = screenLabel('mendez', -61, 220, {
+  const mendez = screenLabel('mendez', -65, 220, {
     width: 130, height: 46, bounds: [-100, -270, 30, -170], priceRows: [],
   });
   const tagaytay = screenLabel('tagaytay', 133, 260, { width: 130, height: 62 });
-  const otherCircle = screenLabel('other', -60, 105, { width: 130, height: 46, bounds: [-95, -150, 40, -60] });
+  const otherCircle = screenLabel('other', -65, 105, { width: 130, height: 46, bounds: [-95, -150, 40, -60] });
   const station = { x: 43, y: 195, width: 40, height: 36 };
   const reserved = [...cityLabelControls(desktop, true, true), station];
   const projectDesktop = ([x, y]) => [x, -y];
@@ -673,10 +673,10 @@ function lifecycle(h, initial = {}) {
     [{ x: desktop.width / 2, y: desktop.height / 2, ...desktop }]);
   assert(!blocked.has('mendez') && blocked.has('tagaytay'), 'Omit a circle when all placements are blocked');
   for (const [anchor, bounds, direction] of [
-    [[-40, 240], [-80, 270, 20, 200], [-1, 0]],
-    [[240, -20], [200, 20, 270, -80], [0, -1]],
+    [[-65, 240], [-95, 270, 20, 200], [-1, 0]],
+    [[240, -30], [200, 20, 270, -80], [0, -1]],
     [[240, 530], [200, 570, 270, 490], [0, 1]],
-    [[-30, -20], [-45, 20, 30, -30], [-1, -1]],
+    [[-30, -30], [-45, 20, 30, -50], [-1, -1]],
   ]) {
     const marker = framePosition({ ...higherPriority, labelPoint: anchor, bounds }, point => point, []);
     const dx = anchor[0] - marker.x, dy = anchor[1] - marker.y;
@@ -706,22 +706,32 @@ function lifecycle(h, initial = {}) {
   }
   const { edgeLabelPosition } = h.load('labels');
   for (const { labelPoint: anchor, width, height, circle } of [
-    { labelPoint: [-29, 150], width: 100, height: 60, circle: false },
-    { labelPoint: [-30, 150], width: 100, height: 60, circle: true },
+    { labelPoint: [-49.75, 150], width: 100, height: 60, circle: false },
+    { labelPoint: [-50, 150], width: 100, height: 60, circle: true },
     { labelPoint: [-70, 150], width: 100, height: 60, circle: true },
-    { labelPoint: [-29, 150], width: 90, height: 60, circle: true },
-    { labelPoint: [200, -17], width: 100, height: 60, circle: false },
-    { labelPoint: [200, -18], width: 100, height: 60, circle: true },
+    { labelPoint: [-44.75, 150], width: 90, height: 60, circle: false },
+    { labelPoint: [-45, 150], width: 90, height: 60, circle: true },
+    { labelPoint: [200, -29.75], width: 100, height: 60, circle: false },
+    { labelPoint: [200, -30], width: 100, height: 60, circle: true },
     { labelPoint: [-9, 0], width: 100, height: 60, circle: false },
-    { labelPoint: [-10, 0], width: 100, height: 60, circle: true },
+    { labelPoint: [-49.75, -29.75], width: 100, height: 60, circle: false },
+    { labelPoint: [-49.75, -30], width: 100, height: 60, circle: true },
   ]) {
     const [x, y] = anchor;
     const card = { ...higherPriority, labelPoint: anchor, width, height, bounds: [-100, 180, 250, -20] };
     const position = framePosition(card, point => point, []);
-    assert.equal(position.tailAngle !== undefined, circle, 'Switch the web card at 20% of its visible rectangle');
+    assert.equal(position.tailAngle !== undefined, circle, 'Switch to an edge circle only after the card has fully left the map');
     assert.equal(!!edgeLabelPosition(anchor, { x, y, width, height }, panned), circle,
-      'Use the same card visibility threshold for native live camera frames');
+      'Use the same visibility rule for native live camera frames');
   }
+  const caviteCity = index.cities.find(city => city.name === 'City of Cavite');
+  const caviteCityGeometry = JSON.parse(fs.readFileSync(path.join(dataRoot, caviteCity.fileId + '.geojson'), 'utf8'))
+    .features.find(feature => feature.id === caviteCity.id);
+  const peninsula = { bounds: [120.87, 14.44, 120.93, 14.51], width: 360, height: 450, zoom: 15 };
+  const [caviteLabel] = mapLabels({ ...noReportSnapshot, index: { ...index, cities: [caviteCity] }, viewport: peninsula }, caviteCity.id);
+  assert(geometry.containsFeature(caviteCityGeometry, caviteLabel.labelPoint));
+  assert(caviteLabel.labelPoint[0] >= peninsula.bounds[0], 'Anchor the Cavite City card on the peninsula near Kawit');
+  assert.deepEqual(caviteLabel.center, caviteLabel.labelPoint, 'Center card taps on the peninsula also');
   const [noReport] = placeLabels({ ...imusSnapshot, prices: new Map([[imus.id,
     { ...imusPrices, status: 'unavailable', gasoline: null, diesel: null }]]) }, imus.id);
   assert.equal(noReport.skeletonWidths.length, 0, 'A confirmed empty report has no skeleton');

@@ -56,9 +56,10 @@ type EdgeLabelPosition = LabelRectangle & { tailAngle: number };
 type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number };
 const cardInset = 8;
 const edgeMarkerInset = 4;
-const edgeMarkerMaxVisible = 0.2;
 const labelGap = 8;
 const edgeMarkerFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
+// Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
+const caviteCityLabelPoint: Point = [120.898, 14.481];
 function clampMarkerCenter([x, y]: Point, viewport: LabelSize, footprint: number): Point {
   const inset = edgeMarkerInset + footprint / 2;
   return [
@@ -71,29 +72,20 @@ function touchesCardMargin([x, y]: Point, viewport: LabelSize, width: number, he
     y <= cardInset + height / 2 || y >= viewport.height - cardInset - height / 2;
 }
 
+function cardIsVisible({ x, y, width, height }: LabelRectangle, viewport: LabelSize) {
+  return x + width / 2 > 0 && x - width / 2 < viewport.width &&
+    y + height / 2 > 0 && y - height / 2 < viewport.height;
+}
+
 export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   viewport: LabelSize): EdgeLabelPosition | undefined {
-  const { x, y, width, height } = position;
-  const horizontal = x <= cardInset + width / 2 ? -1 : x >= viewport.width - cardInset - width / 2 ? 1 : 0;
-  const vertical = y <= cardInset + height / 2 ? -1 : y >= viewport.height - cardInset - height / 2 ? 1 : 0;
-  if (!horizontal && !vertical) return;
+  if (cardIsVisible(position, viewport)) return;
   const { diameter } = edgeMarker;
   const footprint = edgeMarkerFootprint;
   if (viewport.width < footprint + 2 * edgeMarkerInset || viewport.height < footprint + 2 * edgeMarkerInset) return;
-  const visibleWidth = Math.max(0, Math.min(x + width / 2, viewport.width) - Math.max(x - width / 2, 0));
-  const visibleHeight = Math.max(0, Math.min(y + height / 2, viewport.height) - Math.max(y - height / 2, 0));
-  if (visibleWidth * visibleHeight > edgeMarkerMaxVisible * width * height) return;
 
-  // Pin to the touched margin, leaving room for the tail even when the anchor still fits on screen.
   const [px, py] = preferred;
-  const markerX = horizontal < 0 ? Math.min(cardInset + width / 2, px) + 1
-    : horizontal > 0 ? Math.max(viewport.width - cardInset - width / 2, px) - 1 : x;
-  const markerY = vertical < 0 ? Math.min(cardInset + height / 2, py) + 1
-    : vertical > 0 ? Math.max(viewport.height - cardInset - height / 2, py) - 1 : y;
-  let [cx, cy] = clampMarkerCenter([markerX, markerY], viewport, footprint);
-  if (cx === px && cy === py) {
-    [cx, cy] = clampMarkerCenter([cx - horizontal, cy - vertical], viewport, footprint);
-  }
+  const [cx, cy] = clampMarkerCenter(preferred, viewport, footprint);
   const tailAngle = Math.atan2(py - cy, px - cx);
   return { x: cx, y: cy, width: diameter, height: diameter, tailAngle };
 }
@@ -105,19 +97,21 @@ function overlapsLabel(x: number, y: number, width: number, height: number, plac
 export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint: (point: Point) => Point | null,
   placed: readonly LabelRectangle[]): LabelPosition | null {
   const { width, height, bounds, labelPoint } = label;
-  if (viewport.width < width + 2 * cardInset || viewport.height < height + 2 * cardInset) return null;
+  if (viewport.width <= 0 || viewport.height <= 0) return null;
   const nw = projectPoint([bounds[0], bounds[3]]);
   const se = projectPoint([bounds[2], bounds[1]]);
   if (!nw || !se || nw[0] > viewport.width || se[0] < 0 || nw[1] > viewport.height || se[1] < 0) return null;
   const preferred = projectPoint(labelPoint);
   if (!preferred) return null;
 
-  const atEdge = touchesCardMargin(preferred, viewport, width, height);
   const centered = { x: preferred[0], y: preferred[1], width, height };
-  const edge = atEdge ? edgeLabelPosition(preferred, centered, viewport) : undefined;
-  const position = edge ?? centered;
-  if (!atEdge && overlapsLabel(position.x, position.y, position.width, position.height, placed)) return null;
-  return { ...position, atEdge };
+  if (!cardIsVisible(centered, viewport)) {
+    const edge = edgeLabelPosition(preferred, centered, viewport);
+    return edge ? { ...edge, atEdge: true } : null;
+  }
+  const atEdge = touchesCardMargin(preferred, viewport, width, height);
+  if (!atEdge && overlapsLabel(centered.x, centered.y, width, height, placed)) return null;
+  return { ...centered, atEdge };
 }
 
 export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: LabelSize,
@@ -209,8 +203,9 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
       ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
     const width = Math.min(viewport.width - 16, Math.max(pending ? 154 : 130, contentWidth + 18));
+    const peninsula = area.id === '0402105000' ? caviteCityLabelPoint : undefined;
     return { id: area.id, priceRows, skeletonWidths, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
-      center: boundsCenter(area.bbox), labelPoint: area.labelPoint, bounds: area.bbox, width };
+      center: peninsula ?? boundsCenter(area.bbox), labelPoint: peninsula ?? area.labelPoint, bounds: area.bbox, width };
   });
 }
 
