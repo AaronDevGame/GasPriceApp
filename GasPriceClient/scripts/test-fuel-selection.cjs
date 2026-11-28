@@ -81,6 +81,7 @@ function harness(options = {}) {
   const overrides = {
     react, 'expo-router': { useIsFocused: () => true },
     'expo-image': { Image: 'Image' },
+    './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './controller': { MapController: class {
       snapshot = options.snapshot;
       subscribe() { return () => {}; } setActive() { return false; } setAuthenticated() {} resetPriceRequests() {} async start() {}
@@ -169,6 +170,10 @@ function harness(options = {}) {
   assert(hasText(imusEstimate, '₱62.00–65.60'));
   assert(hasText(imusEstimate, '↓ ₱2.60'));
   assert(hasText(imusEstimate, '↓ ₱3.00'));
+  const source = map(imusEstimate).stationPriceSource;
+  assert.equal(source.cityId, cityId(imusLocation));
+  assert.equal(source.label, 'City estimate');
+  assert.equal(source.prices[0].minPricePerLiter, 81.49);
   imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'estimated', weekEnd: imusReport.weekEnd,
     estimatedCompanyPrices: imusReport.prices.map(row => ({ ...row, minPricePerLiter: 77, maxPricePerLiter: 77 })),
     adjustments: [{ fuel: 'diesel', oilCompany: 'Flying V', effectiveDate: '2026-11-24', changePerLiter: -4 }],
@@ -184,6 +189,12 @@ function harness(options = {}) {
   assert(hasText(imusEstimate, '₱82.00–82.50'));
   assert(!hasText(imusEstimate, '↓ ₱4.00'));
   assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 82);
+  assert.equal(map(imusEstimate).stationPriceSource.label, 'DOE city range');
+  assert.equal(map(imusEstimate).stationPriceSource.prices[0].minPricePerLiter, 82);
+  imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'doe_reported', weekEnd: updatedImus.weekEnd });
+  imusEstimate.setResponse(async () => ({ selected: { ...updatedImus, city: null, scope: 'province' } }));
+  imusEstimate.foreground(); await imusEstimate.settle();
+  assert.equal(map(imusEstimate).stationPriceSource, undefined, 'Province reports do not supply station prices');
 
   const comparison = harness({ comparison: { fuel: 'diesel', location: cebu } }); await comparison.settle();
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
@@ -391,6 +402,7 @@ function harness(options = {}) {
   assert.equal(preciseFocus.areaBounds, undefined);
   assert.deepEqual([...renderer().userPoint], devicePoint);
   assert.equal(locationButton('My location').props.accessibilityState.selected, true);
+  assert(renderer().stationPricing, 'My location enables station prices');
   mapProps.location = null;
   mapProps.userLocation = null;
   mapHarness.render(); await mapHarness.settle();
@@ -398,9 +410,20 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   assert.equal(camera(), preciseFocus, 'Resolving the city after My location leaves the precise camera alone');
   assert.equal(renderer().focusBounds, undefined);
+  mapSnapshot.viewport = { ...mapSnapshot.viewport, zoom: 16 };
+  mapProps.stationPriceSource = { cityId: imus.id, label: 'City estimate', prices: imusReport.prices };
+  mapHarness.render(); await mapHarness.settle();
+  const group = { id: 'group', count: 2, members: [{ name: 'Flying V Anabu' }, { name: 'Fuel station' }] };
+  renderer().stationPricing.open(group); await mapHarness.settle();
+  const stationDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails');
+  assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
+  assert.equal(stationDetails.props.pricing.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
+  assert.equal(camera(), preciseFocus, 'Viewing station prices does not move the camera');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'City view fits the detected city again');
   assert.equal(locationButton('My location').props.accessibilityState.selected, false);
+  assert.equal(renderer().stationPricing, undefined, 'City view restores city map labels');
+  assert.equal(mapHarness.nodes().find(n => n.type === 'StationPriceDetails'), undefined);
   mapSnapshot.viewport = null;
   mapProps.location = cebu;
   mapProps.userCoordinates = { latitude: 51.5, longitude: -0.1 };

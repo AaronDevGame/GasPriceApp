@@ -9,6 +9,8 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
+import { StationPriceCards } from './station-price-cards';
+import { stationPriceZoom } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -35,7 +37,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -184,7 +186,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       zIndex={highlighted ? 1 : 0} strokeColor={highlighted ? '#D38B00' : '#3F83BE'}
       fillColor={highlighted ? 'rgba(255, 209, 102, 0.33)' : 'rgba(52, 142, 240, 0.12)'} />;
   }), [shapes, visibleBounds, selected, onSelect]);
-  const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
+  const priceMode = !!stationPricing && (snapshot.viewport?.zoom ?? 0) >= stationPriceZoom && level === 'city';
+  const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected), [priceMode, snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
   const userPosition = userPoint && labelViewport && inBox(userPoint, labelViewport.bounds)
@@ -224,12 +227,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const isCluster = station.count > 1;
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
-      title={isCluster ? undefined : station.name}
-      description={isCluster ? undefined : 'Get directions'}
-      accessibilityLabel={isCluster ? station.count + ' fuel stations. Zoom in' : station.name}
+      title={priceMode || isCluster ? undefined : station.name}
+      description={priceMode || isCluster ? undefined : 'Get directions'}
+      accessibilityLabel={isCluster ? station.count + (priceMode ? ' fuel stations. View prices' : ' fuel stations. Zoom in') : station.name}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
-      onPress={isCluster ? () => onStationPress(station) : undefined}
-      onCalloutPress={isCluster ? undefined : () => onStationPress(station)}>
+      onPress={priceMode ? () => stationPricing.open(station) : isCluster ? () => onStationPress(station) : undefined}
+      onCalloutPress={priceMode || isCluster ? undefined : () => onStationPress(station)}>
       <View style={{ width, height }}>
         <Image source={stationPinImage(station.count)} style={{ width, height }} />
         {isCluster && <View style={styles.stationLabel}>
@@ -288,6 +291,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       {polygonOverlays}
       {stationOverlays}
     </MapView>
+    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={stations} userPoint={userPoint}
+      locationControlWidth={locationControlWidth} hasZoomControl={Platform.OS === 'android'} pricing={stationPricing} />}
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
       {toMeasure.map(({ label, key }) => <View key={key + label.id}

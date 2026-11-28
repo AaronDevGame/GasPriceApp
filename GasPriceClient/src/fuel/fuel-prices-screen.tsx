@@ -26,12 +26,9 @@ import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
 import { cityPriceLabel, reportDate } from '@/map/labels';
 import type { CompanyPrice } from '@/map/types';
 import { estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
+import { companyFuelGrades as grades, companyPriceLabel } from '@/fuel/company-prices';
+import type { StationPriceSource } from '@/map/station-prices';
 
-const grades = [
-  { value: 'DIESEL', label: 'Diesel' },
-  { value: 'RON 91', label: 'Gasoline 91' },
-  { value: 'RON 95', label: 'Gasoline 95' },
-] as const;
 const scrollPadding = 20;
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
@@ -63,11 +60,6 @@ function companyRows(prices: TablePrice[], sortByPrice: boolean) {
   }
   return [...companies.values()].sort((a, b) =>
     (sortByPrice ? a.lowest - b.lowest : 0) || a.name.localeCompare(b.name));
-}
-
-function priceLabel(range: PriceRange) {
-  const low = range.minPricePerLiter.toFixed(2);
-  return range.minPricePerLiter === range.maxPricePerLiter ? low : `${low}–${range.maxPricePerLiter.toFixed(2)}`;
 }
 
 export default function FuelPricesScreen() {
@@ -261,6 +253,12 @@ export default function FuelPricesScreen() {
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
   const rows = companyRows(tablePrices, sortByPrice);
+  const cityReportMatches = report?.city && report.province && report.scope !== 'province' && visibleSelection &&
+    sameLocation({ city: report.city, province: report.province }, visibleSelection);
+  const stationPriceSource: StationPriceSource | undefined = selectedCity && (mapCompanyPrices || cityReportMatches)
+    ? { cityId: selectedCity.id, prices: mapCompanyPrices ?? fallbackEstimate?.prices ?? report?.prices ?? [],
+      label: estimateLabel ? 'City estimate' : 'DOE city range' }
+    : undefined;
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
@@ -349,7 +347,7 @@ export default function FuelPricesScreen() {
           {!summary && (manual || cachedPrices) &&
             <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
           <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
-            userLocation={deviceLocation}
+            userLocation={deviceLocation} stationPriceSource={stationPriceSource}
             onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
               map.current?.clearSelection();
               setSelection(null);
@@ -393,7 +391,7 @@ export default function FuelPricesScreen() {
                     <ThemedText type="smallBold" style={styles.company}>{company.name}</ThemedText>
                     {grades.map(grade => {
                       const range = company.prices.get(grade.value);
-                      const label = range ? priceLabel(range) : '—';
+                      const label = range ? companyPriceLabel(range) : '—';
                       const change = range?.changePerLiter;
                       const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
                         `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;

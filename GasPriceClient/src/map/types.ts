@@ -1,3 +1,5 @@
+import type { StationPricing } from './station-prices';
+
 export type Bounds = [number, number, number, number]; // west, south, east, north
 export type Point = [number, number]; // longitude, latitude
 export type City = {
@@ -49,6 +51,7 @@ export type MapRendererProps = {
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;
+  stationPricing?: StationPricing;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
   onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string): void;
 };

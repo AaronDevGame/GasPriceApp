@@ -13,6 +13,9 @@ import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
 import { stationPinImage } from './station-pin';
+import { StationPriceDetails } from './station-price-cards';
+import { stationPriceLookup, stationPriceZoom, type StationPricing, type StationPriceSource } from './station-prices';
+import type { StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, inBox } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
@@ -25,10 +28,11 @@ const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new 
 const showMapCredits = false;
 export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void; returnToLocation(): boolean };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
   location?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
+  stationPriceSource?: StationPriceSource;
   onReturnToLocation?(): void;
   onRequestLocation?(): void;
   locationPermission?: LocationPermission;
@@ -58,6 +62,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
   const [locationRequest, setLocationRequest] = useState<{ position?: Point }>({});
   const [showLocationNote, setShowLocationNote] = useState(false);
+  const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
   const refreshRequest = useRef<Promise<void> | null>(null);
@@ -75,7 +80,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     refreshRequest.current = request;
     return request;
   }, [onForegroundRefreshChange]);
-  const clearSelection = useCallback(() => setMapSelection(null), []);
+  const clearSelection = useCallback(() => {
+    setMapSelection(null);
+    setStationDetails(null);
+  }, []);
   useEffect(() => {
     mapCache.setSession(authenticated ? String(session?.playerId ?? 'authenticated') : null);
     controller.current?.resetPriceRequests();
@@ -175,11 +183,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const cityViewActive = locationActive && !positionView;
   const cityViewDisabled = !canLocate && !!locationBusy;
   const myLocationActive = locationActive && positionView;
+  const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
+  const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
+  const stationPricing: StationPricing | undefined = authenticated && positionView && !browsingOtherArea && selected
+    ? { source, lookup, open: setStationDetails } : undefined;
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
   const onSelect = useCallback((id: string) => {
     setZoomCommand(null);
+    setStationDetails(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
     const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
@@ -209,6 +222,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         disabled={!snapshot.index || !snapshot.viewport}
         onPress={() => {
           if (!snapshot.index || !snapshot.viewport) return;
+          setStationDetails(null);
           setZoomCommand({ location: locationFocus, focus: {
             zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
             ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
@@ -248,6 +262,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
       {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint}
+        stationPricing={stationPricing}
         focusBounds={canLocate && target?.id === userArea?.id ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
@@ -279,6 +294,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
         </Pressable>}
       </View>}
+      {stationPricing && stationDetails && viewport && viewport.zoom >= stationPriceZoom &&
+        <StationPriceDetails station={stationDetails} pricing={stationPricing} close={() => setStationDetails(null)} />}
     </View>
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}

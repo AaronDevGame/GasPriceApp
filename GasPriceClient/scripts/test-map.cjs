@@ -36,6 +36,7 @@ function harness(overrides = {}) {
       setTimeout: (fn, delay = 0) => { const key = ++id; timers.set(key, { fn, at: now + delay }); return key; }, clearTimeout: key => timers.delete(key),
       require: spec => {
         if (spec === './api') return { mapApi: api };
+        if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
         if (spec.endsWith('.svg')) return spec;
         return load(spec.replace('./', ''));
@@ -91,6 +92,7 @@ function lifecycle(h, initial = {}) {
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
+    if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
     if (spec === '@/fuel/selection') return compile('fuel/selection.ts');
     return h.load(spec.replace('@/map/', '').replace('./', ''));
   }
@@ -1062,6 +1064,25 @@ assert.deepEqual(imusMarkers(stationView), cityMarkers, 'Switching back restores
 assert(streetMarkers.length > cityMarkers.length, 'Imus stations open up at street zoom');
 assert(streetMarkers.some(marker => marker.count === 1), 'Street zoom shows individual stations');
 assert(streetMarkers.some(marker => marker.count > 1), 'Street zoom still groups close stations');
+for (const marker of streetMarkers.filter(marker => marker.count > 1)) {
+  assert.equal(marker.members.length, marker.count, 'Every grouped station is available in the price panel');
+  assert(marker.members.every(station => containsFeature(imusBoundary, [station.lng, station.lat])));
+}
+const { stationPriceLookup } = stationHarness.load('station-prices');
+const lookup = stationPriceLookup([
+  { oilCompany: 'FLYING V', fuelGrade: 'DIESEL', minPricePerLiter: 81.49, maxPricePerLiter: 81.50 },
+  { oilCompany: 'Flying-V', fuelGrade: 'RON 91', minPricePerLiter: 61, maxPricePerLiter: 64.60 },
+  { oilCompany: 'Flying V', fuelGrade: 'RON 91', minPricePerLiter: 62, maxPricePerLiter: 65 },
+  { oilCompany: 'FLYING V', fuelGrade: 'RON 95', minPricePerLiter: 62, maxPricePerLiter: 65.60 },
+  { oilCompany: 'PETRON', fuelGrade: 'DIESEL', minPricePerLiter: 83, maxPricePerLiter: 83 },
+]);
+assert.deepEqual(Array.from(lookup('FlyingV Anabu').rows, row => [row.label, row.price]),
+  [['Diesel', '81.49–81.50'], ['RON 91', '61.00–65.00'], ['RON 95', '62.00–65.60']]);
+assert.deepEqual(Array.from(lookup('Petron').rows, row => row.price), ['83.00', '—', '—']);
+assert.equal(lookup('Petron Gasul'), undefined);
+assert.equal(lookup('Petronized Fuel'), undefined);
+assert.equal(lookup('Flying V and Petron'), undefined);
+assert.equal(lookup('Fuel station'), undefined);
 for (const [i, marker] of cityMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
   for (const other of cityMarkers.slice(i + 1)) {

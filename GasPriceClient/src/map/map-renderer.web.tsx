@@ -5,7 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers } from './stations';
+import { stationBoundary, stationClusterZoom, stationDirections, stationMarkers, type StationMarker } from './stations';
+import { StationPriceCards } from './station-price-cards';
+import { stationPriceZoom } from './station-prices';
 import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -291,10 +293,13 @@ export default function MapRenderer(props: MapRendererProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [priceStations, setPriceStations] = useState<StationMarker[]>([]);
   const key = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY;
   const version = props.snapshot.index!.version;
   const index = props.snapshot.index!;
   const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
+  const hasStationPricing = !!props.stationPricing;
+  const priceMode = hasStationPricing && (props.snapshot.viewport?.zoom ?? 0) >= stationPriceZoom && level === 'city';
   const areaIds = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
   const boundary = stationBoundary(props.snapshot.features, props.selected);
   useEffect(() => { latest.current = props; }, [props]);
@@ -371,12 +376,12 @@ export default function MapRenderer(props: MapRendererProps) {
         const wanted = active !== false && viewport && mapLevel(index, viewport) === 'city'
           ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
           : [];
+        if (latest.current.stationPricing) setPriceStations(wanted);
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
           remaining.delete(station.id);
           const existing = markers.get(station.id);
-          if (existing && existing.station.count === station.count && existing.station.lat === station.lat &&
-              existing.station.lng === station.lng && existing.station.name === station.name) continue;
+          if (existing?.station === station) continue;
           const { width, height, anchor } = stationPin;
           const options: google.maps.MarkerOptions = {
             position: { lat: station.lat, lng: station.lng },
@@ -401,6 +406,12 @@ export default function MapRenderer(props: MapRendererProps) {
           markers.set(station.id, entry);
           marker.addListener('click', () => {
             const current = entry.station;
+            const pricing = latest.current.stationPricing;
+            if (pricing && (instance.getZoom() ?? 0) >= stationPriceZoom) {
+              info.close();
+              pricing.open(current);
+              return;
+            }
             if (current.count > 1) {
               info.close();
               instance.setCenter({ lat: current.lat, lng: current.lng });
@@ -538,13 +549,18 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.selected, boundary]);
+  }, [ready, props.active, props.selected, boundary, hasStationPricing]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
-    overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected, level, props.locationControlWidth, props.userPoint);
-  }, [ready, props.snapshot, props.selected, level, props.locationControlWidth, props.userPoint]);
+    overlay.current.setLabels(priceMode ? [] : mapLabels(props.snapshot, props.selected),
+      props.selected, level, props.locationControlWidth, props.userPoint);
+  }, [ready, props.snapshot, props.selected, level, props.locationControlWidth, props.userPoint, priceMode]);
   return <View style={styles.fill}>
-    <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level" style={{ height: '100%', width: '100%' }} />
+    <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level"
+      style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0 }} />
+    {ready && priceMode && props.stationPricing && props.snapshot.viewport && <StationPriceCards viewport={props.snapshot.viewport}
+      stations={priceStations} userPoint={props.userPoint} locationControlWidth={props.locationControlWidth}
+      hasZoomControl pricing={props.stationPricing} />}
     {(!key || error || !ready) && <View style={styles.message}>
       <Text style={styles.text}>{!key ? 'The map is not available in this build.' : error ? 'The map could not load. Check your connection and retry.' : 'Loading map…'}</Text>
       {key && error && <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retry}><Text style={styles.text}>Retry map</Text></Pressable>}
