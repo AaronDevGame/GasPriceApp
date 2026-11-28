@@ -700,6 +700,14 @@ function lifecycle(h, initial = {}) {
   assert.equal(shownTagaytay?.x, 133, 'Keep Tagaytay at its anchor when the selected Mendez card becomes an edge circle');
   const circleFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
   assert.deepEqual(desktopPositions.get('other'), desktopPositions.get('mendez'), 'Circles can share an edge position');
+  const cityDot = screenLabel('city-dot', 90, 220, { width: 130, height: 46 });
+  const coveringCard = screenLabel('covering-card', 204, 220, { width: 130, height: 46 });
+  const withoutCircle = placeDesktopCityLabels([coveringCard, cityDot], desktop, projectDesktop, []);
+  const withCircle = placeDesktopCityLabels([coveringCard, cityDot, mendez], desktop, projectDesktop, []);
+  assert.equal(withoutCircle.get(cityDot.id)?.pin, true);
+  assert.deepEqual(withCircle.get(cityDot.id), withoutCircle.get(cityDot.id), 'Keep the fallback dot anchored beside an edge circle');
+  assert.deepEqual(withCircle.get(mendez.id), placeDesktopCityLabels([mendez], desktop, projectDesktop, []).get(mendez.id),
+    'Keep the edge circle anchored when a fallback dot is nearby');
   const edgeCardOverlap = screenLabel('priced-edge', 43, 220, { width: 130, height: 62 });
   const stacked = placeDesktopCityLabels([mendez, edgeCardOverlap], desktop, projectDesktop, []);
   for (const id of [mendez.id, edgeCardOverlap.id]) {

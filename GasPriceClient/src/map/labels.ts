@@ -194,6 +194,8 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
     cards.push(position);
   }
 
+  // Edge circles and fallback pins do not reserve space for each other.
+  placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
   const footprint = edgeMarkerFootprint;
   // The attribution strip is the bottom boundary of the usable overlay.
   const bottomStrip = obstacles.find(rect => rect.x - rect.width / 2 <= 0 &&
@@ -223,7 +225,7 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
     const [cx, cy] = center;
     positions.set(label.id, { ...position, x: cx, y: cy, tailAngle: Math.atan2(anchor[1] - cy, anchor[0] - cx) });
   }
-  return placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
+  return positions;
 }
 
 export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLabel[] {
