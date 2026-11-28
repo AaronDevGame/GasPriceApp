@@ -10,9 +10,10 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Keep the selected and priced city cards visible first on mobile, fit their content inside the map, and show tappable pins where cards overlap.
 - Keep neighboring fuel price cards anchored while panning, including cards with no recent report.
 - Show the circular map indicator when 20% or less of the fuel price card remains visible.
-- Let full fuel price cards slide past the map edges as you pan on mobile and web.
+- Let full fuel price cards slide past the map edges on desktop web and in broader geographic views.
 - Restore the detected city's map highlight when returning to your location after selecting another city.
 - Keep fuel station pins steady while moving the map.
 - Keep station cluster counts and positions fixed as clusters reach the edge of the map.

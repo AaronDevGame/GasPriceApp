@@ -47,7 +47,7 @@ const fuelNames = { gasoline: 'RON 91', diesel: 'Diesel' };
 const mapFuels = ['gasoline', 'diesel'] as const;
 export type MapLabel = {
   id: string; name: string; edgeName: string; priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string }[];
-  skeletonWidths: readonly number[]; coverage: string; accessibilityLabel: string;
+  skeletonWidths: readonly number[]; coverage: string; accessibilityLabel: string; outdated: boolean;
   center: Point; labelPoint: Point; bounds: Bounds; width: number; height: number; fontSize: number;
 };
 export type LabelRectangle = { x: number; y: number; width: number; height: number };
@@ -162,7 +162,7 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
       ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
     const width = Math.min(viewport.width - 16, Math.max(pending ? 154 : 130, contentWidth + 18));
-    return { id: area.id, priceRows, skeletonWidths, coverage, accessibilityLabel, name, edgeName, height, fontSize,
+    return { id: area.id, priceRows, skeletonWidths, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
       center: boundsCenter(area.bbox), labelPoint: area.labelPoint, bounds: area.bbox, width };
   });
 }

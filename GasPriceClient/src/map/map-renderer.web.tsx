@@ -10,6 +10,7 @@ import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOO
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, labelPosition, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels } from './labels';
+import { cityCardInset, cityLabelControls, cityPinDotSize, cityPinSize, placeMobileCityLabels } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -23,7 +24,7 @@ const nozzleUris = {
   diesel: Asset.fromModule(fuelNozzles.diesel).uri,
 };
 type LabelOverlay = google.maps.OverlayView & {
-  setLabels(labels: MapLabel[], selected: string | null): void;
+  setLabels(labels: MapLabel[], selected: string | null, cities: boolean, hasLocationControl: boolean): void;
   scheduleDraw(): void;
 };
 type AreaPolygon = { shape: google.maps.Polygon; areaId: string; hasOutline: boolean };
@@ -33,19 +34,44 @@ type LabelCard = {
   button: HTMLButtonElement;
   name: HTMLSpanElement;
   tail: HTMLSpanElement;
+  leader: HTMLSpanElement;
   regular: HTMLSpanElement;
   compact: HTMLSpanElement;
   edge: boolean;
   appearance: string;
   priority: number;
+  measured?: { mapWidth: number; width: number; height: number };
 };
+function setEdgeAppearance(card: LabelCard, edge: boolean) {
+  if (card.edge === edge) return;
+  card.edge = edge;
+  const { button, label, name, regular, compact, tail } = card;
+  button.style.width = `${edge ? edgeMarker.diameter : label.width}px`;
+  button.style.height = `${edge ? edgeMarker.diameter : label.height}px`;
+  button.style.borderRadius = edge ? '50%' : '7px';
+  button.style.padding = edge ? `${edgeMarker.padding}px` : '4px';
+  button.style.fontSize = `${edge ? edgeMarker.fontSize : label.fontSize}px`;
+  button.style.lineHeight = edge ? `${edgeMarker.lineHeight}px` : '16px';
+  name.textContent = edge ? label.edgeName : label.name;
+  name.style.fontSize = edge ? `${edgeMarker.nameFontSize}px` : '';
+  if (label.skeletonWidths.length) button.style.gap = edge ? '4px' : '9px';
+  regular.style.display = edge ? 'none' : 'contents';
+  compact.style.display = edge ? 'flex' : 'none';
+  tail.style.display = edge ? 'block' : 'none';
+}
 function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
         private frame: number | undefined;
+        private selected: string | null = null;
+        private cities = false;
+        private hasLocationControl = false;
         onAdd() { this.root.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;'; this.getPanes()?.floatPane.appendChild(this.root); }
-        setLabels(labels: MapLabel[], selectedId: string | null) {
+        setLabels(labels: MapLabel[], selectedId: string | null, cities: boolean, hasLocationControl: boolean) {
+          this.selected = selectedId;
+          this.cities = cities;
+          this.hasLocationControl = hasLocationControl;
           const nextCards = new Map<string, LabelCard>();
           labels.forEach((label, priority) => {
             const selected = label.id === selectedId;
@@ -72,7 +98,10 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             if (selected) card.setAttribute('aria-current', 'true');
             card.style.cssText = `appearance:none;box-sizing:border-box;padding:4px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelColors.unavailableText};border:2px solid ${colors.border};border-radius:7px;font:600 ${label.fontSize}px/16px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
             card.style.backgroundColor = colors.background;
+            card.style.setProperty('--city-pin-color', colors.border);
+            card.style.setProperty('--city-pin-background', colors.background);
             const name = document.createElement('span');
+            name.className = classes.cityName;
             name.textContent = label.name;
             name.style.cssText = 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
             card.append(name);
@@ -118,6 +147,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               }
               if (label.coverage) {
                 const status = document.createElement(hasPrices ? 'span' : 'em');
+                status.className = classes.cityStatus;
                 status.textContent = label.coverage;
                 regular.append(status);
               }
@@ -128,8 +158,11 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             const triangle = document.createElement('span');
             triangle.style.cssText = `position:absolute;left:${diameter / 2 - tailOverlap}px;top:${-tailHalfWidth}px;border-top:${tailHalfWidth}px solid transparent;border-bottom:${tailHalfWidth}px solid transparent;border-left:${tailLength}px solid ${colors.border};`;
             tail.append(triangle);
-            positioner.replaceChildren(tail, card);
-            nextCards.set(label.id, { label, positioner, button: card, name, tail, regular, compact, edge: false, appearance, priority });
+            const leader = document.createElement('span');
+            leader.className = classes.cityLeader;
+            leader.style.color = colors.border;
+            positioner.replaceChildren(tail, leader, card);
+            nextCards.set(label.id, { label, positioner, button: card, name, tail, leader, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
             if (!nextCards.has(id)) card.positioner.remove();
@@ -163,9 +196,51 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             const point = projection.fromLatLngToContainerPixel({ lng, lat });
             return point && [point.x, point.y];
           };
+          const mobile = this.cities && window.innerWidth < 900;
+          const zoom = map.get('zoomControl') ?? (viewport.width >= 200 && viewport.height >= 200);
+          const controls = mobile ? cityLabelControls(viewport, this.hasLocationControl, zoom) : [];
+          const sizes = new Map<string, { width: number; height: number }>();
+          if (mobile) {
+            const pending = [...this.cards.values()].filter(card => card.measured?.mapWidth !== viewport.width);
+            for (const card of this.cards.values()) setEdgeAppearance(card, false);
+            for (const { positioner } of pending) {
+              positioner.className = classes.cityCard;
+              positioner.style.setProperty('--city-card-max-width', `${viewport.width - 2 * cityCardInset}px`);
+            }
+            for (const card of pending) {
+              const { width, height } = card.button.getBoundingClientRect();
+              card.measured = { mapWidth: viewport.width, width, height };
+            }
+            for (const { label, measured } of this.cards.values()) {
+              if (measured) sizes.set(label.id, { width: measured.width, height: measured.height });
+            }
+          }
+          const mobilePositions = mobile ? placeMobileCityLabels([...this.cards.values()].map(card => card.label),
+            viewport, projectPoint, this.selected, sizes, controls) : undefined;
           const placed: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
-            const { label, positioner, priority } = card;
+            const { label, positioner, priority, leader } = card;
+            if (mobilePositions) {
+              const position = mobilePositions.get(label.id);
+              positioner.style.visibility = position ? 'visible' : 'hidden';
+              if (!position) continue;
+              positioner.className = position.pin ? classes.cityPin : classes.cityCard;
+              positioner.style.setProperty('--city-card-max-width', `${viewport.width - 2 * cityCardInset}px`);
+              positioner.style.setProperty('--city-pin-size', `${cityPinSize}px`);
+              positioner.style.setProperty('--city-pin-dot-size', `${cityPinDotSize}px`);
+              positioner.style.zIndex = String((position.pin ? 1 : 2) * this.cards.size - priority);
+              positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
+              const line = position.leader;
+              leader.style.display = line ? 'block' : 'none';
+              if (line) {
+                const [x, y] = line.anchor;
+                leader.style.width = `${line.length}px`;
+                leader.style.transform = `translate(${x - position.x}px, ${y - position.y}px) rotate(${line.angle}rad)`;
+              }
+              continue;
+            }
+            positioner.className = '';
+            leader.style.display = 'none';
             const position = labelPosition(label, viewport, projectPoint, placed);
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
@@ -173,22 +248,8 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               const edge = position.tailAngle !== undefined;
-              const { button, name, tail, regular, compact } = card;
-              if (edge) tail.style.transform = `rotate(${position.tailAngle}rad)`;
-              if (card.edge === edge) continue;
-              card.edge = edge;
-              button.style.width = `${position.width}px`;
-              button.style.height = `${position.height}px`;
-              button.style.borderRadius = edge ? '50%' : '7px';
-              button.style.padding = edge ? `${edgeMarker.padding}px` : '4px';
-              button.style.fontSize = `${edge ? edgeMarker.fontSize : label.fontSize}px`;
-              button.style.lineHeight = edge ? `${edgeMarker.lineHeight}px` : '16px';
-              name.textContent = edge ? label.edgeName : label.name;
-              name.style.fontSize = edge ? `${edgeMarker.nameFontSize}px` : '';
-              if (label.skeletonWidths.length) button.style.gap = edge ? '4px' : '9px';
-              regular.style.display = edge ? 'none' : 'contents';
-              compact.style.display = edge ? 'flex' : 'none';
-              tail.style.display = edge ? 'block' : 'none';
+              if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
+              setEdgeAppearance(card, edge);
             }
           }
         }
@@ -227,6 +288,7 @@ export default function MapRenderer(props: MapRendererProps) {
     if (!key || !host.current) return;
     let active = true;
     let resize: ResizeObserver | undefined;
+    let redrawOnResize: (() => void) | undefined;
     let disposeStations: (() => void) | undefined;
     const listeners: google.maps.MapsEventListener[] = [];
     const callbacks = window as unknown as { gm_authFailure?: () => void };
@@ -375,13 +437,17 @@ export default function MapRenderer(props: MapRendererProps) {
           instance.setZoom(zoom);
           cameraInitialized = true;
         }
+        labels.scheduleDraw();
         setReady(true);
       };
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
+      redrawOnResize = () => labels.scheduleDraw();
+      window.addEventListener('resize', redrawOnResize);
     }).catch(() => { if (active) setError(true); });
     return () => {
       cancelCardPan();
       active = false; resize?.disconnect(); listeners.forEach(listener => listener.remove());
+      if (redrawOnResize) window.removeEventListener('resize', redrawOnResize);
       disposeStations?.();
       overlay.current?.setMap(null); overlay.current = null;
       map.current = null;
@@ -443,8 +509,8 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
-    overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected);
-  }, [ready, props.snapshot, props.selected]);
+    overlay.current.setLabels(mapLabels(props.snapshot, props.selected), props.selected, level === 'city', !!props.hasLocationControl);
+  }, [ready, props.snapshot, props.selected, level, props.hasLocationControl]);
   return <View style={styles.fill}>
     <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level" style={{ height: '100%', width: '100%' }} />
     {(!key || error || !ready) && <View style={styles.message}>

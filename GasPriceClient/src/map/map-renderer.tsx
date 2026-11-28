@@ -1,6 +1,6 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polygon, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -9,9 +9,10 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPinAnchor, stationPinImage, stationPinLabel, stationPinSize } from './station-pin';
 import { stationDirections, stationMarkers } from './stations';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons } from './geometry';
+import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeMarker, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
+import { edgeMarker, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
+import { cityCardInset, cityLabelControls, cityPinDotSize, placeMobileCityLabels } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const coordinate = ([longitude, latitude]: Point) => ({ latitude, longitude });
@@ -33,7 +34,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, hasLocationControl, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const map = useRef<MapView | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -190,11 +191,30 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       fillColor={highlighted ? '#FFD16655' : '#348EF020'} />;
   }), [shapes, visibleBounds, selected, onSelect]);
   const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
-  const labelViewport = liveBounds && snapshot.viewport ? { ...snapshot.viewport, ...size, bounds: liveBounds } : snapshot.viewport;
-  const labels = placeLabels(candidates, labelViewport);
+  const labelViewport = snapshot.viewport && size.width && size.height
+    ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
+  const mobile = level === 'city' && !!labelViewport;
+  const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
+  const mobileSizes = new Map<string, { width: number; height: number }>();
+  const toMeasure: { label: MapLabel; key: string }[] = [];
+  if (mobile) {
+    for (const label of candidates) {
+      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.skeletonWidths]);
+      const measured = measurements.get(label.id);
+      if (measured?.key === key) mobileSizes.set(label.id, { width: measured.width, height: measured.height });
+      else toMeasure.push({ label, key });
+    }
+  }
+  const mobilePositions = mobile ? placeMobileCityLabels(candidates, labelViewport, point => project(point, labelViewport),
+    selected, mobileSizes, cityLabelControls(labelViewport, !!hasLocationControl, Platform.OS === 'android')) : undefined;
+  const labels = mobilePositions ? candidates.flatMap(label => {
+    const position = mobilePositions.get(label.id);
+    return position ? [{ ...label, position: { ...position, atEdge: position.pin, tailAngle: undefined } }] : [];
+  }) : placeLabels(candidates, labelViewport);
   const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
-  const showShimmer = active !== false && !reduceMotion && labels.some(label => label.skeletonWidths.length > 0);
+  const showShimmer = active !== false && !reduceMotion && labels.some(label =>
+    label.skeletonWidths.length > 0 && !mobilePositions?.get(label.id)?.pin);
   const shimmerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: `${shimmerOffset.get()}%` as const }],
   }));
@@ -204,6 +224,37 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     shimmerOffset.set(withRepeat(withTiming(100, { duration: mapLabelShimmer.durationMs, easing: Easing.linear }), -1));
     return () => cancelAnimation(shimmerOffset);
   }, [showShimmer, shimmerOffset]);
+  const renderContents = (label: MapLabel, edge: boolean, measuring = false) => {
+    const highlighted = label.id === selected;
+    const hasPrices = label.priceRows.length > 0;
+    const pending = label.skeletonWidths.length > 0;
+    const muted = !highlighted && !hasPrices && !pending;
+    const priceStyle = [styles.price, edge
+      ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
+      : { fontSize: label.fontSize, lineHeight: label.fontSize + 4 }];
+    return <>
+      <Text numberOfLines={mobile ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
+        mobile && styles.cityName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
+      {pending ? label.skeletonWidths.map(width => (
+        <View key={width} style={[styles.skeletonRow, edge && styles.edgeSkeletonRow]}>
+          <View style={[styles.skeletonBar, { width: `${width}%` }]}>
+            {!measuring && showShimmer && <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />}
+          </View>
+        </View>
+      )) : <>
+        {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
+          {label.priceRows.map(({ fuel, text, edgeText }) => (
+            <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
+              <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />
+              <Text numberOfLines={mobile ? 1 : undefined} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
+            </View>
+          ))}
+        </View>}
+        {!edge && !!label.coverage && <Text allowFontScaling={false} style={[styles.price, styles.coverage,
+          muted && styles.unavailableText, !hasPrices && styles.noReport]}>{label.coverage}</Text>}
+      </>}
+    </>;
+  };
   return <View style={styles.fill} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;
     setSize(old => old.width === width && old.height === height ? old : { width, height });
@@ -216,53 +267,50 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       {polygonOverlays}
       {stationOverlays}
     </MapView>
+    {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, styles.measurements]}>
+      {toMeasure.map(({ label, key }) => <View key={key + label.id}
+        style={[styles.label, styles.cityCard, styles.measureCard, { maxWidth: size.width - 2 * cityCardInset },
+          !!label.skeletonWidths.length && styles.citySkeleton]}
+        onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+          setMeasurements(old => new Map(old).set(label.id, { key, width, height }));
+        }}>
+        {renderContents(label, false, true)}
+      </View>)}
+    </View>}
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {labels.map((label, priority) => {
         const { position } = label;
         const edge = position.tailAngle !== undefined;
+        const city = mobilePositions?.get(label.id);
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
-        const hasPrices = label.priceRows.length > 0;
         const pending = label.skeletonWidths.length > 0;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
-        const muted = !highlighted && !hasPrices && !pending;
-        const priceStyle = [styles.price, edge
-          ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
-          : { fontSize: label.fontSize, lineHeight: label.fontSize + 4 }];
-        return <Pressable key={label.id} accessibilityRole="button" accessibilityLabel={label.accessibilityLabel}
-          accessibilityState={{ busy: pending, selected: highlighted }}
-          onPress={() => {
-            map.current?.animateCamera({ center: coordinate(label.center) }, { duration: FUEL_CARD_PAN_DURATION_MS });
-            onSelect(label.id);
-          }}
-          style={[styles.label, edge && styles.edgeLabel, { position: 'absolute', left, top,
-            zIndex: (position.atEdge ? 1 : 2) * labels.length - priority,
-            width, height, backgroundColor: colors.background, borderColor: colors.border }]}>
-          {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
-            <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
-          </View>}
-          <Text numberOfLines={1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
-            muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
-          {pending ? label.skeletonWidths.map(width => (
-            <View key={width} style={[styles.skeletonRow, edge && styles.edgeSkeletonRow]}>
-              <View style={[styles.skeletonBar, { width: `${width}%` }]}>
-                {showShimmer && <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />}
-              </View>
-            </View>
-          )) : <>
-            {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
-              {label.priceRows.map(({ fuel, text, edgeText }) => (
-                <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
-                  <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />
-                  <Text allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
-                </View>
-              ))}
+        const leader = city?.leader;
+        return <Fragment key={label.id}>
+          {leader && <View pointerEvents="none" style={[styles.cityLeader, {
+            width: leader.length, left: (leader.anchor[0] + position.x - leader.length) / 2,
+            top: (leader.anchor[1] + position.y) / 2 - 1, backgroundColor: colors.border,
+            transform: [{ rotate: `${leader.angle}rad` }],
+          }]}><View style={[styles.cityAnchor, { backgroundColor: colors.border }]} /></View>}
+          <Pressable accessibilityRole="button" accessibilityLabel={label.accessibilityLabel}
+            accessibilityState={{ busy: pending, selected: highlighted }}
+            onPress={() => {
+              map.current?.animateCamera({ center: coordinate(label.center) }, { duration: FUEL_CARD_PAN_DURATION_MS });
+              onSelect(label.id);
+            }}
+            style={[styles.label, edge && styles.edgeLabel, city && styles.cityCard, { position: 'absolute', left, top,
+              zIndex: (position.atEdge ? 1 : 2) * labels.length - priority,
+              width, height, backgroundColor: colors.background, borderColor: colors.border }, city?.pin && styles.cityPin]}>
+            {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
+              <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
             </View>}
-            {!edge && !!label.coverage && <Text allowFontScaling={false} style={[styles.price, styles.coverage,
-              muted && styles.unavailableText, !hasPrices && styles.noReport]}>{label.coverage}</Text>}
-          </>}
-        </Pressable>;
+            {city?.pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
+              : renderContents(label, edge)}
+          </Pressable>
+        </Fragment>;
       })}
     </View>
     {failure && <View style={styles.warning}><Text style={styles.notice}>The map could not update. Check your connection.</Text>
@@ -277,6 +325,15 @@ const styles = StyleSheet.create({
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },
   label: { height: 46, paddingVertical: 5, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  cityCard: { paddingHorizontal: 8 },
+  measurements: { opacity: 0 },
+  measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
+  citySkeleton: { width: 110 },
+  cityName: { textAlign: 'center' },
+  cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
+  cityLeader: { position: 'absolute', height: 2 },
+  cityAnchor: { position: 'absolute', left: -2, top: -1, width: 4, height: 4, borderRadius: 2 },
   edgeLabel: { borderRadius: edgeMarker.diameter / 2, paddingHorizontal: edgeMarker.padding },
   edgeName: { fontSize: edgeMarker.nameFontSize },
   edgeTail: {

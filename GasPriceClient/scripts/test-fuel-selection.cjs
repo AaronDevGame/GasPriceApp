@@ -229,7 +229,9 @@ function harness(options = {}) {
     assert.equal(hierarchy.mapLevel(index, { ...size, zoom: camera.zoom }), 'city');
     assert(camera.zoom <= compile('map/geometry').fitZoom(metroBounds, width, size.height, 0), 'The city-level camera fits the entire region');
     const initialSnapshot = { ...mapSnapshot, viewport: { ...size, bounds: metroBounds, zoom: camera.zoom } };
-    assert.equal(compile('map/labels').placeLabels(initialSnapshot, renderer().selected)[0].id, index.defaultCityId, 'Manila gets the first visible price card');
+    const { mapLabels, placeLabels } = compile('map/labels');
+    assert.equal(placeLabels(mapLabels(initialSnapshot, renderer().selected), initialSnapshot.viewport)[0].id,
+      index.defaultCityId, 'Manila gets the first visible price card');
   }
   mapProps.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   mapHarness.render(); await mapHarness.settle();

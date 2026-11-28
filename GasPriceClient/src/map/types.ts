@@ -41,6 +41,7 @@ export type LocationFocus = { latitude: number; longitude: number; request: numb
 export type ZoomFocus = { zoom: number; center?: Point };
 export type MapRendererProps = {
   metroBounds?: Bounds;
+  hasLocationControl?: boolean;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;

@@ -560,6 +560,52 @@ function lifecycle(h, initial = {}) {
   }
   const cavite = ['Kawit', 'Noveleta', 'Rosario'].map(name =>
     index.cities.find(city => city.name === name && city.groupName === 'Cavite'));
+  const { cityLabelControls, cityPinSize, placeMobileCityLabels } = h.load('mobile-city-labels');
+  const mobileFrame = { width: 320, height: 360 };
+  const screenLabel = (id, x, y, properties = {}) => ({
+    ...edgeCard, id, labelPoint: [x, -y], bounds: [x - 30, -y - 30, x + 30, -y + 30], ...properties,
+  });
+  const pricedCity = screenLabel('priced', 154, 140);
+  const secondPricedCity = screenLabel('second', 147, 117);
+  const emptyCity = screenLabel('empty', 155, 163, { priceRows: [], coverage: 'No recent report' });
+  const mobileSizes = new Map([
+    ['priced', { width: 74, height: 52 }], ['second', { width: 100, height: 52 }],
+    ['empty', { width: 110, height: 44 }], ['edge', { width: 110, height: 44 }],
+  ]);
+  const controls = cityLabelControls(mobileFrame, true, true);
+  const positionCities = (labels, selected = null, offset = 0, scale = 1, frame = mobileFrame) =>
+    placeMobileCityLabels(labels, frame, ([x, y]) => [x * scale + offset, -y * scale],
+      selected, mobileSizes, cityLabelControls(frame, true, true));
+  const crowded = positionCities([emptyCity, pricedCity, secondPricedCity]);
+  assert.equal(crowded.get('priced').pin, false, 'Keep the first priced card in a crowded mobile viewport');
+  assert.equal(crowded.get('second').pin, true, 'Keep a second priced city as a pin when its card collides');
+  assert.equal(crowded.get('empty').pin, true, 'Keep an overlapping empty report as a tappable pin');
+  assert.equal(crowded.get('empty').width, cityPinSize);
+  assert.equal(positionCities([pricedCity, secondPricedCity, emptyCity], 'empty').get('empty').pin, false,
+    'Selecting an empty report gives it priority over priced cities');
+  assert.equal(positionCities([{ ...pricedCity, outdated: true }, secondPricedCity]).get('second').pin, false,
+    'Give a recent price priority over an older displayed report');
+  const spaced = positionCities([screenLabel('priced', 150, 150), screenLabel('empty', 150, 200)], null, -60, 1.4);
+  assert.equal(spaced.get('empty').pin, false, 'Expand a collapsed report once zoom leaves room');
+
+  for (const [x, y] of [[6, 22], [315, 297], [170, 6], [170, 354], [4, 180], [318, 165]]) {
+    const edge = positionCities([screenLabel('edge', x, y)]).get('edge');
+    assert.equal(edge.pin, false, 'Place the card inward from the edge or control when it fits');
+    assert.deepEqual(Array.from(edge.leader.anchor), [x, y], 'Keep the leader tied to the geographic point');
+    assert(edge.x - edge.width / 2 >= 8 && edge.x + edge.width / 2 <= mobileFrame.width - 8);
+    assert(edge.y - edge.height / 2 >= 8 && edge.y + edge.height / 2 <= mobileFrame.height - 8);
+    for (const control of controls) {
+      assert(Math.abs(edge.x - control.x) >= (edge.width + control.width) / 2 ||
+        Math.abs(edge.y - control.y) >= (edge.height + control.height) / 2, 'Keep cards clear of map controls');
+    }
+  }
+  const resizable = [screenLabel('edge', 48, 30)];
+  assert.equal(positionCities(resizable, null, 0, 1, { width: 100, height: 360 }).get('edge').pin, true);
+  assert.equal(positionCities(resizable).get('edge').pin, false, 'Expand a pin after a resize');
+  const pannedCity = [screenLabel('edge', 25, 180)];
+  assert.equal(positionCities(pannedCity, null, -36).get('edge').pin, true);
+  assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
+
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
   for (const [west, shown, atEdge] of [
     [120.819, false, false],
