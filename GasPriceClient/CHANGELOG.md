@@ -16,7 +16,7 @@
 - Keep circles on the edge their city card crossed while dragging, even as station pins pass through their preferred spot.
 - Size desktop Cities cards to the widest content row, including fuel icons and report messages.
 - Keep neighboring fuel price cards anchored while panning, including cards with no recent report.
-- Show the circular map indicator once the entire fuel price card leaves the visible map.
+- Show the circular map indicator once the entire fuel price card leaves the visible map and hide it beyond a 96-pixel gap.
 - Anchor the City of Cavite fuel card on the urban peninsula.
 - Let full fuel price cards slide past the map edges on desktop web and in broader geographic views.
 - Restore the detected city's map highlight when returning to your location after selecting another city.

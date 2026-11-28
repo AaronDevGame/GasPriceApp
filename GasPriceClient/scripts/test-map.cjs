@@ -518,8 +518,7 @@ function lifecycle(h, initial = {}) {
   assert.deepEqual(updatedDuringPan.priceRows, imusLabel.priceRows);
   assert.equal(updatedDuringPan.skeletonWidths.length, 0);
   const [longitude, latitude] = imus.labelPoint;
-  const edgeViewport = { ...clipped, bounds: [longitude - 0.06, latitude - 0.015,
-    imus.bbox[0] + (imus.bbox[2] - imus.bbox[0]) * 0.1, latitude + 0.015] };
+  const edgeViewport = { ...clipped, bounds: [longitude - 0.075, latitude - 0.015, longitude - 0.015, latitude + 0.015] };
   const [edgeCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport }, imus.id);
   assert.equal(edgeCard.name, 'City of Imus');
   assert.equal(edgeCard.edgeName, 'Imus');
@@ -722,6 +721,16 @@ function lifecycle(h, initial = {}) {
     assert.equal(position.tailAngle, undefined, 'Keep the full card when its area is visible');
   }
   const { edgeLabelPosition } = h.load('labels');
+  const longArea = { ...higherPriority, width: 100, height: 60, bounds: [-1000, -1000, 1000, 1000] };
+  for (const [x, y, expected] of [
+    [-49, 150, 'card'], [-50, 150, 'circle'], [-146, 150, 'circle'], [-147, 150, 'hidden'],
+    [-122, -102, 'hidden'], [-110, -90, 'circle'], [300, -127, 'hidden'],
+    [-146, 150, 'circle'], [-49, 150, 'card'],
+  ]) {
+    const position = labelPosition({ ...longArea, labelPoint: [x, -y] }, panned, ([lng, lat]) => [lng, -lat], []);
+    const actual = !position ? 'hidden' : position.tailAngle === undefined ? 'card' : 'circle';
+    assert.equal(actual, expected, 'Use the gap from the card even while its long city boundary intersects the map');
+  }
   for (const { labelPoint: anchor, width, height, circle } of [
     { labelPoint: [-49.75, 150], width: 100, height: 60, circle: false },
     { labelPoint: [-50, 150], width: 100, height: 60, circle: true },

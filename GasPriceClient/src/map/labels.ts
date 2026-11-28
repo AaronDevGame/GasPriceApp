@@ -56,6 +56,7 @@ type EdgeLabelPosition = LabelRectangle & { tailAngle: number };
 type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number };
 const cardInset = 8;
 const edgeMarkerInset = 4;
+const maxOffscreenCardDistance = 96;
 const labelGap = 8;
 const edgeMarkerFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
 // Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
@@ -80,6 +81,10 @@ function cardIsVisible({ x, y, width, height }: LabelRectangle, viewport: LabelS
 export function edgeLabelPosition(preferred: Point, position: LabelRectangle,
   viewport: LabelSize): EdgeLabelPosition | undefined {
   if (cardIsVisible(position, viewport)) return;
+  const { x, y, width, height } = position;
+  const gapX = Math.max(0, -x - width / 2, x - width / 2 - viewport.width);
+  const gapY = Math.max(0, -y - height / 2, y - height / 2 - viewport.height);
+  if (Math.hypot(gapX, gapY) > maxOffscreenCardDistance) return;
   const { diameter } = edgeMarker;
   const footprint = edgeMarkerFootprint;
   if (viewport.width < footprint + 2 * edgeMarkerInset || viewport.height < footprint + 2 * edgeMarkerInset) return;
