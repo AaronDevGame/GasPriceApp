@@ -175,7 +175,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
   const { width } = useWindowDimensions();
   const compactLevelButtons = width < 600;
-  const showLevelHint = !snapshot.viewport || snapshot.loading;
+  const mapReady = !!snapshot.index && !snapshot.loading;
   return <View style={styles.wrapper}>
     <ScrollView horizontal contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
       accessibilityLabel="Map geographic levels">
@@ -255,11 +255,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ActivityIndicator size="small" />
         <ThemedText type="small">Updating map…</ThemedText>
       </View>}
-      {showLevelHint ? <ThemedText type="small" themeColor="textSecondary">
-        {levelNames[level]} · Zoom or choose a level
-      </ThemedText> : <ThemedText type="small" aria-hidden={!noPrices} style={!noPrices && styles.hiddenStatus}>
+      {mapReady && (snapshot.viewport && noPrices ? <ThemedText type="small">
         No city reports in this view in the last 30 days.
-      </ThemedText>}
+      </ThemedText> : <ThemedText type="small" themeColor="textSecondary">
+        {levelNames[level]} · Zoom or choose a level
+      </ThemedText>)}
     </View>
     {showStationCredit ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
       <ThemedText style={styles.attribution}>Fuel stations © OpenStreetMap contributors · ODbL</ThemedText>
@@ -280,7 +280,6 @@ const styles = StyleSheet.create({
   locationButtonActive: { borderColor: '#76B4FF' },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
-  hiddenStatus: { opacity: 0 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   error: { gap: 6 },
   retry: { alignSelf: 'flex-start', padding: 10, borderRadius: 8, backgroundColor: '#293B50' },

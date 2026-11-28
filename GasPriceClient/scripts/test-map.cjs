@@ -78,7 +78,8 @@ function lifecycle(h, initial = {}) {
     if (spec === 'react') return react;
     if (spec === 'expo-router') return { useIsFocused: () => focused };
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-    if (spec === 'react-native') return { View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v } };
+    if (spec === 'react-native') return { View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },
+      useWindowDimensions: () => ({ width: 400 }) };
     if (spec === '@/auth/auth-provider') return { useAuth: () => ({ session: { state: 'authenticated', playerId } }) };
     if (spec === '@/auth/foreground') return { isAppForeground: () => visible,
       subscribeToAppVisibility: fn => { visibility.add(fn); return () => visibility.delete(fn); } };
@@ -185,6 +186,24 @@ function lifecycle(h, initial = {}) {
   assert(h.calls.prices.length > before && h.cache.price(imus.id));
   controller.dispose();
   console.log('PASS real Imus geometry, shared pan/tap caches, in-flight deduplication, debounce, movement and expiry');
+
+  const statusGate = deferred();
+  const statusHarness = harness({ prices: (_version, ids, feed) => statusGate.promise.then(() => feed(ids)) });
+  const statusUI = lifecycle(statusHarness);
+  const statusText = () => statusUI.nodes().filter(node => node.type === 'Text')
+    .map(node => [node.props.children].flat().join(''));
+  await statusUI.settle();
+  statusUI.camera().props.onIdle(viewport);
+  await statusHarness.advance(750);
+  await statusUI.settle();
+  assert(statusText().includes('Updating map…'));
+  assert(!statusText().some(text => text.includes('Zoom or choose a level')));
+  statusGate.resolve();
+  await statusHarness.flush();
+  await statusUI.settle();
+  assert(!statusText().includes('Updating map…'));
+  assert(statusText().some(text => text.includes('Zoom or choose a level')));
+  statusUI.dispose();
 
   const dragGate = deferred();
   const panning = harness({ prices: (_version, ids, feed) => panning.calls.prices.length === 2 ? dragGate.promise.then(() => feed(ids)) : feed(ids) });
