@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
 import { MapController } from './controller';
 import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
@@ -40,6 +41,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   onForegroundRefreshChange?(refreshing: boolean): void;
 }) {
   const { session, loading: authLoading } = useAuth();
+  const theme = useTheme();
   const authenticated = session?.state === 'authenticated';
   const focused = useIsFocused();
   const eligible = active && focused;
@@ -186,7 +188,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const compactLevelButtons = width < 600;
   const mapReady = !!snapshot.index && !snapshot.loading;
   return <View style={styles.wrapper}>
-    <ScrollView horizontal contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+    <ScrollView id="map-level-tabs" horizontal contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
       accessibilityLabel="Map geographic levels">
       {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
         accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
@@ -199,7 +201,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
           } });
         }}
-        style={[styles.levelButton, compactLevelButtons && styles.compactLevelButton, !!snapshot.viewport && level === item.level && styles.levelButtonSelected, !snapshot.viewport && styles.levelButtonDisabled]}>
+        style={[styles.levelButton, compactLevelButtons && [styles.compactLevelButton, { backgroundColor: theme.backgroundElement }],
+          !!snapshot.viewport && level === item.level && styles.levelButtonSelected, !snapshot.viewport && styles.levelButtonDisabled]}>
         <ThemedText type="smallBold" numberOfLines={1}
           style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
           {compactLevelButtons && item.level === 'island' ? 'Islands' : item.label}
@@ -273,9 +276,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
 }
 const styles = StyleSheet.create({
   levelButtons: { flexDirection: 'row', gap: 8 },
-  compactLevelButtons: { gap: 4 },
+  compactLevelButtons: { gap: 4, paddingBottom: 8 },
   levelButton: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: '#495569', borderRadius: 12, justifyContent: 'center' },
-  compactLevelButton: { minHeight: 48, minWidth: 48, paddingHorizontal: 4, alignItems: 'center' },
+  compactLevelButton: { minHeight: 48, minWidth: 48, paddingHorizontal: 4, borderColor: 'transparent', alignItems: 'center' },
   compactLevelButtonText: { fontSize: 11, lineHeight: 16 },
   levelButtonSelected: { borderColor: '#76B4FF', backgroundColor: '#21334B' }, levelButtonTextSelected: { color: '#76B4FF' }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
