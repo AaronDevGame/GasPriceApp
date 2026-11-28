@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 
@@ -15,46 +15,94 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   const [focused, setFocused] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(true);
   const [slide] = useState(() => new Animated.Value(0));
+  const [scrollProgress] = useState(() => new Animated.Value(0));
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [measuredHeadline, setMeasuredHeadline] = useState({ text: '', width: 0 });
   const count = items.length;
   const item = items[index % count];
+  const status = item?.article.status;
+  const title = item?.article.title ?? '';
+  const statusPrefix = status === 'forecast' ? /^\s*forecast\s*:\s*/i : /^\s*confirmed\s*:\s*/i;
+  const headline = status === 'general' ? title : title.replace(statusPrefix, '') || title;
+  const scrollHeadline = !desktop && !reduceMotion;
+  const overflow = scrollHeadline && viewportWidth > 0 && measuredHeadline.text === headline
+    ? Math.max(0, measuredHeadline.width - viewportWidth)
+    : 0;
+  const scrollDuration = Math.ceil(overflow / 35 * 1000);
+  const startPause = 1000;
+  const endPause = 1200;
+  const loopDuration = startPause + scrollDuration + endPause;
 
   useEffect(() => {
     let active = true;
     void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); });
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { active = false; subscription.remove(); };
+    return () => { active = false; subscription?.remove(); };
   }, []);
 
   useEffect(() => {
     if (count < 2 || reading || focused || reduceMotion) return;
-    const timer = setInterval(() => setIndex(current => (current + 1) % count), 7500);
-    return () => clearInterval(timer);
-  }, [count, reading, focused, reduceMotion]);
+    const timer = setTimeout(() => setIndex(current => (current + 1) % count), Math.max(7500, loopDuration - 100));
+    return () => clearTimeout(timer);
+  }, [count, reading, focused, reduceMotion, item?.id, loopDuration]);
 
   useEffect(() => {
-    if (reduceMotion || count < 2) { slide.setValue(0); return; }
+    scrollProgress.setValue(0);
+    if (overflow <= 0) return;
+    const animation = Animated.loop(Animated.timing(scrollProgress, {
+      toValue: 1,
+      duration: loopDuration,
+      easing: Easing.linear,
+      isInteraction: false,
+      useNativeDriver: Platform.OS !== 'web',
+    }));
+    animation.start();
+    return () => animation.stop();
+  }, [headline, loopDuration, overflow, scrollProgress]);
+
+  useEffect(() => {
+    if (!desktop || reduceMotion || count < 2) { slide.setValue(0); return; }
     slide.setValue(-20);
     const animation = Animated.timing(slide, { toValue: 0, duration: 280, useNativeDriver: Platform.OS !== 'web' });
     animation.start();
     return () => animation.stop();
-  }, [item?.id, reduceMotion, count, slide]);
+  }, [item?.id, desktop, reduceMotion, count, slide]);
 
   if (!item) return null;
-  const { status, title } = item.article;
+  const compactForecast = !desktop && status === 'forecast';
   const publicationDate = newsDate(item.publishedAtUtc);
-  const statusPrefix = status === 'forecast' ? /^\s*forecast\s*:\s*/i : /^\s*confirmed\s*:\s*/i;
-  const headline = status === 'general' ? title : title.replace(statusPrefix, '') || title;
+  const scrollOffset = overflow > 0 ? scrollProgress.interpolate({
+    inputRange: [0, startPause / loopDuration, (startPause + scrollDuration) / loopDuration, 1],
+    outputRange: [0, 0, -overflow, -overflow],
+  }) : 0;
   return <View style={[styles.strip, { paddingRight: headerInset }]}>
-    <View style={[styles.label, { width: labelWidth, paddingLeft: headerInset }]}>
-      <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(status)}</ThemedText>
+    <View style={[styles.label, compactForecast ? styles.compactLabel : { width: labelWidth, paddingLeft: headerInset, paddingRight: 14 }]}>
+      <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${headline}. Published ${publicationDate}`} style={styles.link}
         onHoverIn={() => setReading(true)} onHoverOut={() => setReading(false)}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-        <Animated.View style={[styles.headlineRow, { transform: [{ translateX: slide }] }]}>
-          <ThemedText numberOfLines={1} type="smallBold" style={styles.headline}>{headline}</ThemedText>
-          <ThemedText numberOfLines={1} type="small" style={styles.date}>{publicationDate}</ThemedText>
+        <Animated.View style={[styles.headlineRow, !desktop && styles.mobileHeadlineRow, { transform: [{ translateX: slide }] }]}>
+          {scrollHeadline ? (
+            <View style={styles.headlineViewport} onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}>
+              <ScrollView
+                key={headline}
+                horizontal
+                scrollEnabled={false}
+                showsHorizontalScrollIndicator={false}
+                style={styles.headlineScroll}
+                onContentSizeChange={width => setMeasuredHeadline({ text: headline, width })}
+              >
+                <Animated.View style={{ transform: [{ translateX: scrollOffset }] }}>
+                  <ThemedText numberOfLines={1} type="smallBold" style={styles.headline}>{headline}</ThemedText>
+                </Animated.View>
+              </ScrollView>
+            </View>
+          ) : (
+            <ThemedText numberOfLines={1} type="smallBold" style={styles.headline}>{headline}</ThemedText>
+          )}
+          <ThemedText numberOfLines={1} type="small" style={[styles.date, !desktop && styles.mobileDate]}>{publicationDate}</ThemedText>
         </Animated.View>
       </Pressable>
     </Link>
@@ -69,10 +117,15 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
 
 const styles = StyleSheet.create({
   headlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  mobileHeadlineRow: { alignItems: 'center' },
+  headlineViewport: { flex: 1, minWidth: 0, overflow: 'hidden' },
+  headlineScroll: { flexGrow: 0 },
   headline: { color: '#F2F6FC', flexShrink: 1, minWidth: 0 },
   date: { color: '#8B8B8B', fontSize: 11 },
+  mobileDate: { maxWidth: '40%' },
   strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, backgroundColor: '#182332' },
-  label: { backgroundColor: '#203650', justifyContent: 'center', paddingRight: 14 },
+  label: { backgroundColor: '#203650', justifyContent: 'center' },
+  compactLabel: { alignItems: 'center', paddingHorizontal: 10 },
   labelText: { color: '#9BC7FF', fontSize: 11, letterSpacing: 1 },
   link: { flex: 1, minWidth: 0, justifyContent: 'center', marginHorizontal: 10, overflow: 'hidden', paddingVertical: 2 },
   controls: { flexDirection: 'row' },
