@@ -661,6 +661,7 @@ function lifecycle(h, initial = {}) {
   for (const label of [mendez, otherCircle]) {
     const circle = desktopPositions.get(label.id);
     assert(circle && circle.tailAngle !== undefined, 'Use a free position for each edge circle');
+    assert.equal(circle.x, 4 + circleFootprint / 2, 'A card exiting left keeps its indicator on the left edge');
     assert.equal(circle.tailAngle, Math.atan2(-label.labelPoint[1] - circle.y, label.labelPoint[0] - circle.x));
     for (const rect of occupiedByCards) {
       assert(Math.abs(circle.x - rect.x) >= (circleFootprint + rect.width) / 2 ||
@@ -672,6 +673,17 @@ function lifecycle(h, initial = {}) {
   const blocked = placeDesktopCityLabels([mendez, tagaytay], desktop, projectDesktop,
     [{ x: desktop.width / 2, y: desktop.height / 2, ...desktop }]);
   assert(!blocked.has('mendez') && blocked.has('tagaytay'), 'Omit a circle when all placements are blocked');
+  for (const [x, y, axis, expected] of [
+    [-65, 220, 'x', 43], [545, 220, 'x', 437], [240, -23, 'y', 43], [240, 523, 'y', 425],
+  ]) {
+    const city = screenLabel('trece', x, y, { width: 130, height: 46, bounds: [-100, -550, 560, 50] });
+    const controls = cityLabelControls(desktop, false, false);
+    const preferred = placeDesktopCityLabels([city], desktop, projectDesktop, controls).get(city.id);
+    const tall = axis === 'x';
+    const obstacle = { ...preferred, width: tall ? 30 : 150, height: tall ? 150 : 30 };
+    const moved = placeDesktopCityLabels([city], desktop, projectDesktop, [...controls, obstacle]).get(city.id);
+    assert.equal(moved?.[axis], expected, 'A blocked indicator slides along its exit edge, including above attribution');
+  }
   for (const [anchor, bounds, direction] of [
     [[-65, 240], [-95, 270, 20, 200], [-1, 0]],
     [[240, -30], [200, 20, 270, -80], [0, -1]],

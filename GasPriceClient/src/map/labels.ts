@@ -132,22 +132,27 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
 
   const occupied = [...cards, ...obstacles];
   const footprint = edgeMarkerFootprint;
+  // The attribution strip is the bottom boundary of the usable overlay.
+  const bottomStrip = obstacles.find(rect => rect.x - rect.width / 2 <= 0 &&
+    rect.x + rect.width / 2 >= viewport.width && rect.y + rect.height / 2 === viewport.height);
+  const usable = bottomStrip ? { ...viewport, height: bottomStrip.y - bottomStrip.height / 2 - labelGap } : viewport;
+  if (usable.height < footprint + 2 * edgeMarkerInset) return positions;
   for (const { label, position } of circles) {
     const anchor = projectPoint(label.labelPoint);
     if (!anchor) continue;
-    const { x, y } = position;
+    const [x, y] = clampMarkerCenter([position.x, position.y], usable, footprint);
+    const crossedSide = anchor[0] + label.width / 2 <= 0 || anchor[0] - label.width / 2 >= viewport.width;
+    const crossedTopOrBottom = anchor[1] + label.height / 2 <= 0 || anchor[1] - label.height / 2 >= viewport.height;
     const free = ([cx, cy]: Point) => !overlapsLabel(cx, cy, footprint, footprint, occupied);
     let center: Point | undefined = [x, y];
     if (!free(center)) {
       const alternatives = occupied.flatMap(other => {
         const dx = (other.width + footprint) / 2 + labelGap;
         const dy = (other.height + footprint) / 2 + labelGap;
-        return [
-          clampMarkerCenter([other.x - Math.ceil(dx), y], viewport, footprint),
-          clampMarkerCenter([other.x + Math.ceil(dx), y], viewport, footprint),
-          clampMarkerCenter([x, other.y - Math.ceil(dy)], viewport, footprint),
-          clampMarkerCenter([x, other.y + Math.ceil(dy)], viewport, footprint),
-        ];
+        const points: Point[] = [];
+        if (crossedSide) points.push([x, other.y - Math.ceil(dy)], [x, other.y + Math.ceil(dy)]);
+        if (crossedTopOrBottom) points.push([other.x - Math.ceil(dx), y], [other.x + Math.ceil(dx), y]);
+        return points.map(point => clampMarkerCenter(point, usable, footprint));
       });
       alternatives.sort(([ax, ay], [bx, by]) => Math.hypot(ax - x, ay - y) - Math.hypot(bx - x, by - y));
       center = alternatives.find(free);
