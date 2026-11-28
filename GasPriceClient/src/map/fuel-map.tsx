@@ -11,11 +11,11 @@ import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
 import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel, visibleAreas } from './hierarchy';
-import { boundsCenter, cameraCenter, project } from './geometry';
+import { boundsCenter, cameraCenter, inBox } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import type { Coordinates, DoePriceLocation } from '@/fuel/api';
-import type { LocationFocus, MapSnapshot, Viewport, ZoomFocus } from './types';
+import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './types';
 
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
@@ -132,12 +132,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const locationFocus = useMemo(() => canLocate ? { latitude: latitude!, longitude: longitude!, request: locationRequest, areaBounds: userAreaBounds } : null,
     [canLocate, latitude, longitude, locationRequest, userAreaBounds]);
   const viewport = snapshot.viewport;
-  const locationPoint = locationFocus && viewport ? project(locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
-    : [locationFocus.longitude, locationFocus.latitude], viewport) : null;
-  // Allow for camera coordinate rounding on both map renderers.
-  const centered = !!(locationPoint && viewport && Math.hypot(locationPoint[0] - viewport.width / 2, locationPoint[1] - viewport.height / 2) <= 4);
+  const locationPoint: Point | null = locationFocus && (locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
+    : [locationFocus.longitude, locationFocus.latitude]);
   const blocked = locationPermission === 'blocked';
-  const locationActive = centered && !blocked;
+  const locationActive = !blocked && !!(locationPoint && viewport && inBox(locationPoint, viewport.bounds));
   const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;

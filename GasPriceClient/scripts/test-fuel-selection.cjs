@@ -263,13 +263,25 @@ function harness(options = {}) {
   assert.equal(locationButton().props.children.props.locationState, 'active');
   mapSnapshot.viewport = { ...gpsViewport, bounds: [120.89, 14.38, 121.09, 14.48] };
   mapHarness.render(); await mapHarness.settle();
-  assert.equal(locationButton().props.children.props.locationState, 'idle');
+  assert.equal(locationButton().props.children.props.locationState, 'active', 'A visible GPS fix stays active after panning');
+  mapSnapshot.viewport = { ...gpsViewport, bounds: [121.02, 14.38, 121.22, 14.48] };
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.children.props.locationState, 'idle', 'An offscreen GPS fix mutes the control');
   mapSnapshot.viewport = null;
 
   mapProps.userLocation = { city: 'Imus', province: 'Cavite' };
   mapHarness.render(); await mapHarness.settle();
   const imus = index.cities.find(city => /imus/i.test(city.name));
   assert.equal(JSON.stringify(camera().areaBounds), JSON.stringify(imus.bbox), 'Once resolved, center the full Imus outline');
+  mapSnapshot.viewport = { ...gpsViewport, bounds: imus.bbox };
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.children.props.locationState, 'active', 'The detected city position keeps the control active');
+  mapSnapshot.viewport = { ...gpsViewport, bounds: index.cities.find(city => city.id === index.defaultCityId).bbox };
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.children.props.locationState, 'idle', 'An offscreen city mutes the control');
+  assert.ok(!locationButton().props.disabled, 'The muted control still recenters the map');
+  mapSnapshot.viewport = null;
+
   mapProps.location = cebu;
   mapHarness.render(); await mapHarness.settle();
   assert.equal(JSON.stringify(camera().areaBounds), JSON.stringify(imus.bbox), 'Browsing another city must not change the saved home center');

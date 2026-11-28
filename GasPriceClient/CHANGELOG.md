@@ -9,7 +9,7 @@
 ### Changed
 - Fade circular map markers as their fuel price cards move farther offscreen.
 - Sweep a shimmer across loading fuel cards and edge circles, center the area name, and size loading city cards to the label.
-- Request map location access on tap, show a slash when permission is blocked, and highlight the crosshair while the map is centered on your location.
+- Request map location access on tap, show a slash when permission is blocked, and highlight the crosshair while the detected city’s map position is visible.
 - Show fuel stations only inside the selected city in Cities view. Cluster counts include stations within that city. Give city price cards priority over overlapping station markers.
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
