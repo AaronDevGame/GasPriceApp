@@ -649,8 +649,7 @@ function lifecycle(h, initial = {}) {
   });
   const tagaytay = screenLabel('tagaytay', 133, 260, { width: 130, height: 62 });
   const otherCircle = screenLabel('other', -65, 220, { width: 130, height: 46, bounds: [-95, -270, 40, -170] });
-  const station = { x: 43, y: 195, width: 40, height: 36 };
-  const reserved = [...cityLabelControls(desktop, true, true), station];
+  const reserved = cityLabelControls(desktop, true, true);
   const projectDesktop = ([x, y]) => [x, -y];
   const desktopPositions = placeDesktopCityLabels([mendez, tagaytay, otherCircle], desktop, projectDesktop, reserved);
   const shownTagaytay = desktopPositions.get('tagaytay');
@@ -668,6 +667,7 @@ function lifecycle(h, initial = {}) {
     const circle = desktopPositions.get(label.id);
     assert(circle && circle.tailAngle !== undefined, 'Use a free position for each edge circle');
     assert.equal(circle.x, 4 + circleFootprint / 2, 'A card exiting left keeps its indicator on the left edge');
+    assert.equal(circle.y, 220, 'Maintain the city’s projected height on the left edge');
     assert.equal(circle.tailAngle, Math.atan2(-label.labelPoint[1] - circle.y, label.labelPoint[0] - circle.x));
     for (const rect of reserved) {
       assert(Math.abs(circle.x - rect.x) >= (circleFootprint + rect.width) / 2 ||

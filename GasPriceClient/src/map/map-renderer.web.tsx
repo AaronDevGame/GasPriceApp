@@ -59,8 +59,7 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   compact.style.display = edge ? 'flex' : 'none';
   tail.style.display = edge ? 'block' : 'none';
 }
-function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
-  stationPositions: () => Iterable<Point> = () => []) {
+function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
@@ -224,17 +223,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           if (this.cities && !mobile) {
             const labels = [...this.cards.values()].map(({ label, measured }) =>
               measured ? { ...label, width: measured.width, height: measured.height } : label);
-            const obstacles = [...controls];
-            for (const point of stationPositions()) {
-              const station = projectPoint(point);
-              if (!station) continue;
-              obstacles.push({
-                ...stationPinSize,
-                x: station[0] - stationPinAnchor.x + stationPinSize.width / 2,
-                y: station[1] - stationPinAnchor.y + stationPinSize.height / 2,
-              });
-            }
-            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, obstacles);
+            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, controls);
           }
           const placed: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
@@ -355,8 +344,6 @@ export default function MapRenderer(props: MapRendererProps) {
           cardPanFrame.current = requestAnimationFrame(pan);
         }
         latest.current.onSelect(label.id);
-      }, function* () {
-        for (const { station } of markers.values()) yield [station.lng, station.lat];
       });
       labels.setMap(instance); overlay.current = labels;
       const readViewport = (): Viewport | undefined => {
@@ -443,7 +430,6 @@ export default function MapRenderer(props: MapRendererProps) {
         const viewport = readViewport();
         if (viewport) {
           updateStations(viewport);
-          labels.scheduleDraw();
           latest.current.onIdle(viewport);
         }
       }));
