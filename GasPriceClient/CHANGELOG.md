@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-11-29
+
 ### Added
+- Tap a company price row with a matching station to zoom to the nearest station in the selected city and open its price details.
 - Draw a driving route from the device location to a fuel station, with distance in meters and estimated drive time. Open in Google Maps provides a separate navigation option.
 - Show city company fuel prices on nearby station pins in My location, with tap-to-view prices and directions for clustered stations.
 - Mark the device’s reported position with a blue dot and a pulsing ring. My location zooms in on the dot, and City view returns to the whole detected city.
