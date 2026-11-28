@@ -575,6 +575,14 @@ function lifecycle(h, initial = {}) {
   const positionCities = (labels, selected = null, offset = 0, scale = 1, frame = mobileFrame) =>
     placeMobileCityLabels(labels, frame, ([x, y]) => [x * scale + offset, -y * scale],
       selected, mobileSizes, cityLabelControls(frame, true, true));
+  const sameLocation = [pricedCity, { ...emptyCity, labelPoint: pricedCity.labelPoint }];
+  const overlapping = positionCities(sameLocation);
+  assert.equal(overlapping.get('priced').pin, false);
+  assert.equal(overlapping.get('empty').pin, true);
+  assert.deepEqual([overlapping.get('empty').x, overlapping.get('empty').y],
+    [overlapping.get('priced').x, overlapping.get('priced').y], 'A location pin never displaces a fuel card');
+  const coincidentPins = placeMobileCityLabels(sameLocation, mobileFrame, ([x, y]) => [x, -y], null, new Map(), controls);
+  assert.deepEqual(coincidentPins.get('empty'), coincidentPins.get('priced'), 'Pins can share their mapped location');
   const crowded = positionCities([emptyCity, pricedCity, secondPricedCity]);
   assert.equal(crowded.get('priced').pin, false, 'Keep the first priced card in a crowded mobile viewport');
   assert.equal(crowded.get('second').pin, true, 'Keep a second priced city as a pin when its card collides');

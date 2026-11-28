@@ -10,6 +10,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Keep compact mobile city pins at their mapped positions when they overlap another pin or fuel card.
 - Keep the selected and priced city cards visible first on mobile, fit their content inside the map, and show tappable pins where cards overlap.
 - Keep overlapping city cards hidden during desktop map pans until there is room to show them.
 - Allow desktop Cities edge circles to overlap each other and stack behind full fuel cards. Only map controls reserve space along the edge.

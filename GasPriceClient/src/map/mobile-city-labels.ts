@@ -59,22 +59,20 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
   const clearOfControls = (position: LabelRectangle) => !controls.some(control => overlaps(position, control, cardGap));
   const distance = ([x, y]: Point, [cx, cy]: Point) => (x - cx) ** 2 + (y - cy) ** 2;
   const pinSize = { width: cityPinSize, height: cityPinSize };
-  const pins = new Map<string, { anchor: Point; pin: LabelRectangle; onScreen: boolean }>();
-  const findPin = (anchor: Point, otherPins: readonly LabelRectangle[], card?: LabelRectangle) => {
+  const findPin = (anchor: Point) => {
     const preferred = clamp(anchor, pinSize, cityCardInset);
     const pin = rectangle(preferred, pinSize);
-    const pinSpacing = (cityPinDotSize - cityPinSize) / 2;
-    const nearbyPins = otherPins.filter(other => overlaps(pin, other, pinSpacing));
-    const obstacles = [...controls, ...(card ? [card] : [])].filter(obstacle => overlaps(pin, obstacle, cardGap));
-    const choices = [preferred,
+    if (clearOfControls(pin)) return pin;
+    const obstacles = controls.filter(control => overlaps(pin, control, cardGap));
+    return [preferred,
       ...obstacles.flatMap(obstacle => nearbyPositions(preferred, pinSize, obstacle, cardGap)),
-      ...nearbyPins.flatMap(other => nearbyPositions(preferred, pinSize, other, pinSpacing)),
     ].map(point => clamp(point, pinSize, cityCardInset))
       .sort((a, b) => distance(a, anchor) - distance(b, anchor))
       .map(point => rectangle(point, pinSize))
-      .filter(position => clearOfControls(position) && (!card || !overlaps(position, card, cardGap)));
-    return choices.find(position => !otherPins.some(other => overlaps(position, other, pinSpacing))) ?? choices[0];
+      .find(clearOfControls);
   };
+  const cards: LabelRectangle[] = [];
+  const centeredCards: LabelRectangle[] = [];
   for (const { id, labelPoint, bounds } of ordered) {
     const nw = projectPoint([bounds[0], bounds[3]]);
     const se = projectPoint([bounds[2], bounds[1]]);
@@ -82,26 +80,14 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
     if (!point || !nw || !se || nw[0] > width || se[0] < 0 || nw[1] > height || se[1] < 0) continue;
     const anchor = clamp(point, { width: 0, height: 0 }, 0);
     const onScreen = anchor[0] === point[0] && anchor[1] === point[1];
-    const pin = findPin(anchor, [...pins.values()].map(marker => marker.pin));
-    if (pin) pins.set(id, { anchor, pin, onScreen });
-  }
-
-  // Check the geographic card positions too, so moving a card to expose a nearby pin
-  // does not let a lower-priority card crowd the same spot.
-  const cards: LabelRectangle[] = [];
-  const centeredCards: LabelRectangle[] = [];
-  for (const { id } of ordered) {
-    const marker = pins.get(id);
-    if (!marker) continue;
-    const { anchor, pin, onScreen } = marker;
+    const pin = findPin(anchor);
+    if (!pin) continue;
     const size = sizes.get(id);
     let card: LabelRectangle | undefined;
     if (size && (onScreen || id === selected) && size.width <= width - 2 * cityCardInset &&
       size.height <= height - 2 * cityCardInset) {
       const preferred = clamp(anchor, size, cityCardInset);
       const anchored = rectangle(preferred, size);
-      const otherPins = [...pins].filter(([otherId]) => otherId !== id).map(([, other]) => other.pin);
-      const clearOfPins = (position: LabelRectangle) => !otherPins.some(other => overlaps(position, other, 0));
       const fits = (position: LabelRectangle) => clearOfControls(position) && !cards.some(other => overlaps(position, other, cardGap));
       const alternatives = nearbyPositions(anchor, size, pin, cardGap)
         .map(point => clamp(point, size, cityCardInset))
@@ -110,20 +96,9 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
       const nearEdge = anchored.x !== anchor[0] || anchored.y !== anchor[1] || !clearOfControls(anchored);
       const candidates = nearEdge ? [...alternatives, anchored] : [anchored, ...alternatives];
       if (nearEdge || !centeredCards.some(other => overlaps(anchored, other, cardGap))) {
-        card = candidates.find(position => fits(position) && clearOfPins(position));
+        card = candidates.find(fits);
       }
       if (card && !nearEdge) centeredCards.push(anchored);
-      if (!card && id === selected) {
-        card = candidates.find(fits);
-        if (card) {
-          for (const [otherId, other] of pins) {
-            if (otherId === id || !overlaps(other.pin, card, 0)) continue;
-            const nearby = [...pins].filter(([key]) => key !== id && key !== otherId).map(([, marker]) => marker.pin);
-            const moved = findPin(other.anchor, nearby, card);
-            if (moved) other.pin = moved;
-          }
-        }
-      }
     }
     if (card) cards.push(card);
     positions.set(id, withLeader(card ?? pin, anchor, !card));
