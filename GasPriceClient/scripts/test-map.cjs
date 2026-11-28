@@ -467,7 +467,7 @@ function lifecycle(h, initial = {}) {
   }
   assert(navigationBounds[0] < index.bbox[0] && navigationBounds[1] < index.bbox[1]);
   assert(navigationBounds[2] > index.bbox[2] && navigationBounds[3] > index.bbox[3]);
-  const { rangeText, mapLabels, placeLabels: layout, labelPosition } = h.load('labels');
+  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels } = h.load('labels');
   const placeLabels = (snapshot, selected) => layout(mapLabels(snapshot, selected), snapshot.viewport);
   assert.equal(rangeText(h.feed([imus.id]).items[0].gasoline), '₱58.20–₱62.40/L');
   assert.equal(rangeText(null), '—');
@@ -607,6 +607,11 @@ function lifecycle(h, initial = {}) {
   assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
 
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
+  const placeCavite = frame => {
+    const labels = mapLabels({ ...noReportSnapshot, viewport: frame }, null);
+    const positions = placeDesktopCityLabels(labels, frame, point => geometry.project(point, frame), []);
+    return labels.filter(label => positions.has(label.id)).map(label => ({ ...label, position: positions.get(label.id) }));
+  };
   for (const [west, south, atEdge, circular] of [
     [120.819, 14.38, false, false],
     [120.819, 14.368, true, false],
@@ -619,12 +624,13 @@ function lifecycle(h, initial = {}) {
     [120.819, 14.38, false, false],
   ]) {
     const frame = { bounds: [west, south, west + 0.105, south + 0.08], width: 360, height: 242, zoom: 14 };
-    const cities = mapLabels({ ...noReportSnapshot, viewport: frame }, null);
-    const cards = layout(cities, frame, true);
+    const cards = placeCavite(frame);
     const kawit = cards.find(card => card.name === 'Kawit');
     assert.equal(kawit.position.atEdge, atEdge);
     assert.equal(kawit.position.tailAngle !== undefined, circular);
-    assert(!cards.some(card => card.name === 'Noveleta'), 'Keep Noveleta hidden as Kawit crosses the edge and becomes circular');
+    if (!circular) {
+      assert(!cards.some(card => card.name === 'Noveleta'), 'Keep Noveleta hidden while Kawit’s full card crosses the edge');
+    }
     for (const card of cards) {
       assert.equal(card.coverage, 'No recent report');
       if (card.position.tailAngle !== undefined) continue;
@@ -633,10 +639,39 @@ function lifecycle(h, initial = {}) {
     }
   }
   const caviteZoom = { bounds: [120.859, 14.412, 120.905, 14.446], width: 360, height: 430, zoom: 15 };
-  const caviteZoomLabels = mapLabels({ ...noReportSnapshot, viewport: caviteZoom }, null);
-  const zoomedCards = layout(caviteZoomLabels, caviteZoom, true);
+  const zoomedCards = placeCavite(caviteZoom);
   assert(zoomedCards.some(card => card.name === 'Kawit') && zoomedCards.some(card => card.name === 'Noveleta'),
     'Show both city cards again after zoom gives them room');
+
+  const desktop = { width: 480, height: 500 };
+  const mendez = screenLabel('mendez', -61, 220, {
+    width: 130, height: 46, bounds: [-100, -270, 30, -170], priceRows: [],
+  });
+  const tagaytay = screenLabel('tagaytay', 133, 260, { width: 130, height: 62 });
+  const otherCircle = screenLabel('other', -60, 105, { width: 130, height: 46, bounds: [-95, -150, 40, -60] });
+  const station = { x: 43, y: 195, width: 40, height: 36 };
+  const reserved = [...cityLabelControls(desktop, true, true), station];
+  const projectDesktop = ([x, y]) => [x, -y];
+  const desktopPositions = placeDesktopCityLabels([mendez, tagaytay, otherCircle], desktop, projectDesktop, reserved);
+  const shownTagaytay = desktopPositions.get('tagaytay');
+  assert.equal(shownTagaytay?.tailAngle, undefined);
+  assert.equal(shownTagaytay?.x, 133, 'Keep Tagaytay at its anchor when the selected Mendez card becomes an edge circle');
+  const circleFootprint = edgeMarker.diameter + 2 * (edgeMarker.tailLength - edgeMarker.tailOverlap);
+  const occupiedByCards = [...reserved, shownTagaytay];
+  for (const label of [mendez, otherCircle]) {
+    const circle = desktopPositions.get(label.id);
+    assert(circle && circle.tailAngle !== undefined, 'Use a free position for each edge circle');
+    assert.equal(circle.tailAngle, Math.atan2(-label.labelPoint[1] - circle.y, label.labelPoint[0] - circle.x));
+    for (const rect of occupiedByCards) {
+      assert(Math.abs(circle.x - rect.x) >= (circleFootprint + rect.width) / 2 ||
+        Math.abs(circle.y - rect.y) >= (circleFootprint + rect.height) / 2,
+      'Keep the full edge indicator, including its tail, clear of other overlays');
+    }
+    occupiedByCards.push({ ...circle, width: circleFootprint, height: circleFootprint });
+  }
+  const blocked = placeDesktopCityLabels([mendez, tagaytay], desktop, projectDesktop,
+    [{ x: desktop.width / 2, y: desktop.height / 2, ...desktop }]);
+  assert(!blocked.has('mendez') && blocked.has('tagaytay'), 'Omit a circle when all placements are blocked');
   for (const [anchor, bounds, direction] of [
     [[-40, 240], [-80, 270, 20, 200], [-1, 0]],
     [[240, -20], [200, 20, 270, -80], [0, -1]],

@@ -9,7 +9,7 @@ import { stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
-import { edgeMarker, labelPosition, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels } from './labels';
+import { edgeMarker, labelPosition, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeDesktopCityLabels } from './labels';
 import { cityCardInset, cityLabelControls, cityPinDotSize, cityPinSize, placeMobileCityLabels } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
@@ -59,7 +59,8 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   compact.style.display = edge ? 'flex' : 'none';
   tail.style.display = edge ? 'block' : 'none';
 }
-function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void) {
+function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
+  stationPositions: () => Iterable<Point> = () => []) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
@@ -198,7 +199,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
           };
           const mobile = this.cities && window.innerWidth < 900;
           const zoom = map.get('zoomControl') ?? (viewport.width >= 200 && viewport.height >= 200);
-          const controls = mobile ? cityLabelControls(viewport, this.hasLocationControl, zoom) : [];
+          const controls = this.cities ? cityLabelControls(viewport, this.hasLocationControl, zoom) : [];
           const sizes = new Map<string, { width: number; height: number }>();
           if (this.cities) {
             const pending = [...this.cards.values()].filter(card => card.measured?.mapWidth !== viewport.width);
@@ -219,6 +220,22 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
           }
           const mobilePositions = mobile ? placeMobileCityLabels([...this.cards.values()].map(card => card.label),
             viewport, projectPoint, this.selected, sizes, controls) : undefined;
+          let desktopPositions;
+          if (this.cities && !mobile) {
+            const labels = [...this.cards.values()].map(({ label, measured }) =>
+              measured ? { ...label, width: measured.width, height: measured.height } : label);
+            const obstacles = [...controls];
+            for (const point of stationPositions()) {
+              const station = projectPoint(point);
+              if (!station) continue;
+              obstacles.push({
+                ...stationPinSize,
+                x: station[0] - stationPinAnchor.x + stationPinSize.width / 2,
+                y: station[1] - stationPinAnchor.y + stationPinSize.height / 2,
+              });
+            }
+            desktopPositions = placeDesktopCityLabels(labels, viewport, projectPoint, obstacles);
+          }
           const placed: LabelRectangle[] = [];
           for (const card of this.cards.values()) {
             const { label, positioner, priority, leader } = card;
@@ -242,14 +259,12 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               continue;
             }
             leader.style.display = 'none';
-            const measured = this.cities ? card.measured : undefined;
-            const sizedLabel = measured ? { ...label, width: measured.width, height: measured.height } : label;
-            const position = labelPosition(sizedLabel, viewport, projectPoint, placed, this.cities);
+            const position = desktopPositions ? desktopPositions.get(label.id) : labelPosition(label, viewport, projectPoint, placed);
             const edge = position?.tailAngle !== undefined;
-            positioner.className = measured && position && !edge ? classes.cityCard : '';
+            positioner.className = desktopPositions && position && !edge ? classes.cityCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
-              if (this.cities || !position.atEdge) placed.push(position);
+              if (!desktopPositions && !position.atEdge) placed.push(position);
               positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               if (edge) card.tail.style.transform = `rotate(${position.tailAngle}rad)`;
@@ -317,6 +332,7 @@ export default function MapRenderer(props: MapRendererProps) {
         styles: [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }],
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
+      const markers = new Map<string, { marker: google.maps.Marker; station: ReturnType<typeof stationMarkers>[number] }>();
       const labels = createLabels(instance, label => {
         cancelCardPan();
         const [lng, lat] = label.center;
@@ -339,6 +355,8 @@ export default function MapRenderer(props: MapRendererProps) {
           cardPanFrame.current = requestAnimationFrame(pan);
         }
         latest.current.onSelect(label.id);
+      }, function* () {
+        for (const { station } of markers.values()) yield [station.lng, station.lat];
       });
       labels.setMap(instance); overlay.current = labels;
       const readViewport = (): Viewport | undefined => {
@@ -348,7 +366,6 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const info = new google.maps.InfoWindow({ disableAutoPan: true });
-      const markers = new Map<string, { marker: google.maps.Marker; station: ReturnType<typeof stationMarkers>[number] }>();
       let openStationId: string | undefined;
       // Let Maps move the existing markers with the camera. Reconcile once the viewport settles.
       const updateStations = (viewport: Viewport) => {
@@ -426,6 +443,7 @@ export default function MapRenderer(props: MapRendererProps) {
         const viewport = readViewport();
         if (viewport) {
           updateStations(viewport);
+          labels.scheduleDraw();
           latest.current.onIdle(viewport);
         }
       }));

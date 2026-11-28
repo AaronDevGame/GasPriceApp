@@ -12,6 +12,7 @@
 ### Fixed
 - Keep the selected and priced city cards visible first on mobile, fit their content inside the map, and show tappable pins where cards overlap.
 - Keep overlapping city cards hidden during desktop map pans until there is room to show them.
+- Keep desktop Cities edge circles clear of fuel cards, station pins, and map controls.
 - Size desktop Cities cards to the widest content row, including fuel icons and report messages.
 - Keep neighboring fuel price cards anchored while panning, including cards with no recent report.
 - Show the circular map indicator when 20% or less of the fuel price card remains visible.
