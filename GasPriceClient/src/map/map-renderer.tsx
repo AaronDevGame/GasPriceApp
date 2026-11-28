@@ -9,9 +9,9 @@ import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPinAnchor, stationPinImage, stationPinLabel, stationPinSize } from './station-pin';
 import { stationDirections, stationMarkers } from './stations';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons, project } from './geometry';
+import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, intersects, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeLabelPosition, edgeMarker, mapLabelColors, mapLabelNozzle, mapLabelShimmer, placeLabels, touchesCardMargin } from './labels';
+import { edgeMarker, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, placeLabels } from './labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const coordinate = ([longitude, latitude]: Point) => ({ latitude, longitude });
@@ -189,8 +189,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       zIndex={highlighted ? 1 : 0} strokeColor={highlighted ? '#D38B00' : '#3F83BE'}
       fillColor={highlighted ? '#FFD16655' : '#348EF020'} />;
   }), [shapes, visibleBounds, selected, onSelect]);
-  // Keep geographic anchors moving between viewport updates from the controller.
-  const labels = useMemo(() => placeLabels(snapshot, selected), [snapshot, selected]);
+  const candidates = useMemo(() => mapLabels(snapshot, selected), [snapshot, selected]);
+  const labelViewport = liveBounds && snapshot.viewport ? { ...snapshot.viewport, ...size, bounds: liveBounds } : snapshot.viewport;
+  const labels = placeLabels(candidates, labelViewport);
   const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label => label.skeletonWidths.length > 0);
@@ -203,8 +204,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     shimmerOffset.set(withRepeat(withTiming(100, { duration: mapLabelShimmer.durationMs, easing: Easing.linear }), -1));
     return () => cancelAnimation(shimmerOffset);
   }, [showShimmer, shimmerOffset]);
-  const liveViewport = liveBounds && snapshot.viewport ? { ...snapshot.viewport, ...size, bounds: liveBounds } : null;
-  const labelViewport = liveViewport ?? snapshot.viewport;
   return <View style={styles.fill} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;
     setSize(old => old.width === width && old.height === height ? old : { width, height });
@@ -219,14 +218,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     </MapView>
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {labels.map((label, priority) => {
-        if (!labelViewport || (liveViewport && !intersects(label.bounds, liveViewport.bounds))) return null;
-        const { width: cardWidth, height: cardHeight } = label;
-        const preferred = project(label.labelPoint, labelViewport);
-        const [x, y] = !liveViewport ? [label.x, label.y] :
-          touchesCardMargin(preferred, liveViewport, cardWidth, cardHeight) ? preferred : project(label.anchor, liveViewport);
-        const regular = { x, y, width: cardWidth, height: cardHeight };
-        const edge = edgeLabelPosition(preferred, regular, labelViewport);
-        const position = edge ?? regular;
+        const { position } = label;
+        const edge = position.tailAngle !== undefined;
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
@@ -244,9 +237,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             onSelect(label.id);
           }}
           style={[styles.label, edge && styles.edgeLabel, { position: 'absolute', left, top,
-            zIndex: (edge ? 1 : 2) * labels.length - priority,
+            zIndex: (position.atEdge ? 1 : 2) * labels.length - priority,
             width, height, backgroundColor: colors.background, borderColor: colors.border }]}>
-          {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${edge.tailAngle}rad` }] }]}>
+          {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
             <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
           </View>}
           <Text numberOfLines={1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,

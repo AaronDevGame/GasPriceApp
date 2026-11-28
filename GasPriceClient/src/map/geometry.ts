@@ -73,11 +73,6 @@ export function project(point: Point, viewport: Viewport): Point {
   const p = world(point), nw = world([viewport.bounds[0], viewport.bounds[3]]), se = world([viewport.bounds[2], viewport.bounds[1]]);
   return [(p[0] - nw[0]) / (se[0] - nw[0]) * viewport.width, (p[1] - nw[1]) / (se[1] - nw[1]) * viewport.height];
 }
-export function pointAtPixel([x, y]: Point, v: Viewport): Point {
-  const nw = world([v.bounds[0], v.bounds[3]]), se = world([v.bounds[2], v.bounds[1]]);
-  const wx = nw[0] + x / v.width * (se[0] - nw[0]), wy = nw[1] + y / v.height * (se[1] - nw[1]);
-  return [wx * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * wy))) * 180 / Math.PI];
-}
 export function rectangleInside(feature: Feature, box: Bounds) {
   const corners: Point[] = [[box[0], box[1]], [box[0], box[3]], [box[2], box[1]], [box[2], box[3]]];
   return polygons(feature.geometry).some(rings => corners.every(p => insidePolygon(p, rings)) &&

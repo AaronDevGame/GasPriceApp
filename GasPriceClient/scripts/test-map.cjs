@@ -196,7 +196,8 @@ function lifecycle(h, initial = {}) {
   const panDavao = index.cities.find(city => city.name === 'City of Davao');
   const davaoViewport = { ...viewport, bounds: panDavao.bbox };
   const panningController = panningUI.controllers[0];
-  const panLabels = panning.load('labels').placeLabels;
+  const labelLayout = panning.load('labels');
+  const panLabels = (snapshot, selected) => labelLayout.placeLabels(labelLayout.mapLabels(snapshot, selected), snapshot.viewport);
   panCamera.onIdle(viewport);
   assert.equal(panLabels(panningController.snapshot, imus.id)[0].skeletonWidths.length, 3, 'The rectangle appears before the first request');
   await panning.advance(750);
@@ -466,7 +467,8 @@ function lifecycle(h, initial = {}) {
   }
   assert(navigationBounds[0] < index.bbox[0] && navigationBounds[1] < index.bbox[1]);
   assert(navigationBounds[2] > index.bbox[2] && navigationBounds[3] > index.bbox[3]);
-  const { rangeText, placeLabels } = h.load('labels');
+  const { rangeText, mapLabels, placeLabels: layout, labelPosition } = h.load('labels');
+  const placeLabels = (snapshot, selected) => layout(mapLabels(snapshot, selected), snapshot.viewport);
   assert.equal(rangeText(h.feed([imus.id]).items[0].gasoline), '₱58.20–₱62.40/L');
   assert.equal(rangeText(null), '—');
   const feature = { ...polygon, geometry: { type: 'Polygon', coordinates: [polygon.geometry.coordinates[0]] } };
@@ -477,20 +479,18 @@ function lifecycle(h, initial = {}) {
     pendingPriceIds: new Set(), prices: new Map([['a', price], ['b', { ...price, cityId: 'b' }]]) };
   const labels = placeLabels(snap, 'b');
   assert.equal(labels[0].id, 'b', 'Selection has collision priority');
-  assert.equal(labels.length, 2, 'Move the second box when another position fits');
-  assert(Math.abs(labels[0].x - labels[1].x) >= (labels[0].width + labels[1].width) / 2 + 8 ||
-    Math.abs(labels[0].y - labels[1].y) >= labels[0].height + 8);
+  assert.equal(labels.length, 1, 'Hide the lower-priority card even when an alternate position would fit');
+  assert.deepEqual([labels[0].position.x, labels[0].position.y], Array.from(geometry.project(city.labelPoint, snap.viewport)));
   const clipped = { bounds: [120.925, 14.36, 120.97, 14.393], width: 480, height: 500, zoom: 14 };
   assert(geometry.project(imus.labelPoint, clipped)[1] < 0, 'Original Imus label is offscreen after panning');
   const imusFeature = h.cache.feature(imus.id);
   const imusSnapshot = { index, detail: true, viewport: clipped, cities: [imus], features: [imusFeature], pendingPriceIds: new Set(),
     prices: new Map([[imus.id, h.feed([imus.id]).items[0]]]) };
-  const [relocated] = placeLabels(imusSnapshot, imus.id);
-  assert(relocated, 'Keep Imus in the layout while its area is visible');
-  assert.deepEqual(relocated.center, geometry.boundsCenter(imus.bbox));
-  assert.deepEqual(relocated.anchor, imus.labelPoint, 'Keep the native geographic anchor when the card crosses the map edge');
-  assert.deepEqual([relocated.x, relocated.y], Array.from(geometry.project(imus.labelPoint, clipped)),
-    'Project the native card directly at its anchor, even when offscreen');
+  const [imusLabel] = placeLabels(imusSnapshot, imus.id);
+  assert(imusLabel, 'Keep Imus in the layout while its area is visible');
+  assert.deepEqual(imusLabel.center, geometry.boundsCenter(imus.bbox));
+  assert(Math.abs(imusLabel.position.tailAngle + Math.PI / 2) < 0.001,
+    'Show the native edge indicator pointing up toward the offscreen Imus anchor');
   const imusPrices = imusSnapshot.prices.get(imus.id);
   const [compact] = placeLabels(imusSnapshot, null);
   const displayRows = label => Array.from(label.priceRows, ({ fuel, text }) => [fuel, text]);
@@ -501,21 +501,21 @@ function lifecycle(h, initial = {}) {
   assert.equal(compact.coverage, '');
   assert.equal(compact.height, 14 + 3 * 16);
   assert.match(compact.accessibilityLabel, /RON 91 lowest price .+ per liter, Diesel lowest price .+ per liter/);
-  assert.deepEqual(Array.from(relocated.priceRows, row => row.text), [rangeText(imusPrices.gasoline), rangeText(imusPrices.diesel)]);
-  assert.equal(relocated.coverage, h.load('labels').cityPriceLabel(imusPrices));
+  assert.deepEqual(Array.from(imusLabel.priceRows, row => row.text), [rangeText(imusPrices.gasoline), rangeText(imusPrices.diesel)]);
+  assert.equal(imusLabel.coverage, h.load('labels').cityPriceLabel(imusPrices));
   const [withoutPrices] = placeLabels({ ...imusSnapshot, prices: new Map() }, imus.id);
-  assert.deepEqual(withoutPrices.center, relocated.center, 'Cards without reports center the same area');
+  assert.deepEqual(withoutPrices.center, imusLabel.center, 'Cards without reports center the same area');
   assert.equal(withoutPrices.priceRows.length, 0);
   assert.equal(withoutPrices.coverage, 'No recent report');
   assert.equal(withoutPrices.accessibilityLabel, `${withoutPrices.name}, No recent report`);
-  assert.equal(withoutPrices.height, relocated.height - 32, 'Omitting both price rows shrinks the card');
-  const { edgeMarker, mapLabels, webLabelPosition } = h.load('labels');
+  assert.equal(withoutPrices.height, imusLabel.height - 32, 'Omitting both price rows shrinks the card');
+  const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
   assert(pendingDuringPan.skeletonWidths.length > 0);
   const panned = { ...clipped, bounds: [120.926, 14.36, 120.971, 14.393] };
   const [updatedDuringPan] = mapLabels({ ...imusSnapshot, viewport: panned }, imus.id);
   assert.equal(updatedDuringPan.labelPoint, pendingDuringPan.labelPoint, 'Keep the preferred anchor as prices arrive during a drag');
-  assert.deepEqual(updatedDuringPan.priceRows, relocated.priceRows);
+  assert.deepEqual(updatedDuringPan.priceRows, imusLabel.priceRows);
   assert.equal(updatedDuringPan.skeletonWidths.length, 0);
   const [longitude, latitude] = imus.labelPoint;
   const edgeViewport = { ...clipped, bounds: [longitude - 0.06, latitude - 0.015,
@@ -523,7 +523,7 @@ function lifecycle(h, initial = {}) {
   const [edgeCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport }, imus.id);
   assert.equal(edgeCard.name, 'City of Imus');
   assert.equal(edgeCard.edgeName, 'Imus');
-  const edgePosition = webLabelPosition(edgeCard, edgeViewport, point => geometry.project(point, edgeViewport), [], 0, 1);
+  const edgePosition = labelPosition(edgeCard, edgeViewport, point => geometry.project(point, edgeViewport), []);
   assert.equal(edgePosition.width, edgeMarker.diameter, 'Use a compact circle at the right edge');
   assert.equal(edgePosition.height, edgeMarker.diameter);
   assert(Math.abs(edgePosition.tailAngle) < 0.001, 'Point directly right at the geographic anchor');
@@ -537,57 +537,59 @@ function lifecycle(h, initial = {}) {
   assert.match(roundedCard.priceRows[0].text, /₱60\.50–₱64\.25/, 'The full card still shows the exact price range');
   const centeredViewport = { ...clipped, bounds: [longitude - 0.02, latitude - 0.015, longitude + 0.02, latitude + 0.015] };
   const preferredPosition = geometry.project(imus.labelPoint, centeredViewport);
-  const returned = webLabelPosition(edgeCard, centeredViewport, point => geometry.project(point, centeredViewport), [], 0, 1);
+  const returned = labelPosition(edgeCard, centeredViewport, point => geometry.project(point, centeredViewport), []);
   assert.equal(returned.x, preferredPosition[0], 'The overlay returns to the preferred position even before the next price snapshot');
   assert.equal(returned.y, preferredPosition[1]);
   assert.equal(returned.tailAngle, undefined, 'Restore the normal card before the next price snapshot');
-  function framePosition(label, projectFrame, placed, priority, count, offset) {
+  function framePosition(label, projectFrame, placed) {
     const [x, y] = label.labelPoint, [west, screenBottom, east, screenTop] = label.bounds;
-    return webLabelPosition({ ...label, labelPoint: [x, -y], bounds: [west, -screenBottom, east, -screenTop] },
-      panned, ([x, y]) => projectFrame([x, -y]), placed, priority, count, offset);
+    return labelPosition({ ...label, labelPoint: [x, -y], bounds: [west, -screenBottom, east, -screenTop] },
+      panned, ([x, y]) => projectFrame([x, -y]), placed);
   }
   const higherPriority = { ...edgeCard, width: 130, height: 60, labelPoint: [100, 150], bounds: [65, 160, 135, 140] };
   const lowerPriority = { ...edgeCard, width: 130, height: 60, labelPoint: [260, 150], bounds: [255, 155, 265, 145] };
   for (const offset of [0, -27, -52, -60, -20]) {
     const projectFrame = ([x, y]) => [x + offset, y];
-    const first = framePosition(higherPriority, projectFrame, [], 0, 2);
-    const second = framePosition(lowerPriority, projectFrame, first.atEdge ? [] : [first], 1, 2);
+    const first = framePosition(higherPriority, projectFrame, []);
+    const second = framePosition(lowerPriority, projectFrame, first.atEdge ? [] : [first]);
     const atEdge = 100 + offset <= 73;
     assert.equal(first.x, 100 + offset, 'Keep the full card anchored throughout the pan');
     assert.equal(first.tailAngle, undefined);
     assert.equal(second.x, 260 + offset, 'The foreground card keeps its preferred position during overlap');
     assert.equal(first.atEdge, atEdge, 'Identify cards at the edge during the pan');
-    assert.equal(first.zIndex < second.zIndex, atEdge, 'Layer an edge card behind a regular card');
   }
-  const foregroundCard = { ...higherPriority, labelPoint: [150, 150], bounds: [140, 160, 160, 140] };
-  const foregroundPosition = framePosition(foregroundCard, point => point, [], 0, 2);
-  assert.equal(framePosition(lowerPriority, point => point, [foregroundPosition], 1, 2), null,
-    'Two regular cards cannot overlap when there is no alternative position');
-  const roomToShift = { ...lowerPriority, bounds: [255, 155, 310, 145] };
-  const shifted = framePosition(roomToShift, point => point, [foregroundPosition], 1, 2);
-  assert(shifted.x >= foregroundPosition.x + 138 && !shifted.atEdge, 'A regular card can move aside and stay in front');
-  const nearRight = { ...higherPriority, labelPoint: [398, 150], bounds: [390, 160, 410, 140] };
-  const neighbor = { ...lowerPriority, labelPoint: [286, 150], bounds: [232, 155, 318, 145] };
-  const rightPosition = framePosition(nearRight, point => point, [], 0, 2);
-  const neighborPosition = framePosition(neighbor, point => point, [rightPosition], 1, 2);
-  assert(neighborPosition.offset, 'Before the edge, the neighboring card shifts to avoid the overlap');
-  const slideRight = ([x, y]) => [x + 12, y];
-  const rightAtEdge = framePosition(nearRight, slideRight, [], 0, 2);
-  const neighborAtEdge = framePosition(neighbor, slideRight, [], 1, 2, neighborPosition.offset);
-  assert(rightAtEdge.atEdge && neighborAtEdge.zIndex > rightAtEdge.zIndex);
-  assert.equal(neighborAtEdge.x, neighborPosition.x + 12, 'The neighbor follows the map without snapping when the other card reaches the edge');
-  assert.equal(neighborAtEdge.y, neighborPosition.y);
-  const secondEdge = framePosition(higherPriority, ([x, y]) => [x - 60, y], [], 1, 2);
-  const firstEdge = framePosition(higherPriority, ([x, y]) => [x - 60, y], [], 0, 2);
-  assert(firstEdge.atEdge && secondEdge.atEdge && firstEdge.zIndex > secondEdge.zIndex,
-    'Edge cards can overlap in their existing priority order');
+  const cavite = ['Kawit', 'Noveleta', 'Rosario'].map(name =>
+    index.cities.find(city => city.name === name && city.groupName === 'Cavite'));
+  const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
+  for (const [west, shown, atEdge] of [
+    [120.819, false, false],
+    [120.808, true, false],
+    [120.796, true, true],
+    [120.780, true, true],
+    [120.819, false, false],
+  ]) {
+    const frame = { bounds: [west, 14.38, west + 0.105, 14.46], width: 360, height: 242, zoom: 14 };
+    const cards = placeLabels({ ...noReportSnapshot, viewport: frame }, null);
+    const noveleta = cards.find(card => card.name === 'Noveleta');
+    assert.equal(!!noveleta, shown, 'Suppress Noveleta while its regular card collides with Kawit');
+    if (noveleta) {
+      assert.equal(noveleta.position.atEdge, atEdge);
+      assert.equal(noveleta.position.tailAngle, undefined, 'Noveleta stays a full card while enough of it remains visible');
+    }
+    for (const card of cards) {
+      assert.equal(card.coverage, 'No recent report');
+      if (card.position.tailAngle !== undefined) continue;
+      assert.deepEqual([card.position.x, card.position.y], Array.from(geometry.project(card.labelPoint, frame)),
+        `Keep ${card.name} at its own anchor as nearby cards reach the edge`);
+    }
+  }
   for (const [anchor, bounds, direction] of [
     [[-40, 240], [-80, 270, 20, 200], [-1, 0]],
     [[240, -20], [200, 20, 270, -80], [0, -1]],
     [[240, 530], [200, 570, 270, 490], [0, 1]],
     [[-30, -20], [-45, 20, 30, -30], [-1, -1]],
   ]) {
-    const marker = framePosition({ ...higherPriority, labelPoint: anchor, bounds }, point => point, [], 0, 1);
+    const marker = framePosition({ ...higherPriority, labelPoint: anchor, bounds }, point => point, []);
     const dx = anchor[0] - marker.x, dy = anchor[1] - marker.y;
     assert.deepEqual([Math.sign(dx), Math.sign(dy)], direction);
     assert(Math.abs(Math.cos(marker.tailAngle) - dx / Math.hypot(dx, dy)) < 0.001 &&
@@ -608,7 +610,7 @@ function lifecycle(h, initial = {}) {
     [[240, 25], [220, 45, 260, 5]],
     [[240, 475], [220, 495, 260, 455]],
   ]) {
-    const position = framePosition({ ...higherPriority, labelPoint: anchor, bounds }, point => point, [], 0, 1);
+    const position = framePosition({ ...higherPriority, labelPoint: anchor, bounds }, point => point, []);
     assert(position.atEdge, 'Detect the full card crossing each map edge');
     assert.deepEqual([position.x, position.y], anchor, 'Keep the card anchored as its edges are clipped');
     assert.equal(position.tailAngle, undefined, 'Keep the full card when its area is visible');
@@ -626,7 +628,7 @@ function lifecycle(h, initial = {}) {
   ]) {
     const [x, y] = anchor;
     const card = { ...higherPriority, labelPoint: anchor, width, height, bounds: [-100, 180, 250, -20] };
-    const position = framePosition(card, point => point, [], 0, 1);
+    const position = framePosition(card, point => point, []);
     assert.equal(position.tailAngle !== undefined, circle, 'Switch the web card at 20% of its visible rectangle');
     assert.equal(!!edgeLabelPosition(anchor, { x, y, width, height }, panned), circle,
       'Use the same card visibility threshold for native live camera frames');
@@ -639,7 +641,7 @@ function lifecycle(h, initial = {}) {
     const partialSnapshot = { ...imusSnapshot, prices: new Map([[imus.id, { ...imusPrices, [missing]: null }]]) };
     const [partial] = placeLabels(partialSnapshot, imus.id);
     assert.deepEqual(displayRows(partial), [[fuel, `${name} ${rangeText(imusPrices[fuel])}`]]);
-    assert.equal(partial.height, relocated.height - 16);
+    assert.equal(partial.height, imusLabel.height - 16);
     const [compactPartial] = placeLabels(partialSnapshot, null);
     assert.deepEqual(displayRows(compactPartial), displayRows(compact).filter(([grade]) => grade === fuel));
     assert.equal(compactPartial.coverage, '');

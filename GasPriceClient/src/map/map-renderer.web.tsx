@@ -9,7 +9,7 @@ import { stationDirections, stationMarkers } from './stations';
 import { boundsCenter, cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
-import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels, webLabelPosition } from './labels';
+import { edgeMarker, labelPosition, type LabelRectangle, type MapLabel, mapLabelColors, mapLabelNozzle, mapLabelShimmer, mapLabels } from './labels';
 import classes from './map-renderer.module.css';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -38,15 +38,12 @@ type LabelCard = {
   edge: boolean;
   appearance: string;
   priority: number;
-  offset?: Point;
 };
 function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void) {
       class Labels extends google.maps.OverlayView {
         private root = document.createElement('div');
         private cards = new Map<string, LabelCard>();
         private frame: number | undefined;
-        private zoom: number | undefined;
-        private selectedId: string | null = null;
         onAdd() { this.root.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;'; this.getPanes()?.floatPane.appendChild(this.root); }
         setLabels(labels: MapLabel[], selectedId: string | null) {
           const nextCards = new Map<string, LabelCard>();
@@ -60,11 +57,8 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               positioner.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;';
               this.root.appendChild(positioner);
             }
-            const keepOffset = previous && this.selectedId === selectedId &&
-              previous.label.width === label.width && previous.label.height === label.height;
-            const offset = keepOffset ? previous.offset : undefined;
             if (previous?.appearance === appearance) {
-              nextCards.set(label.id, { ...previous, label, priority, offset });
+              nextCards.set(label.id, { ...previous, label, priority });
               return;
             }
             const card = document.createElement('button');
@@ -135,13 +129,12 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             triangle.style.cssText = `position:absolute;left:${diameter / 2 - tailOverlap}px;top:${-tailHalfWidth}px;border-top:${tailHalfWidth}px solid transparent;border-bottom:${tailHalfWidth}px solid transparent;border-left:${tailLength}px solid ${colors.border};`;
             tail.append(triangle);
             positioner.replaceChildren(tail, card);
-            nextCards.set(label.id, { label, positioner, button: card, name, tail, regular, compact, edge: false, appearance, priority, offset });
+            nextCards.set(label.id, { label, positioner, button: card, name, tail, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
             if (!nextCards.has(id)) card.positioner.remove();
           }
           this.cards = nextCards;
-          this.selectedId = selectedId;
           this.draw();
         }
         scheduleDraw() {
@@ -171,16 +164,13 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             return point && [point.x, point.y];
           };
           const placed: LabelRectangle[] = [];
-          const zoom = map.getZoom();
           for (const card of this.cards.values()) {
-            const { label, positioner, priority, offset } = card;
-            const position = webLabelPosition(label, viewport, projectPoint, placed, priority, this.cards.size,
-              zoom === this.zoom ? offset : undefined);
-            card.offset = position?.offset;
+            const { label, positioner, priority } = card;
+            const position = labelPosition(label, viewport, projectPoint, placed);
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (!position.atEdge) placed.push(position);
-              positioner.style.zIndex = String(position.zIndex);
+              positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               const edge = position.tailAngle !== undefined;
               const { button, name, tail, regular, compact } = card;
@@ -201,7 +191,6 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
               tail.style.display = edge ? 'block' : 'none';
             }
           }
-          this.zoom = zoom;
         }
         onRemove() {
           if (this.frame !== undefined) cancelAnimationFrame(this.frame);
