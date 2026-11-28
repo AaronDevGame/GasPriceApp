@@ -253,7 +253,7 @@ export default function FuelPricesScreen() {
           </View>}
         </View>
         <ThemedView style={styles.stickyBar}>
-          <ThemedView type="backgroundElement" style={styles.card}>
+          <ThemedView type="backgroundElement" style={[styles.card, styles.priceBar]}>
             <View style={styles.locationHeading}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.areaTitle}>
@@ -383,6 +383,7 @@ const styles = StyleSheet.create({
   accent: { color: '#76B4FF' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   card: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, gap: 2 },
+  priceBar: { paddingBottom: 10 },
   areaHeading: { flex: 1, minWidth: 0 },
   areaTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
   summaryLabel: { fontSize: 12, lineHeight: 16 },
