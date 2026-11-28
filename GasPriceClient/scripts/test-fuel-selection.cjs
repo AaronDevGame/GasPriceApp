@@ -80,7 +80,6 @@ function harness(options = {}) {
   const components = new Proxy({}, { get: (_, name) => name });
   const overrides = {
     react, 'expo-router': { useIsFocused: () => true },
-    'expo-image': { Image: 'Image' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './controller': { MapController: class {
       snapshot = options.snapshot;
@@ -288,9 +287,11 @@ function harness(options = {}) {
   const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot });
   await mapHarness.settle();
   const locationButton = (label = 'City view') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
+  const myLocation = () => locationButton('My location').props;
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
-  assert.equal(locationButton(), undefined, 'The device control waits for a usable fix');
+  assert.equal(locationButton().props.disabled, true, 'City view is disabled when a location request is unavailable');
+  assert.equal(myLocation().disabled, true, 'My location is visible and disabled before a fix');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
   assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
   let locationAttempts = 0;
@@ -299,19 +300,26 @@ function harness(options = {}) {
   const idleLocation = locationButton();
   assert.equal(idleLocation.props.children[0].props.name, 'location');
   assert.equal(idleLocation.props.children[0].props.locationState, 'idle');
-  assert.equal(locationButton('My location'), undefined, 'Wait for coordinates before displaying the pin control');
+  assert.equal(idleLocation.props.disabled, false, 'City view can request a location');
+  assert.equal(myLocation().accessibilityState.disabled, true);
+  assert.equal(myLocation().children[0].props.name, 'location-pin');
+  assert.equal(myLocation().children[0].props.color, idleLocation.props.children[0].props.color);
+  const controlsWidth = renderer().locationControlWidth;
   idleLocation.props.onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1);
   mapProps.locationBusy = true;
   mapHarness.render(); await mapHarness.settle();
   assert.equal(locationButton().props.disabled, true, 'Disable City view while finding the device location');
   assert.equal(locationButton().props.accessibilityState.disabled, true);
+  assert.equal(myLocation().style({ pressed: false })[2], locationButton().props.style({ pressed: false })[2],
+    'Both disabled controls use the same appearance');
   mapProps.locationBusy = false;
   mapProps.locationPermission = 'blocked';
   mapProps.locationNote = 'Enable location in settings.';
   mapHarness.render(); await mapHarness.settle();
   const blockedLocation = locationButton('City view, location access blocked');
   assert.equal(blockedLocation.props.children[0].props.locationState, 'blocked');
+  assert.equal(myLocation().disabled, true, 'A blocked location keeps the pin disabled');
   blockedLocation.props.onPress(); await mapHarness.settle();
   assert(hasText(mapHarness, mapProps.locationNote));
   delete mapProps.onRequestLocation;
@@ -394,14 +402,19 @@ function harness(options = {}) {
   assert.equal(renderer().selected, imus.id, 'Returning to the same GPS location restores the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, true, 'Recentering restores the active City view button');
   assert.equal(locationButton().props.children[0].props.locationState, 'active');
-  assert.equal(locationButton('My location').props.children[0].props.source, './data/station-pin-single.svg');
-  locationButton('My location').props.onPress(); await mapHarness.settle();
+  const selectedColor = locationButton().props.children[0].props.color;
+  assert.equal(myLocation().disabled, false, 'A usable fix enables My location');
+  assert.equal(renderer().locationControlWidth, controlsWidth, 'Both controls reserve the same space before and after a fix');
+  assert.equal(myLocation().children[0].props.color, '#9DA9BA');
+  myLocation().onPress(); await mapHarness.settle();
   const preciseFocus = camera();
   assert.deepEqual([...preciseFocus.center], devicePoint);
   assert.equal(preciseFocus.zoom, 16, 'My location opens street-level zoom');
   assert.equal(preciseFocus.areaBounds, undefined);
   assert.deepEqual([...renderer().userPoint], devicePoint);
-  assert.equal(locationButton('My location').props.accessibilityState.selected, true);
+  assert.equal(myLocation().accessibilityState.selected, true);
+  assert.equal(myLocation().children[0].props.color, selectedColor, 'Both controls share the selected blue');
+  assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
   assert(renderer().stationPricing, 'My location enables station prices');
   mapProps.location = null;
   mapProps.userLocation = null;
@@ -421,19 +434,19 @@ function harness(options = {}) {
   assert.equal(camera(), preciseFocus, 'Viewing station prices does not move the camera');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'City view fits the detected city again');
-  assert.equal(locationButton('My location').props.accessibilityState.selected, false);
+  assert.equal(myLocation().accessibilityState.selected, false);
   assert.equal(renderer().stationPricing, undefined, 'City view restores city map labels');
   assert.equal(mapHarness.nodes().find(n => n.type === 'StationPriceDetails'), undefined);
   mapSnapshot.viewport = null;
   mapProps.location = cebu;
   mapProps.userCoordinates = { latitude: 51.5, longitude: -0.1 };
   mapHarness.render(); await mapHarness.settle();
-  assert.equal(locationButton(), undefined, 'Do not move the Philippines map outside its coverage');
+  assert.equal(myLocation().disabled, true, 'Do not enable the pin outside map coverage');
   assert.equal(camera(), null);
   assert.equal(renderer().userPoint, null);
   mapProps.userCoordinates = null;
   mapHarness.render(); await mapHarness.settle();
-  assert.equal(locationButton(), undefined, 'A cleared location hides the device control');
+  assert.equal(myLocation().disabled, true, 'Clearing the location disables the pin');
   const levelButtons = () => mapHarness.nodes().filter(n => n.type === 'Pressable' && n.props?.accessibilityLabel?.startsWith('Show '));
   assert.equal(levelButtons().length, 5);
   assert(levelButtons().every(n => n.props.disabled), 'Level controls wait for a usable map viewport');

@@ -1,6 +1,6 @@
 import { StyleSheet, View, type ColorValue } from 'react-native';
 
-export type AppIconName = 'overview' | 'fuel' | 'news' | 'changes' | 'location' | 'map' | 'map-pin' | 'search';
+export type AppIconName = 'overview' | 'fuel' | 'news' | 'changes' | 'location' | 'location-pin' | 'map' | 'map-pin' | 'search';
 
 /** Small cross-platform line icons without a font or native dependency. */
 export function AppIcon({ name, color = '#9DA9BA', locationState = 'active' }: {
@@ -13,11 +13,14 @@ export function AppIcon({ name, color = '#9DA9BA', locationState = 'active' }: {
     <View style={[styles.lens, line]} />
     <View style={[styles.handle, { backgroundColor: color }]} />
   </View>;
-  if (name === 'map-pin') return <View style={[styles.frame, styles.pinFrame]} accessible={false}>
-    <View style={[styles.pinOutline, line]}>
-      <View style={[styles.pinDot, { backgroundColor: color }]} />
-    </View>
-  </View>;
+  if (name === 'map-pin' || name === 'location-pin') {
+    const compact = name === 'map-pin';
+    return <View style={[styles.frame, compact && styles.pinFrame]} accessible={false}>
+      <View style={[styles.pinOutline, !compact && styles.locationPinOutline, line]}>
+        <View style={[styles.pinDot, !compact && styles.locationPinDot, { backgroundColor: color }]} />
+      </View>
+    </View>;
+  }
   if (name === 'map') return <View style={styles.frame} accessible={false}>
     <View style={[styles.mapOutline, line]}>
       <View style={[styles.mapPanel, line]} />
@@ -52,6 +55,8 @@ const styles = StyleSheet.create({
   pinOutline: { width: 9, height: 9, borderWidth: 1.2, borderRadius: 5, borderBottomRightRadius: 0,
     transform: [{ rotate: '45deg' }], alignItems: 'center', justifyContent: 'center' },
   pinDot: { width: 2.5, height: 2.5, borderRadius: 2 },
+  locationPinOutline: { width: 17, height: 17, borderWidth: 2, borderRadius: 9 },
+  locationPinDot: { width: 5, height: 5, borderRadius: 3 },
   grid: { width: 21, height: 21, flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   square: { width: 9, height: 9, borderWidth: 1.6, borderRadius: 2 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 22 },

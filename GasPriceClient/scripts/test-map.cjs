@@ -79,7 +79,6 @@ function lifecycle(h, initial = {}) {
   }
   function requireModule(spec) {
     if (spec === 'react') return react;
-    if (spec === 'expo-image') return { Image: 'Image' };
     if (spec === 'expo-router') return { useIsFocused: () => focused };
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },

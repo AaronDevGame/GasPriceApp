@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -12,7 +11,6 @@ import { MapController } from './controller';
 import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
-import { stationPinImage } from './station-pin';
 import { StationPriceDetails } from './station-price-cards';
 import { stationPriceLookup, stationPriceZoom, type StationPricing, type StationPriceSource } from './station-prices';
 import type { StationMarker } from './stations';
@@ -26,6 +24,7 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
+const locationIconColors = { selected: '#76B4FF', idle: '#9DA9BA' };
 export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void; returnToLocation(): boolean };
 
 export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
@@ -171,8 +170,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [userPoint, clearSelection, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
   useImperativeHandle(ref, () => ({ refresh, clearSelection, returnToLocation }), [refresh, clearSelection, returnToLocation]);
-  const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
-  const locationControlWidth = canLocate ? 2 * locationControl.width + locationControl.gap : showLocationControl ? locationControl.width : 0;
+  const showLocationControl = !!snapshot.index;
+  const locationControlWidth = 2 * locationControl.width + locationControl.gap;
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
@@ -181,7 +180,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
   const cityViewActive = locationActive && !positionView;
-  const cityViewDisabled = !canLocate && !!locationBusy;
+  const cityViewDisabled = !canLocate && (!!locationBusy || !onRequestLocation);
+  const myLocationDisabled = !canLocate;
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
@@ -281,18 +281,20 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           }}
           style={({ pressed }) => [styles.locationButton, cityViewActive && styles.locationButtonActive,
             cityViewDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
-          <AppIcon name="location" color={cityViewActive ? '#76B4FF' : '#9DA9BA'}
+          <AppIcon name="location" color={cityViewActive ? locationIconColors.selected : locationIconColors.idle}
             locationState={blocked ? 'blocked' : cityViewActive ? 'active' : 'idle'} />
           <ThemedText type="smallBold" style={styles.locationButtonText}>City view</ThemedText>
         </Pressable>
-        {canLocate && <Pressable accessibilityRole="button" accessibilityLabel="My location"
-          accessibilityHint="Zoom in on your detected position." accessibilityState={{ selected: myLocationActive }}
+        <Pressable accessibilityRole="button" accessibilityLabel="My location"
+          accessibilityHint={myLocationDisabled ? 'Available when the map has your location.' : 'Zoom in on your detected position.'}
+          accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled }}
+          disabled={myLocationDisabled}
           onPress={() => focusLocation('position')}
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
-            pressed && styles.locationButtonPressed]}>
-          <Image source={stationPinImage(1)} accessible={false} contentFit="contain" style={styles.locationPin} />
+            myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
+          <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
           <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
-        </Pressable>}
+        </Pressable>
       </View>}
       {stationPricing && stationDetails && viewport && viewport.zoom >= stationPriceZoom &&
         <StationPriceDetails station={stationDetails} pricing={stationPricing} close={() => setStationDetails(null)} />}
@@ -334,7 +336,6 @@ const styles = StyleSheet.create({
   locationButtonActive: { borderColor: '#76B4FF' },
   locationButtonDisabled: { opacity: 0.6 },
   locationButtonPressed: { backgroundColor: '#29384A' },
-  locationPin: { width: 24, height: 24 },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
