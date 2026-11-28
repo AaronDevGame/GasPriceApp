@@ -49,7 +49,7 @@ function Change({ label, amount }: { label: string; amount: number | null }) {
 type Adjustment = Pick<FuelAdjustment, 'effectiveDatePhilippines' | 'gasolineChangePerLiter' |
   'dieselChangePerLiter' | 'keroseneChangePerLiter'> & { oilCompany: string | null; sourceUrl?: string };
 
-function AdjustmentCard({ item, estimated = false }: { item: Adjustment; estimated?: boolean }) {
+function AdjustmentCard({ item }: { item: Adjustment }) {
   const brand = item.oilCompany ? stationBrand(item.oilCompany) : null;
   const { sourceUrl } = item;
   return <ThemedView type="backgroundElement" style={styles.card}>
@@ -66,7 +66,7 @@ function AdjustmentCard({ item, estimated = false }: { item: Adjustment; estimat
       <Change label="Kerosene" amount={item.keroseneChangePerLiter} />
     </View>
     {sourceUrl && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(sourceUrl)} style={styles.sourceLink}>
-      <ThemedText type="smallBold" style={styles.accent}>{estimated ? 'View confirmed source ↗' : 'View source notice ↗'}</ThemedText>
+      <ThemedText type="smallBold" style={styles.accent}>View source notice ↗</ThemedText>
     </Pressable>}
   </ThemedView>;
 }
@@ -130,7 +130,7 @@ export default function WeeklyChangesScreen() {
   const activeCards = showingEstimate ? [...activeWeek.cards].map(([oilCompany, changes]) => ({
     id: oilCompany ?? 'nationwide', oilCompany, effectiveDatePhilippines: activeWeek.weekStart,
     gasolineChangePerLiter: changes.gasoline ?? null, dieselChangePerLiter: changes.diesel ?? null,
-    keroseneChangePerLiter: changes.kerosene ?? null, sourceUrl: activeWeek.sourceUrl,
+    keroseneChangePerLiter: changes.kerosene ?? null,
   })) : activeWeek?.adjustments ?? [];
 
   useEffect(() => {
@@ -253,12 +253,12 @@ export default function WeeklyChangesScreen() {
             <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
               transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
               {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
-                <AdjustmentCard item={item} estimated={showingEstimate} />
+                <AdjustmentCard item={item} />
               </View>)}
             </Animated.View>
           </View>}
           <ThemedText type="small" themeColor="textSecondary">{showingEstimate
-            ? 'Changes per liter from confirmed GasPriceApp News while the DOE company notice is pending.'
+            ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'
             : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
         </View>
         <AppFooter />

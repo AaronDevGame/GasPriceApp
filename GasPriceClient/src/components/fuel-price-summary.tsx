@@ -49,7 +49,7 @@ export function PriceGrid({ prices, compactBar = false }: {
   </View>;
 }
 
-export function doeSummaryPrices(report: DoeFuelPriceFeed): Prices {
+export function doeSummaryPrices(report: Pick<DoeFuelPriceFeed, 'prices'>): Prices {
   const range = (grade: string) => {
     const rows = report.prices.filter(row => row.fuelGrade === grade);
     return { minPrice: rows.length ? Math.min(...rows.map(row => row.minPricePerLiter)) : null,

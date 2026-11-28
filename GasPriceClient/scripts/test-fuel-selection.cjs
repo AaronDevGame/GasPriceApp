@@ -60,7 +60,7 @@ function harness(options = {}) {
   const fuel = { localItem: null, doePrices: null, resolvedArea: null, userCoordinates: null,
     initialLocationPending: options.initialLocationPending ?? false, busy: false, authenticated: true,
     locationNote: 'Use your location', updates: [], refresh: async () => { calls.push('local refresh'); }, useLocation: async () => {} };
-  const news = { items: [], reload: async () => { calls.push('news refresh'); } };
+  const news = { items: [], feed: options.news ?? [], now: options.now ?? Date.now(), reload: async () => { calls.push('news refresh'); } };
   let response = location => Promise.resolve({ locations: [manila, cebu, cavite], selected: {
     ...location, scope: location.city ? 'city' : 'province', weekStart: '2026-11-01', weekEnd: '2026-11-07', prices: [reportedPrice],
   } });
@@ -141,6 +141,47 @@ function harness(options = {}) {
   reload.fuel.userCoordinates = null;
   reload.render(); await reload.settle();
   assert.equal(summary(reload).props.prices.gasoline91, cityPrices.gasoline, 'Show cached Manila prices when location access is unavailable');
+
+  const imusEstimate = harness({ now: Date.parse('2026-11-29T03:00:00+08:00'), news: [{
+    publishedAtUtc: '2026-11-23T10:00:00Z', supersededById: null, article: {
+      category: 'adjustment', status: 'confirmed', effectiveDatePhilippines: '2026-11-24', effectiveAtUtc: null,
+      adjustments: [['gasoline', -3], ['diesel', -2.60]].map(([fuel, amount]) => ({
+        fuel, oilCompany: null, status: 'confirmed', minChangePerLiter: amount, maxChangePerLiter: amount,
+      })),
+    },
+  }] });
+  imusEstimate.fuel.resolvedArea = imusLocation;
+  imusEstimate.fuel.userCoordinates = { latitude: 14.43, longitude: 120.94 };
+  const imusReport = { ...imusLocation, scope: 'city', weekStart: '2026-11-17', weekEnd: '2026-11-23', prices: [
+    { oilCompany: 'Flying V', fuelGrade: 'DIESEL', minPricePerLiter: 84.09, maxPricePerLiter: 84.10 },
+    { oilCompany: 'Flying V', fuelGrade: 'RON 91', minPricePerLiter: 64, maxPricePerLiter: 67.60 },
+    { oilCompany: 'Flying V', fuelGrade: 'RON 95', minPricePerLiter: 65, maxPricePerLiter: 68.60 },
+  ] };
+  imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'doe_reported', weekEnd: '2026-11-23' });
+  imusEstimate.setResponse(async () => ({ selected: imusReport }));
+  await imusEstimate.settle();
+  assert(imusEstimate.button('Lowest estimated price'));
+  assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 81.49);
+  assert(hasText(imusEstimate, '₱81.49–81.50'));
+  assert(hasText(imusEstimate, '₱61.00–64.60'));
+  assert(hasText(imusEstimate, '₱62.00–65.60'));
+  assert(hasText(imusEstimate, '↓ ₱2.60'));
+  assert(hasText(imusEstimate, '↓ ₱3.00'));
+  imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'estimated', weekEnd: imusReport.weekEnd,
+    estimatedCompanyPrices: imusReport.prices.map(row => ({ ...row, minPricePerLiter: 77, maxPricePerLiter: 77 })),
+    adjustments: [{ fuel: 'diesel', oilCompany: 'Flying V', effectiveDate: '2026-11-24', changePerLiter: -4 }],
+  });
+  await imusEstimate.settle();
+  assert(hasText(imusEstimate, '↓ ₱4.00'), 'Use the map’s applied adjustment with server-computed company prices');
+  const updatedImus = { ...imusReport, weekStart: '2026-11-24', weekEnd: '2026-11-30', prices: [
+    { ...imusReport.prices[0], minPricePerLiter: 82, maxPricePerLiter: 82.5 },
+  ] };
+  imusEstimate.setResponse(async () => ({ selected: updatedImus }));
+  imusEstimate.foreground(); await imusEstimate.settle();
+  assert(imusEstimate.button('Lowest reported price'), 'A new DOE report replaces a cached map estimate');
+  assert(hasText(imusEstimate, '₱82.00–82.50'));
+  assert(!hasText(imusEstimate, '↓ ₱4.00'));
+  assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 82);
 
   const comparison = harness({ comparison: { fuel: 'diesel', location: cebu } }); await comparison.settle();
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
