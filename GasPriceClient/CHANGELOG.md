@@ -7,6 +7,7 @@
 - Show mapped Philippine fuel stations with station directions and zoom-dependent clusters.
 
 ### Changed
+- Always show the DOE company prices section and update it whenever a city is selected, including cities with no recent DOE prices.
 - Fade and shrink circular map markers as their fuel price cards move farther offscreen, keeping their tap area full-size.
 - Sweep a shimmer across loading fuel cards and edge circles, center the area name, and size loading city cards to the label.
 - Request map location access on tap, show a slash when permission is blocked, and highlight the crosshair while the detected city’s map position is visible.

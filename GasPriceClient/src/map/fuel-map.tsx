@@ -155,8 +155,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!area || !authenticated) return;
     const city = !area.id.includes(':') ? area.members[0] : undefined;
     const known = locationForMapArea(area, locations);
-    const prices = city && mapCache.price(city.id);
-    if (city && (known || (prices && prices.status !== 'unavailable'))) {
+    if (city) {
       onLocationChange?.(known ?? { city: city.name.replace(/^(City|Municipality) of /i, ''),
         province: city.regionId === '1300000000' ? 'Metro Manila' : city.groupName }, city.id);
     } else if (area.id.startsWith('province:')) {

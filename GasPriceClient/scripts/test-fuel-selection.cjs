@@ -128,7 +128,9 @@ function harness(options = {}) {
   reload.render(); await reload.settle();
   assert.equal(areaHeading(reload), 'Imus');
   assert.equal(summary(reload).props.report.city, 'Imus', 'Use the report already delivered by the location lookup');
-  assert.equal(browserCalls(reload).length, 0);
+  assert.equal(browserCalls(reload).length, 1);
+  assert(selection.sameLocation(browserCalls(reload)[0], imusLocation));
+  assert(reload.button('Sort:'));
   reload.fuel.resolvedArea = null;
   reload.fuel.doePrices = null;
   reload.fuel.userCoordinates = null;
@@ -144,7 +146,7 @@ function harness(options = {}) {
   companySection.props.onLayout({ nativeEvent: { layout: { y: 600 } } });
   await comparison.settle();
   assert.equal(comparisonOffset, 644, 'The header shortcut scrolls to the company section below the map');
-  assert.equal(browserCalls(comparison)[0].city, 'Cebu City');
+  assert.equal(browserCalls(comparison).at(-1).city, 'Cebu City');
   assert(comparison.button('Sort:'));
 
   const h = harness();
@@ -152,38 +154,34 @@ function harness(options = {}) {
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
-  assert(h.button('View DOE company prices'));
-  assert.equal(h.button('Sort:'), undefined);
+  assert.equal(h.button('View DOE company prices'), undefined);
+  assert(h.button('Sort:'), 'The initial company report is shown automatically');
+
+  let finishCebu;
+  h.setResponse(() => new Promise(resolve => { finishCebu = resolve; }));
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
   assert.equal(areaHeading(h), 'Cebu City');
   assert.equal(summary(h).props.prices.gasoline95.maxPrice, 72);
   assert.equal(summary(h).props.prices.priceKind, 'estimated');
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
-  assert.equal(browserCalls(h).length, 0);
-  assert(!hasText(h, 'Loading DOE prices…'));
-
-  let first, second;
-  h.setResponse(location => new Promise(resolve => { if (location.city === 'Cebu City') first = resolve; else second = resolve; }));
-  h.button('View DOE company prices').props.onPress(); await h.settle();
-  let nodes = h.nodes();
+  const nodes = h.nodes();
   assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading DOE prices…'));
-  map(h).onLocationChange(manila, cityId(manila)); await h.settle();
-  assert(!hasText(h, 'Loading DOE prices…'), 'Selecting a new city closes the detailed report');
-  assert.equal(browserCalls(h).length, 1);
-  h.button('View DOE company prices').props.onPress(); await h.settle();
-  second({ locations: [cebu, manila], selected: { ...manila, prices: [reportedPrice] } }); await h.settle();
-  first({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
-  assert(hasText(h, 'Manila'), 'A late report cannot replace the new city');
+  assert.equal(h.button('Sort:'), undefined, 'The previous company table clears while loading');
+
+  h.setResponse(async () => { throw new ApiError(404); });
+  map(h).onLocationChange(imusLocation, cityId(imusLocation)); await h.settle();
+  const empty = 'No recent DOE company prices are available for this area.';
+  assert(hasText(h, empty));
+  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 2,
+    'The area summary and the company section both name the selected area');
+  finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
+  assert(hasText(h, empty), 'A late report cannot replace the selected area’s empty state');
+  assert.equal(h.button('Sort:'), undefined);
+  map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
+  assert.equal(browserCalls(h).length, 3, 'Returning to a city reuses its cached report');
+  assert(h.button('Sort:'));
   for (const grade of ['Diesel', 'Gasoline 91', 'Gasoline 95']) assert(hasText(h, grade));
   assert(h.nodes().some(n => n.props?.accessibilityLabel?.startsWith('Example Oil, Gasoline 91, 64.00')));
-  map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
-  h.button('View DOE company prices').props.onPress(); await h.settle();
-  assert.equal(browserCalls(h).length, 2, 'Reopening a fresh report reuses the previous response');
-  assert(!hasText(h, 'Loading DOE prices…'));
-  map(h).onLocationChange(cavite); await h.settle();
-  h.setResponse(async () => { throw new ApiError(404); });
-  h.button('View DOE company prices').props.onPress(); await h.settle();
-  assert(hasText(h, 'No recent DOE company prices are available for this area.'));
 
   h.setResponse(async location => ({ locations: [cebu, manila], selected: { ...location, prices: [reportedPrice] } }));
   h.nodes().find(n => n.props?.accessibilityLabel === 'Choose city or province').props.onPress(); await h.settle();
@@ -192,7 +190,7 @@ function harness(options = {}) {
   assert.equal(map(h).location.city, 'Cebu City', 'Search selection can center the map');
   const beforeRefresh = browserCalls(h).length;
   h.foreground(); h.foreground(); await h.settle();
-  assert.equal(browserCalls(h).length, beforeRefresh, 'Refreshing with details closed skips DOE browsing');
+  assert.equal(browserCalls(h).length, beforeRefresh + 1, 'Foreground refresh reloads the visible company report');
   assert.equal(h.calls.filter(value => value === 'news refresh').length, 1);
   h.fuel.localItem = { area: { city: 'Manila', province: 'Metro Manila', name: 'Manila' } };
   h.render(); await h.settle();
@@ -324,7 +322,8 @@ function harness(options = {}) {
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
-  assert.equal(selectedCity, undefined, 'A city without cached prices or a known report only changes the map highlight');
+  assert.equal(selectedCity.id, imus.id, 'A city without cached prices still updates the screen selection');
+  assert(selection.sameLocation(selectedCity.location, imusLocation));
   mapHarness.setMapPrice(imus.id, { ...cityPrices, cityId: imus.id });
   renderer().onSelect(imus.id); await mapHarness.settle();
   assert.equal(selectedCity.id, imus.id);
@@ -358,5 +357,5 @@ function harness(options = {}) {
   assert.equal(mapHarness.nodes().find(n => n.type === 'MapRenderer').props.zoomFocus, null, 'Returning to location clears the old level command');
   console.log('PASS map levels: five controls, initial disabled state, city/province zoom synchronization, single active level and button camera commands');
   console.log('PASS map location: Metro Manila city default and reset, Imus fix, stable panning, repeat recenter and out-of-coverage handling');
-  console.log('PASS Prices screen: cached city ranges, lazy search and company reports, race protection, comparison shortcut, location and refresh');
+  console.log('PASS Prices screen: cached city ranges, lazy search and automatic company reports, race protection, comparison shortcut, location and refresh');
 })().catch(error => { console.error(error); process.exitCode = 1; });

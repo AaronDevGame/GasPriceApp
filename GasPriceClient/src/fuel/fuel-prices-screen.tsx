@@ -86,7 +86,6 @@ export default function FuelPricesScreen() {
     session: typeof browseSession; cityId?: string } | null>(null);
   const [directory, setDirectory] = useState<{ session: typeof browseSession; locations?: DoePriceLocation[]; error?: string }>();
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
-  const [companyOpen, setCompanyOpen] = useState(false);
   const [reportRetry, setReportRetry] = useState(0);
   const [search, setSearch] = useState('');
   const [showCities, setShowCities] = useState(false);
@@ -166,7 +165,7 @@ export default function FuelPricesScreen() {
     });
   }, [browseSession]);
   useEffect(() => {
-    if (!companyOpen || !visibleSelection) return;
+    if (!visibleSelection) return;
     let active = true;
     const requests = browseRequests.current;
     const pending = browse(visibleSelection);
@@ -177,10 +176,9 @@ export default function FuelPricesScreen() {
       if (active) saveDetails(reportKey, { error: errorMessage(failure) });
     });
     return () => { active = false; };
-  }, [browse, companyOpen, reportKey, reportRetry, saveDetails, visibleSelection]);
+  }, [browse, reportKey, reportRetry, saveDetails, visibleSelection]);
   const choose = useCallback((location: DoePriceLocation, focus: DoePriceLocation | null = location, cityId?: string) => {
     setSelection({ location, focus, cityId, session: browseSession });
-    setCompanyOpen(false);
     setShowCities(false);
     setSearch('');
   }, [browseSession]);
@@ -192,7 +190,6 @@ export default function FuelPricesScreen() {
     const frame = requestAnimationFrame(() => {
       if (authenticated && comparison.location &&
           (!visibleSelection || !sameLocation(visibleSelection, comparison.location))) choose(comparison.location);
-      if (authenticated) setCompanyOpen(true);
       scroll.current?.scrollTo({ y: contentY + comparisonY, animated: false });
       setComparison(null);
     });
@@ -208,7 +205,7 @@ export default function FuelPricesScreen() {
     try {
       if (!authenticated) { await restore(); return; }
       await Promise.allSettled([fuel.refresh(), news.reload(), map.current?.refresh()]);
-      if (companyOpen && visibleSelection && requests === browseRequests.current) {
+      if (visibleSelection && requests === browseRequests.current) {
         if (requests.get(reportKey)?.expiresAt !== Infinity) requests.delete(reportKey);
         setReportRetry(value => value + 1);
       }
@@ -256,7 +253,6 @@ export default function FuelPricesScreen() {
                     onPress={() => {
                       map.current?.clearSelection();
                       setSelection(null);
-                      setCompanyOpen(false);
                       setShowCities(false);
                       void fuel.useLocation();
                     }}
@@ -290,32 +286,29 @@ export default function FuelPricesScreen() {
               onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
                 map.current?.clearSelection();
                 setSelection(null);
-                setCompanyOpen(false);
               }) : undefined}
               locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
-              onReturnToLocation={() => { setSelection(null); setCompanyOpen(false); }}
+              onReturnToLocation={() => setSelection(null)}
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
               initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           </>
           <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
-            {visibleSelection && <Pressable accessibilityRole="button" accessibilityState={{ expanded: companyOpen }}
-              onPress={() => {
-                if (!companyOpen && activeDetails?.error) saveDetails(reportKey, undefined);
-                setCompanyOpen(!companyOpen);
-              }}>
-              <ThemedText type="smallBold" style={styles.accent}>{companyOpen ? 'Hide DOE company prices' : 'View DOE company prices'}</ThemedText>
-            </Pressable>}
-            {companyOpen && visibleSelection && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
+            <ThemedText style={styles.sectionTitle}>{report?.prices.length ? doeCoverageLabel(report) :
+              visibleSelection ? doeLocationLabel(visibleSelection) : 'DOE company prices'}</ThemedText>
+            {!visibleSelection && <ThemedText themeColor="textSecondary">
+              {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
+                authenticated ? 'Select an area to see DOE company prices.' : 'Reconnect to see DOE company prices.'}
+            </ThemedText>}
+            {visibleSelection && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
               <ActivityIndicator /><ThemedText>Loading DOE prices…</ThemedText>
             </View>}
-            {companyOpen && activeDetails?.error && <View>
+            {activeDetails?.error && <View>
               <ThemedText accessibilityRole="alert">{activeDetails.error}</ThemedText>
               <DashboardAction title="Retry" onPress={() => { saveDetails(reportKey, undefined); setReportRetry(value => value + 1); }} />
             </View>}
-            {companyOpen && activeDetails && !activeDetails.error && !report?.prices.length &&
+            {activeDetails && !activeDetails.error && !report?.prices.length &&
               <ThemedText themeColor="textSecondary">No recent DOE company prices are available for this area.</ThemedText>}
-            {companyOpen && !!report?.prices.length && <>
-              <ThemedText style={styles.sectionTitle}>{doeCoverageLabel(report)}</ThemedText>
+            {!!report?.prices.length && <>
               <View style={styles.comparisonControls}>
                 <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}>
                   <ThemedText type="smallBold" style={styles.accent}>Sort: {sortByPrice ? 'Lowest reported price' : 'Company name'} ↕</ThemedText>
@@ -341,7 +334,6 @@ export default function FuelPricesScreen() {
               </ThemedView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
             </>}
             {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
-            {showLocal && <ThemedText type="small" themeColor="textSecondary">Location lookup uses Geoapify and OpenStreetMap contributors.</ThemedText>}
           </View>
         </View>
         <AppFooter />
