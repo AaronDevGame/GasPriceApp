@@ -37,6 +37,7 @@ function harness(overrides = {}) {
       require: spec => {
         if (spec === './api') return { mapApi: api };
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
+        if (spec.endsWith('.svg')) return spec;
         return load(spec.replace('./', ''));
       },
     }, { filename: name });
@@ -76,6 +77,7 @@ function lifecycle(h, initial = {}) {
   }
   function requireModule(spec) {
     if (spec === 'react') return react;
+    if (spec === 'expo-image') return { Image: 'Image' };
     if (spec === 'expo-router') return { useIsFocused: () => focused };
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -11,6 +12,7 @@ import { MapController } from './controller';
 import { mapCache } from './cache';
 import MapRenderer from './map-renderer';
 import { locationControl } from './mobile-city-labels';
+import { stationPinImage } from './station-pin';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, inBox } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
@@ -171,6 +173,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
   const cityViewActive = locationActive && !positionView;
+  const cityViewDisabled = !canLocate && !!locationBusy;
   const myLocationActive = locationActive && positionView;
   useEffect(() => {
     controller.current?.select(selected);
@@ -250,28 +253,31 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
       {showLocationControl && <View style={styles.locationControls}>
-        {canLocate && <Pressable accessibilityRole="button" accessibilityLabel="City view"
-          accessibilityHint="Show the whole detected city." accessibilityState={{ selected: cityViewActive }}
-          onPress={returnToLocation} style={[styles.locationButton, cityViewActive && styles.locationButtonActive]}>
-          <AppIcon name="map" color={cityViewActive ? '#76B4FF' : '#9DA9BA'} />
-          <ThemedText type="smallBold" style={styles.locationButtonText}>City view</ThemedText>
-        </Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel={blocked ? 'My location, access blocked' : 'My location'}
+        <Pressable accessibilityRole="button" accessibilityLabel={blocked ? 'City view, location access blocked' : 'City view'}
           accessibilityHint={blocked ? 'Show how to allow location access in settings.'
-            : canLocate ? 'Zoom in on your detected position.' : 'Find your location to show your city.'}
-          accessibilityState={{ selected: myLocationActive, disabled: !canLocate && locationBusy }}
-          disabled={!canLocate && locationBusy}
+            : canLocate ? 'Show the whole detected city.' : 'Find your location to show your city.'}
+          accessibilityState={{ selected: cityViewActive, disabled: cityViewDisabled }}
+          disabled={cityViewDisabled}
           onPress={() => {
-            if (!focusLocation('position')) {
+            if (!returnToLocation()) {
               setShowLocationNote(true);
               onRequestLocation?.();
             }
           }}
-          style={[styles.locationButton, myLocationActive && styles.locationButtonActive]}>
-          <AppIcon name="location" color={canLocate ? '#76B4FF' : '#9DA9BA'}
-            locationState={blocked ? 'blocked' : canLocate ? 'active' : 'idle'} />
-          <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
+          style={({ pressed }) => [styles.locationButton, cityViewActive && styles.locationButtonActive,
+            cityViewDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
+          <AppIcon name="location" color={cityViewActive ? '#76B4FF' : '#9DA9BA'}
+            locationState={blocked ? 'blocked' : cityViewActive ? 'active' : 'idle'} />
+          <ThemedText type="smallBold" style={styles.locationButtonText}>City view</ThemedText>
         </Pressable>
+        {canLocate && <Pressable accessibilityRole="button" accessibilityLabel="My location"
+          accessibilityHint="Zoom in on your detected position." accessibilityState={{ selected: myLocationActive }}
+          onPress={() => focusLocation('position')}
+          style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
+            pressed && styles.locationButtonPressed]}>
+          <Image source={stationPinImage(1)} accessible={false} contentFit="contain" style={styles.locationPin} />
+          <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
+        </Pressable>}
       </View>}
     </View>
     {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
@@ -309,6 +315,9 @@ const styles = StyleSheet.create({
     borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
   locationButtonText: { color: '#F0F4FA' },
   locationButtonActive: { borderColor: '#76B4FF' },
+  locationButtonDisabled: { opacity: 0.6 },
+  locationButtonPressed: { backgroundColor: '#29384A' },
+  locationPin: { width: 24, height: 24 },
   wrapper: { gap: 10 }, canvas: { height: 560, minHeight: 380, borderRadius: 14, overflow: 'hidden', backgroundColor: '#202832' },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },

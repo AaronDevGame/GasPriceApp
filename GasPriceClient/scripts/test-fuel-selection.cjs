@@ -18,6 +18,7 @@ function compile(name, overrides = {}) {
     cancelAnimationFrame: frame => { frame.cancelled = true; },
     require: spec => {
       if (spec in overrides) return overrides[spec];
+      if (spec.endsWith('.svg')) return spec;
       const target = spec.startsWith('@/') ? spec.slice(2) : path.posix.join(path.posix.dirname(name), spec);
       return compile(target);
     },
@@ -79,6 +80,7 @@ function harness(options = {}) {
   const components = new Proxy({}, { get: (_, name) => name });
   const overrides = {
     react, 'expo-router': { useIsFocused: () => true },
+    'expo-image': { Image: 'Image' },
     './controller': { MapController: class {
       snapshot = options.snapshot;
       subscribe() { return () => {}; } setActive() { return false; } setAuthenticated() {} resetPriceRequests() {} async start() {}
@@ -283,14 +285,21 @@ function harness(options = {}) {
   let locationAttempts = 0;
   mapProps.onRequestLocation = () => { locationAttempts++; };
   mapHarness.render(); await mapHarness.settle();
-  const idleLocation = locationButton('My location');
+  const idleLocation = locationButton();
+  assert.equal(idleLocation.props.children[0].props.name, 'location');
   assert.equal(idleLocation.props.children[0].props.locationState, 'idle');
+  assert.equal(locationButton('My location'), undefined, 'Wait for coordinates before displaying the pin control');
   idleLocation.props.onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1);
+  mapProps.locationBusy = true;
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(locationButton().props.disabled, true, 'Disable City view while finding the device location');
+  assert.equal(locationButton().props.accessibilityState.disabled, true);
+  mapProps.locationBusy = false;
   mapProps.locationPermission = 'blocked';
   mapProps.locationNote = 'Enable location in settings.';
   mapHarness.render(); await mapHarness.settle();
-  const blockedLocation = locationButton('My location, access blocked');
+  const blockedLocation = locationButton('City view, location access blocked');
   assert.equal(blockedLocation.props.children[0].props.locationState, 'blocked');
   blockedLocation.props.onPress(); await mapHarness.settle();
   assert(hasText(mapHarness, mapProps.locationNote));
@@ -369,9 +378,12 @@ function harness(options = {}) {
   renderer().onSelect(bacoor); await mapHarness.settle();
   assert.equal(renderer().selected, bacoor, 'Selecting another city overrides the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, false, 'Selecting another city mutes City view');
+  assert.equal(locationButton().props.children[0].props.locationState, 'idle');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Returning to the same GPS location restores the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, true, 'Recentering restores the active City view button');
+  assert.equal(locationButton().props.children[0].props.locationState, 'active');
+  assert.equal(locationButton('My location').props.children[0].props.source, './data/station-pin-single.svg');
   locationButton('My location').props.onPress(); await mapHarness.settle();
   const preciseFocus = camera();
   assert.deepEqual([...preciseFocus.center], devicePoint);
