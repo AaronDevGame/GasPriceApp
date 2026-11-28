@@ -54,7 +54,7 @@ function harness(options = {}) {
   const cells = [], pendingEffects = [], calls = [];
   const prices = new Map();
   const listeners = new Set();
-  const mapCache = { index, price: id => prices.get(id), setSession() {},
+  const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadPrices() {},
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
   const auth = { session: { state: 'authenticated' }, loading: false, restore: async () => { calls.push('restore'); } };
   const fuel = { localItem: null, doePrices: null, resolvedArea: null, userCoordinates: null,
@@ -120,7 +120,7 @@ function harness(options = {}) {
   assert.equal(browserCalls(reload).length, 0, 'Startup does not fetch the DOE browse feed');
   assert.equal(areaHeading(reload), 'Local fuel prices');
   assert(hasText(reload, 'Updating local prices…'));
-  assert(!hasText(reload, 'Loading DOE prices…'));
+  assert(!hasText(reload, 'Loading company prices…'));
   assert.equal(summary(reload), undefined, 'Manila stays hidden while waiting for location');
   reload.fuel.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   reload.fuel.initialLocationPending = false;
@@ -173,7 +173,7 @@ function harness(options = {}) {
   assert(h.nodes().some(n => n.props?.accessibilityLabel === 'Estimated, pesos per liter'));
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
-  assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading DOE prices…'));
+  assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
   assert.equal(h.button('Sort:'), undefined, 'The previous company table clears while loading');
 
   h.setResponse(async () => { throw new ApiError(404); });
@@ -185,9 +185,25 @@ function harness(options = {}) {
   finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
   assert(hasText(h, empty), 'A late report cannot replace the selected area’s empty state');
   assert.equal(h.button('Sort:'), undefined);
+  h.setMapPrice(cityId(imusLocation), { ...cityPrices, cityId: cityId(imusLocation), priceKind: 'estimated',
+    asOf: '2026-11-29', estimatedCompanyPrices: [
+      { oilCompany: 'Example Oil', fuelGrade: 'RON 91', minPricePerLiter: 60, maxPricePerLiter: 68 },
+      { oilCompany: 'Example Oil', fuelGrade: 'RON 95', minPricePerLiter: 66, maxPricePerLiter: 72 },
+      { oilCompany: 'Example Oil', fuelGrade: 'DIESEL', minPricePerLiter: 52, maxPricePerLiter: 58 },
+    ] });
+  await h.settle();
+  assert(!hasText(h, empty), 'Company estimates appear even if DOE browse has no recent report');
+  assert(h.button('Lowest estimated price'));
+  for (const [grade, field] of [['Gasoline 91', 'gasoline91'], ['Gasoline 95', 'gasoline95'], ['Diesel', 'diesel']]) {
+    const { minPrice, maxPrice } = summary(h).props.prices[field];
+    const label = `${minPrice.toFixed(2)}–${maxPrice.toFixed(2)}`;
+    const cell = h.nodes().find(n => n.props?.accessibilityLabel === `Example Oil, ${grade}, estimated, ${label} pesos per liter`);
+    assert.equal(cell?.props.children, `₱${label}`);
+    assert.equal(cell?.props.numberOfLines, 1);
+  }
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
   assert.equal(browserCalls(h).length, 3, 'Returning to a city reuses its cached report');
-  assert(h.button('Sort:'));
+  assert(h.button('Lowest reported price'), 'A map response without company estimates still uses the DOE company report');
   for (const grade of ['Diesel', 'Gasoline 91', 'Gasoline 95']) assert(hasText(h, grade));
   assert(h.nodes().some(n => n.props?.accessibilityLabel?.startsWith('Example Oil, Gasoline 91, 64.00')));
 

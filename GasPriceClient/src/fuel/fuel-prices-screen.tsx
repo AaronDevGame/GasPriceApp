@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
 import { AppFooter } from '@/components/app-footer';
 import { ThemedView } from '@/components/themed-view';
-import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoeFuelPrice, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
+import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
@@ -24,6 +24,7 @@ import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selectio
 import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
 import { cityPriceLabel, reportDate } from '@/map/labels';
+import type { CompanyPrice } from '@/map/types';
 
 const grades = [
   { value: 'DIESEL', label: 'Diesel' },
@@ -40,9 +41,9 @@ function browseKey(location?: DoePriceLocation) {
   return location ? JSON.stringify([location.city, location.province]) : '';
 }
 
-type PriceRange = Pick<DoeFuelPrice, 'minPricePerLiter' | 'maxPricePerLiter'>;
+type PriceRange = Pick<CompanyPrice, 'minPricePerLiter' | 'maxPricePerLiter'>;
 
-function companyRows(prices: DoeFuelPrice[], sortByPrice: boolean) {
+function companyRows(prices: CompanyPrice[], sortByPrice: boolean) {
   const companies = new Map<string, { name: string; prices: Map<string, PriceRange>; lowest: number }>();
   for (const price of prices) {
     if (!grades.some(grade => grade.value === price.fuelGrade)) continue;
@@ -103,12 +104,12 @@ export default function FuelPricesScreen() {
   const showingLocal = visibleSelection && detectedLocation && sameLocation(visibleSelection, detectedLocation);
   const showLocal = showingLocal ? fuel.localItem : null;
   const index = mapCache.index;
-  const cityId = useMemo(() => {
+  const selectedCity = useMemo(() => {
     if (!index || !visibleSelection?.city) return undefined;
-    if (visibleSelection === defaultLocation) return index.defaultCityId;
-    return manual?.cityId ?? mapAreaForLocation(index, visibleSelection)?.members[0]?.id;
+    const id = visibleSelection === defaultLocation ? index.defaultCityId : manual?.cityId;
+    return id ? index.cities.find(city => city.id === id) : mapAreaForLocation(index, visibleSelection)?.members[0];
   }, [index, manual?.cityId, visibleSelection]);
-  const cachedPrices = cityId ? mapCache.price(cityId) : undefined;
+  const cachedPrices = selectedCity ? mapCache.price(selectedCity.id) : undefined;
   const mapPrices = cachedPrices?.status !== 'unavailable' ? cachedPrices : undefined;
   useEffect(() => mapCache.subscribe(() => updateMapPrices(value => value + 1)), []);
   useEffect(() => {
@@ -117,6 +118,11 @@ export default function FuelPricesScreen() {
       Math.max(1, Date.parse(cachedPrices.expiresAtUtc) - Date.now()));
     return () => clearTimeout(timer);
   }, [cachedPrices]);
+  useEffect(() => {
+    if (focused && authenticated && selectedCity && !cachedPrices) {
+      void mapCache.loadPrices([selectedCity]).catch(() => { /* The DOE report remains available as a fallback. */ });
+    }
+  }, [focused, authenticated, selectedCity, cachedPrices]);
 
   useEffect(() => {
     const requests = new Map<string, BrowseRequest>();
@@ -206,7 +212,8 @@ export default function FuelPricesScreen() {
     setRefreshing(true);
     try {
       if (!authenticated) { await restore(); return; }
-      await Promise.allSettled([fuel.refresh(), news.reload(), map.current?.refresh()]);
+      await Promise.allSettled([fuel.refresh(), news.reload(), map.current?.refresh(),
+        selectedCity && mapCache.loadPrices([selectedCity], true)]);
       if (visibleSelection && requests === browseRequests.current) {
         if (requests.get(reportKey)?.expiresAt !== Infinity) requests.delete(reportKey);
         setReportRetry(value => value + 1);
@@ -234,8 +241,10 @@ export default function FuelPricesScreen() {
       month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
-  const rows = report ? companyRows(report.prices, sortByPrice) : [];
-  const hasThreeDigitPrice = report?.prices.some(price => price.maxPricePerLiter >= 99.995);
+  const estimate = mapPrices?.priceKind === 'estimated' && mapPrices.estimatedCompanyPrices?.length ? mapPrices : undefined;
+  const tablePrices = estimate?.estimatedCompanyPrices ?? report?.prices ?? [];
+  const rows = companyRows(tablePrices, sortByPrice);
+  const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
@@ -323,27 +332,29 @@ export default function FuelPricesScreen() {
             locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
             initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
-            <ThemedText style={styles.sectionTitle}>{report?.prices.length ? doeCoverageLabel(report) :
-              visibleSelection ? doeLocationLabel(visibleSelection) : 'DOE company prices'}</ThemedText>
+            <ThemedText style={styles.sectionTitle}>{!estimate && report?.prices.length ? doeCoverageLabel(report) :
+              visibleSelection ? doeLocationLabel(visibleSelection) : 'Company prices'}</ThemedText>
             {!visibleSelection && <ThemedText themeColor="textSecondary">
               {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
-                authenticated ? 'Select an area to see DOE company prices.' : 'Reconnect to see DOE company prices.'}
+                authenticated ? 'Select an area to see company prices.' : 'Reconnect to see company prices.'}
             </ThemedText>}
-            {visibleSelection && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
-              <ActivityIndicator /><ThemedText>Loading DOE prices…</ThemedText>
+            {visibleSelection && !estimate && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
+              <ActivityIndicator /><ThemedText>Loading company prices…</ThemedText>
             </View>}
-            {activeDetails?.error && <View>
+            {!estimate && activeDetails?.error && <View>
               <ThemedText accessibilityRole="alert">{activeDetails.error}</ThemedText>
               <DashboardAction title="Retry" onPress={() => { saveDetails(reportKey, undefined); setReportRetry(value => value + 1); }} />
             </View>}
-            {activeDetails && !activeDetails.error && !report?.prices.length &&
+            {activeDetails && !activeDetails.error && !tablePrices.length &&
               <ThemedText themeColor="textSecondary">No recent DOE company prices are available for this area.</ThemedText>}
-            {!!report?.prices.length && <>
+            {!!tablePrices.length && <>
               <View style={styles.comparisonControls}>
                 <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}>
-                  <ThemedText type="smallBold" style={styles.accent}>Sort: {sortByPrice ? 'Lowest reported price' : 'Company name'} ↕</ThemedText>
+                  <ThemedText type="smallBold" style={styles.accent}>Sort: {sortByPrice ?
+                    estimate ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
                 </Pressable>
-                <ThemedText type="small" themeColor="textSecondary">DOE reported · ₱/L · {report.weekStart} to {report.weekEnd}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">{estimate ? `${cityPriceLabel(estimate)} · ₱/L` :
+                  `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               </View>
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
                 <ThemedView type="backgroundElement" style={[styles.table, { minWidth: tableMinWidth }]}>
@@ -357,7 +368,8 @@ export default function FuelPricesScreen() {
                       const range = company.prices.get(grade.value);
                       const label = range ? priceLabel(range) : '—';
                       return <ThemedText key={grade.value} type="small" numberOfLines={1} style={[styles.amount, styles.price]}
-                        accessibilityLabel={`${company.name}, ${grade.label}, ${range ? label + ' pesos per liter' : 'not reported'}`}>
+                        accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
+                          `${estimate ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
                         {range ? `₱${label}` : label}
                       </ThemedText>;
                     })}
