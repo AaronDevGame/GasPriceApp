@@ -100,7 +100,7 @@ function overlapsLabel(x: number, y: number, width: number, height: number, plac
     Math.abs(other.x - x) < (other.width + width) / 2 + 8 && Math.abs(other.y - y) < (other.height + height) / 2 + 8);
 }
 export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint: (point: Point) => Point | null,
-  placed: readonly LabelRectangle[]): (LabelRectangle & { atEdge: boolean; tailAngle?: number }) | null {
+  placed: readonly LabelRectangle[], avoidEdgeOverlap = false): (LabelRectangle & { atEdge: boolean; tailAngle?: number }) | null {
   const { width, height, bounds, labelPoint } = label;
   if (viewport.width < width + 2 * cardInset || viewport.height < height + 2 * cardInset) return null;
   const nw = projectPoint([bounds[0], bounds[3]]);
@@ -109,14 +109,12 @@ export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint
   const preferred = projectPoint(labelPoint);
   if (!preferred) return null;
 
-  const [x, y] = preferred;
-  const position = { x, y, width, height };
-  if (touchesCardMargin(preferred, viewport, width, height)) {
-    const edge = edgeLabelPosition(preferred, position, viewport);
-    return { ...(edge ?? position), atEdge: true };
-  }
-  if (overlapsLabel(x, y, width, height, placed)) return null;
-  return { ...position, atEdge: false };
+  const atEdge = touchesCardMargin(preferred, viewport, width, height);
+  const centered = { x: preferred[0], y: preferred[1], width, height };
+  const edge = atEdge ? edgeLabelPosition(preferred, centered, viewport) : undefined;
+  const position = edge ?? centered;
+  if ((!atEdge || avoidEdgeOverlap) && overlapsLabel(position.x, position.y, position.width, position.height, placed)) return null;
+  return { ...position, atEdge };
 }
 
 export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLabel[] {
@@ -167,14 +165,14 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
   });
 }
 
-export function placeLabels(labels: readonly MapLabel[], viewport: Viewport | null) {
+export function placeLabels(labels: readonly MapLabel[], viewport: Viewport | null, avoidEdgeOverlap = false) {
   if (!viewport) return [];
   const projectPoint = (point: Point) => project(point, viewport);
-  const regular: LabelRectangle[] = [];
+  const placed: LabelRectangle[] = [];
   return labels.flatMap(label => {
-    const position = labelPosition(label, viewport, projectPoint, regular);
+    const position = labelPosition(label, viewport, projectPoint, placed, avoidEdgeOverlap);
     if (!position) return [];
-    if (!position.atEdge) regular.push(position);
+    if (avoidEdgeOverlap || !position.atEdge) placed.push(position);
     return [{ ...label, position }];
   });
 }

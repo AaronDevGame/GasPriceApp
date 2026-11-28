@@ -607,21 +607,24 @@ function lifecycle(h, initial = {}) {
   assert.equal(positionCities(pannedCity, null, 100).get('edge').pin, false, 'Expand a pin after panning back on screen');
 
   const noReportSnapshot = { ...snap, index: { ...index, cities: cavite }, cities: cavite, features: [], prices: new Map() };
-  for (const [west, shown, atEdge] of [
-    [120.819, false, false],
-    [120.808, true, false],
-    [120.796, true, true],
-    [120.780, true, true],
-    [120.819, false, false],
+  for (const [west, south, atEdge, circular] of [
+    [120.819, 14.38, false, false],
+    [120.819, 14.368, true, false],
+    [120.819, 14.363, true, false],
+    [120.819, 14.35, true, true],
+    [120.819, 14.38, false, false],
+    [120.808, 14.38, true, false],
+    [120.796, 14.38, true, false],
+    [120.780, 14.38, true, true],
+    [120.819, 14.38, false, false],
   ]) {
-    const frame = { bounds: [west, 14.38, west + 0.105, 14.46], width: 360, height: 242, zoom: 14 };
-    const cards = placeLabels({ ...noReportSnapshot, viewport: frame }, null);
-    const noveleta = cards.find(card => card.name === 'Noveleta');
-    assert.equal(!!noveleta, shown, 'Suppress Noveleta while its regular card collides with Kawit');
-    if (noveleta) {
-      assert.equal(noveleta.position.atEdge, atEdge);
-      assert.equal(noveleta.position.tailAngle, undefined, 'Noveleta stays a full card while enough of it remains visible');
-    }
+    const frame = { bounds: [west, south, west + 0.105, south + 0.08], width: 360, height: 242, zoom: 14 };
+    const cities = mapLabels({ ...noReportSnapshot, viewport: frame }, null);
+    const cards = layout(cities, frame, true);
+    const kawit = cards.find(card => card.name === 'Kawit');
+    assert.equal(kawit.position.atEdge, atEdge);
+    assert.equal(kawit.position.tailAngle !== undefined, circular);
+    assert(!cards.some(card => card.name === 'Noveleta'), 'Keep Noveleta hidden as Kawit crosses the edge and becomes circular');
     for (const card of cards) {
       assert.equal(card.coverage, 'No recent report');
       if (card.position.tailAngle !== undefined) continue;
@@ -629,6 +632,11 @@ function lifecycle(h, initial = {}) {
         `Keep ${card.name} at its own anchor as nearby cards reach the edge`);
     }
   }
+  const caviteZoom = { bounds: [120.859, 14.412, 120.905, 14.446], width: 360, height: 430, zoom: 15 };
+  const caviteZoomLabels = mapLabels({ ...noReportSnapshot, viewport: caviteZoom }, null);
+  const zoomedCards = layout(caviteZoomLabels, caviteZoom, true);
+  assert(zoomedCards.some(card => card.name === 'Kawit') && zoomedCards.some(card => card.name === 'Noveleta'),
+    'Show both city cards again after zoom gives them room');
   for (const [anchor, bounds, direction] of [
     [[-40, 240], [-80, 270, 20, 200], [-1, 0]],
     [[240, -20], [200, 20, 270, -80], [0, -1]],

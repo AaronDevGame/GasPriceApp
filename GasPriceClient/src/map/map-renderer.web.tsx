@@ -241,10 +241,10 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void)
             }
             positioner.className = '';
             leader.style.display = 'none';
-            const position = labelPosition(label, viewport, projectPoint, placed);
+            const position = labelPosition(label, viewport, projectPoint, placed, this.cities);
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
-              if (!position.atEdge) placed.push(position);
+              if (this.cities || !position.atEdge) placed.push(position);
               positioner.style.zIndex = String((position.atEdge ? 1 : 2) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               const edge = position.tailAngle !== undefined;
