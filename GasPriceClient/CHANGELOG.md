@@ -20,6 +20,7 @@
 - Make circular map markers smaller and show only the area name when prices are unavailable.
 
 ### Fixed
+- Center the FORECAST label in a narrower mobile ticker badge and scroll long headlines left to reveal the full title.
 - Use smaller search and location controls in the sticky fuel price bar on narrow phones.
 - Shrink text on narrow header fuel cards and keep price ranges on one line.
 - Keep the Gasoline 91 and Diesel header cards side by side on narrow screens.
