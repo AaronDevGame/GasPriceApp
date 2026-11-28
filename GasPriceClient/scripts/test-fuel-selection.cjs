@@ -96,7 +96,9 @@ function harness(options = {}) {
     '@/hooks/use-foreground-refresh': { useForegroundRefresh: fn => { foreground = fn; } },
     '@/map/fuel-map': { __esModule: true, default: 'FuelMap' },
   };
-  for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'local-price-board', 'fuel-price-summary', 'dashboard-action', 'fuel-news-headline', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
+  for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action', 'fuel-news-headline', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
+  overrides['@/components/fuel-price-summary'] = { ...compile('components/fuel-price-summary', overrides),
+    PriceGrid: 'PriceGrid', RecentPriceUpdates: 'RecentPriceUpdates' };
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
@@ -108,7 +110,7 @@ function harness(options = {}) {
 }
 (async () => {
   const reload = harness({ initialLocationPending: true });
-  const summary = screen => screen.nodes().find(n => ['DoePriceSummary', 'MapPriceSummary', 'LocalPriceBoard'].includes(n.type));
+  const summary = screen => screen.nodes().find(n => n.type === 'PriceGrid');
   const areaHeading = screen => screen.nodes().find(n => n.props?.accessibilityRole === 'header').props.children;
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
@@ -126,10 +128,11 @@ function harness(options = {}) {
   assert.equal(summary(reload), undefined, 'Unresolved coordinates do not fall back to Manila');
   const imusLocation = { city: 'Imus', province: 'Cavite' };
   reload.fuel.resolvedArea = imusLocation;
-  reload.fuel.doePrices = { ...imusLocation, prices: [reportedPrice] };
+  reload.fuel.doePrices = { ...imusLocation, weekStart: '2026-11-02', weekEnd: '2026-11-08', prices: [reportedPrice] };
   reload.render(); await reload.settle();
   assert.equal(areaHeading(reload), 'Imus');
-  assert.equal(summary(reload).props.report.city, 'Imus', 'Use the report already delivered by the location lookup');
+  assert.equal(summary(reload).props.prices.gasoline91.minPrice, 64, 'Use the report already delivered by the location lookup');
+  assert(reload.nodes().some(n => n.props?.accessibilityLabel === 'DOE reported · Nov 2–Nov 8, pesos per liter'));
   assert.equal(browserCalls(reload).length, 1);
   assert(selection.sameLocation(browserCalls(reload)[0], imusLocation));
   assert(reload.button('Sort:'));
@@ -137,14 +140,15 @@ function harness(options = {}) {
   reload.fuel.doePrices = null;
   reload.fuel.userCoordinates = null;
   reload.render(); await reload.settle();
-  assert.equal(summary(reload).props.prices.cityId, cityId(manila), 'Show cached Manila prices when location access is unavailable');
+  assert.equal(summary(reload).props.prices.gasoline91, cityPrices.gasoline, 'Show cached Manila prices when location access is unavailable');
 
   const comparison = harness({ comparison: { fuel: 'diesel', location: cebu } }); await comparison.settle();
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
   let comparisonOffset;
   scroll.props.ref.current = { scrollTo: ({ y }) => { comparisonOffset = y; } };
-  const [content, companySection] = comparison.nodes().filter(n => n.props?.onLayout);
-  content.props.onLayout({ nativeEvent: { layout: { y: 44 } } });
+  assert.deepEqual(Array.from(scroll.props.stickyHeaderIndices), [1]);
+  const [header, companySection] = comparison.nodes().filter(n => n.props?.onLayout);
+  header.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
   companySection.props.onLayout({ nativeEvent: { layout: { y: 600 } } });
   await comparison.settle();
   assert.equal(comparisonOffset, 644, 'The header shortcut scrolls to the company section below the map');
@@ -166,7 +170,7 @@ function harness(options = {}) {
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
   assert.equal(areaHeading(h), 'Cebu City');
   assert.equal(summary(h).props.prices.gasoline95.maxPrice, 72);
-  assert.equal(summary(h).props.prices.priceKind, 'estimated');
+  assert(h.nodes().some(n => n.props?.accessibilityLabel === 'Estimated, pesos per liter'));
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
   assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading DOE prices…'));

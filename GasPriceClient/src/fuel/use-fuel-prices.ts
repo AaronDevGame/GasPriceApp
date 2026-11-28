@@ -48,7 +48,7 @@ export function useFuelPrices() {
     setHeaderLocation(next.area, local);
     publishLocal(local, ticket);
     setDoePrices(next.doePrices);
-    setLocationNote(local ? `Prices near ${next.area.resolved_area}.` :
+    setLocationNote(local ? '' :
       'No saved prices are available near your location yet.');
   }, [publishLocal, setHeaderLocation]);
 

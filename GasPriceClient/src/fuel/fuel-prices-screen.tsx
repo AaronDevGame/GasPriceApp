@@ -16,14 +16,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
 import { useHeaderComparison } from '@/fuel/header-prices';
-import { LocalPriceBoard } from '@/components/local-price-board';
-import { DoePriceSummary, MapPriceSummary, RecentPriceUpdates } from '@/components/fuel-price-summary';
+import { doeSummaryPrices, PriceGrid, RecentPriceUpdates } from '@/components/fuel-price-summary';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
 import { useLatestNews } from '@/news/use-latest-news';
 import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
+import { cityPriceLabel, reportDate } from '@/map/labels';
 
 const grades = [
   { value: 'DIESEL', label: 'Diesel' },
@@ -73,7 +73,7 @@ export default function FuelPricesScreen() {
   const news = useLatestNews({ refreshOnForeground: false });
   const map = useRef<FuelMapHandle>(null);
   const scroll = useRef<ScrollView>(null);
-  const [contentY, setContentY] = useState(0);
+  const [topHeight, setTopHeight] = useState(0);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
   const { session, loading: authLoading, error: authError, restore } = useAuth();
@@ -191,11 +191,12 @@ export default function FuelPricesScreen() {
     const frame = requestAnimationFrame(() => {
       if (authenticated && comparison.location &&
           (!visibleSelection || !sameLocation(visibleSelection, comparison.location))) choose(comparison.location);
-      scroll.current?.scrollTo({ y: contentY + comparisonY, animated: false });
+      // The sticky bar's height is also the offset needed to keep the heading visible.
+      scroll.current?.scrollTo({ y: topHeight + comparisonY, animated: false });
       setComparison(null);
     });
     return () => cancelAnimationFrame(frame);
-  }, [authenticated, authLoading, choose, comparison, comparisonY, contentY, focused, visibleSelection, setComparison]);
+  }, [authenticated, authLoading, choose, comparison, comparisonY, topHeight, focused, visibleSelection, setComparison]);
 
   const refreshingRef = useRef(false);
   const refresh = async () => {
@@ -220,6 +221,19 @@ export default function FuelPricesScreen() {
   const report = activeDetails?.report;
   const localReport = showingLocal && fuel.doePrices?.prices.length ? fuel.doePrices : null;
   const summaryReport = localReport ?? (report?.prices.length ? report : null);
+  const summaryDates = [summaryReport?.weekStart, summaryReport?.weekEnd].filter(date => date != null).map(reportDate).join('–');
+  const summary = mapPrices ? {
+    prices: { diesel: mapPrices.diesel, gasoline91: mapPrices.gasoline, gasoline95: mapPrices.gasoline95 },
+    label: cityPriceLabel(mapPrices),
+  } : summaryReport ? {
+    prices: doeSummaryPrices(summaryReport),
+    label: [summaryReport.scope === 'province' || !summaryReport.city ? 'DOE province report' : 'DOE reported', summaryDates].filter(Boolean).join(' · '),
+  } : showLocal ? {
+    prices: showLocal.prices,
+    label: `Estimated · ${new Date(showLocal.dataAsOf).toLocaleDateString('en-PH', {
+      month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
+    })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
+  } : null;
   const rows = report ? companyRows(report.prices, sortByPrice) : [];
   const hasThreeDigitPrice = report?.prices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
@@ -229,72 +243,85 @@ export default function FuelPricesScreen() {
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
-        refreshEnabled={!fuel.busy}>
-        <MobileHeader style={styles.mobileHeader} />
-        <FuelNewsHeadline items={news.items} />
-        <View style={styles.content} onLayout={event => setContentY(event.nativeEvent.layout.y)}>
-          {!authenticated && !authLoading && <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>}
-          {!authenticated && !authLoading && <DashboardAction title="Reconnect" onPress={() => void restore()} />}
-          <>
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <View style={styles.locationHeading}>
-                <ThemedText accessibilityRole="header" style={[styles.sectionTitle, styles.areaTitle]}>
+        refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
+        <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
+          <MobileHeader style={styles.mobileHeader} />
+          <FuelNewsHeadline items={news.items} />
+          {!authenticated && !authLoading && <View style={styles.content}>
+            <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
+            <DashboardAction title="Reconnect" onPress={() => void restore()} />
+          </View>}
+        </View>
+        <ThemedView style={styles.stickyBar}>
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <View style={styles.locationHeading}>
+              <View style={styles.areaHeading}>
+                <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.areaTitle}>
                   {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Local fuel prices' : 'Choose an area'}
                 </ThemedText>
-                <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Choose city or province"
-                    accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
-                    onPress={() => {
-                      if (!showCities && areaDirectory?.error) setDirectory(undefined);
-                      setShowCities(!showCities);
-                    }}
-                    style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: showCities ? theme.text : theme.backgroundSelected, opacity: pressed || !authenticated ? 0.6 : 1 }]}>
-                    <AppIcon name="search" color={theme.text} />
-                  </Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Use my location' : 'Allow location access'}
-                    accessibilityState={{ disabled: fuel.busy || !authenticated }} disabled={fuel.busy || !authenticated}
-                    onPress={() => {
-                      map.current?.clearSelection();
-                      setSelection(null);
-                      setShowCities(false);
-                      void fuel.useLocation();
-                    }}
-                    style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, opacity: pressed || fuel.busy || !authenticated ? 0.6 : 1 }]}>
-                    <AppIcon name="location" color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
-                  </Pressable>
-                </View>
+                {summary && <ThemedText type="small" themeColor="textSecondary" style={styles.summaryLabel}
+                  accessibilityLabel={`${summary.label}, pesos per liter`}>
+                  {summary.label} · ₱/L
+                </ThemedText>}
               </View>
-              {!manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) && <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
-              {showCities && <View style={styles.cityList}>
-                <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
-                  placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-                  style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]} />
-                {locations.slice(0, 30).map(location => <Pressable key={`${location.city}|${location.province}`}
-                  accessibilityRole="button" onPress={() => choose(location)}
-                  style={styles.cityOption}>
-                  <ThemedText>{location.city || location.province}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
-                </Pressable>)}
-                {locations.length > 30 && <ThemedText type="small" themeColor="textSecondary">Showing the first 30 matches. Type to narrow the list.</ThemedText>}
-                {locations.length === 0 && <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
-              </View>}
-              {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
-              {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
-              {mapPrices ? <MapPriceSummary prices={mapPrices} /> : summaryReport ? <DoePriceSummary report={summaryReport} /> :
-                showLocal ? <LocalPriceBoard item={showLocal} /> : (manual || cachedPrices) &&
-                  <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
-            </ThemedView>
-            <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
-              userLocation={deviceLocation}
-              onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
-                map.current?.clearSelection();
-                setSelection(null);
-              }) : undefined}
-              locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
-              onReturnToLocation={() => setSelection(null)}
-              locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
-          </>
+              <View style={styles.actions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Choose city or province"
+                  accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
+                  onPress={() => {
+                    if (!showCities && areaDirectory?.error) setDirectory(undefined);
+                    if (!showCities) scroll.current?.scrollTo({ y: topHeight, animated: false });
+                    setShowCities(!showCities);
+                  }}
+                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: showCities ? theme.text : theme.backgroundSelected, opacity: pressed || !authenticated ? 0.6 : 1 }]}>
+                  <AppIcon name="search" color={theme.text} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Return to my location' : 'Allow location access'}
+                  accessibilityState={{ disabled: fuel.busy || !authenticated }} disabled={fuel.busy || !authenticated}
+                  onPress={() => {
+                    setShowCities(false);
+                    if (map.current?.returnToLocation()) return;
+                    map.current?.clearSelection();
+                    setSelection(null);
+                    void fuel.useLocation();
+                  }}
+                  style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, opacity: pressed || fuel.busy || !authenticated ? 0.6 : 1 }]}>
+                  <AppIcon name="location" color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
+                </Pressable>
+              </View>
+            </View>
+            {summary && <PriceGrid prices={summary.prices} compactBar />}
+          </ThemedView>
+        </ThemedView>
+        <View style={styles.content}>
+          {showCities && <ThemedView type="backgroundElement" style={[styles.card, styles.cityList]}>
+            <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
+              placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
+              style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]} />
+            {locations.slice(0, 30).map(location => <Pressable key={`${location.city}|${location.province}`}
+              accessibilityRole="button" onPress={() => choose(location)}
+              style={styles.cityOption}>
+              <ThemedText>{location.city || location.province}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
+            </Pressable>)}
+            {locations.length > 30 && <ThemedText type="small" themeColor="textSecondary">Showing the first 30 matches. Type to narrow the list.</ThemedText>}
+            {locations.length === 0 && <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
+          </ThemedView>}
+          {!!fuel.locationNote && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
+            <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
+          {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
+          {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
+          {!summary && (manual || cachedPrices) &&
+            <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
+          <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
+            userLocation={deviceLocation}
+            onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
+              map.current?.clearSelection();
+              setSelection(null);
+            }) : undefined}
+            locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
+            onReturnToLocation={() => setSelection(null)}
+            locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
+            initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <ThemedText style={styles.sectionTitle}>{report?.prices.length ? doeCoverageLabel(report) :
               visibleSelection ? doeLocationLabel(visibleSelection) : 'DOE company prices'}</ThemedText>
@@ -348,16 +375,20 @@ export default function FuelPricesScreen() {
 }
 
 const styles = StyleSheet.create({
-  locationHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  page: { flex: 1 }, scroll: { flexGrow: 1, alignItems: 'center' },
-  mobileHeader: { width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
-  content: { width: '100%', maxWidth: 1200, gap: 16, padding: scrollPadding },
+  locationHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  page: { flex: 1 }, scroll: { flexGrow: 1 },
+  mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
+  stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: 8, paddingBottom: 4 },
+  content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 16, paddingHorizontal: scrollPadding, paddingTop: 6, paddingBottom: scrollPadding },
   accent: { color: '#76B4FF' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  card: { padding: 20, borderRadius: 14, gap: 12 },
-  areaTitle: { flex: 1 }, actions: { flexDirection: 'row', gap: 8 },
+  card: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, gap: 2 },
+  areaHeading: { flex: 1, minWidth: 0 },
+  areaTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  summaryLabel: { fontSize: 12, lineHeight: 16 },
+  actions: { flexDirection: 'row', gap: 6 },
   iconButton: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  cityList: { gap: 8 }, search: { borderWidth: 1, borderRadius: 10, padding: 12 },
+  cityList: { gap: 8, paddingVertical: 10 }, search: { borderWidth: 1, borderRadius: 10, padding: 12 },
   cityOption: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#77777733' },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   comparison: { gap: 16 },

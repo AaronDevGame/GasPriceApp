@@ -20,7 +20,7 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
-export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void };
+export type FuelMapHandle = { refresh(): Promise<void>; clearSelection(): void; returnToLocation(): boolean };
 
 export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false }: {
   location?: DoePriceLocation | null;
@@ -72,7 +72,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return request;
   }, [onForegroundRefreshChange]);
   const clearSelection = useCallback(() => setMapSelection(null), []);
-  useImperativeHandle(ref, () => ({ refresh, clearSelection }), [refresh, clearSelection]);
   useEffect(() => {
     mapCache.setSession(authenticated ? String(session?.playerId ?? 'authenticated') : null);
     controller.current?.resetPriceRequests();
@@ -143,6 +142,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const locationPoint: Point | null = locationFocus && (locationFocus.areaBounds ? boundsCenter(locationFocus.areaBounds)
     : [locationFocus.longitude, locationFocus.latitude]);
   const blocked = locationPermission === 'blocked';
+  const returnToLocation = useCallback(() => {
+    if (!canLocate || blocked) return false;
+    setShowLocationNote(false);
+    clearSelection();
+    setZoomCommand(null);
+    setLocationRequest(value => value + 1);
+    onReturnToLocation?.();
+    return true;
+  }, [blocked, canLocate, clearSelection, onReturnToLocation]);
+  useImperativeHandle(ref, () => ({ refresh, clearSelection, returnToLocation }), [refresh, clearSelection, returnToLocation]);
   const showLocationControl = !!snapshot.index && (canLocate || !!onRequestLocation);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
@@ -231,16 +240,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         accessibilityState={{ selected: locationActive, disabled: !canLocate && locationBusy }}
         disabled={!canLocate && locationBusy}
         onPress={() => {
-          if (!canLocate || blocked) {
+          if (!returnToLocation()) {
             setShowLocationNote(true);
             onRequestLocation?.();
-            return;
           }
-          setShowLocationNote(false);
-          clearSelection();
-          setZoomCommand(null);
-          setLocationRequest(value => value + 1);
-          onReturnToLocation?.();
         }}
         style={[styles.locationButton, locationActive && styles.locationButtonActive]}>
         <AppIcon name="location" color={locationActive ? '#76B4FF' : '#9DA9BA'}
