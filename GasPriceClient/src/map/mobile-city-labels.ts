@@ -6,7 +6,7 @@ type ProjectPoint = (point: Point) => Point | null;
 export type CityLabelPosition = LabelRectangle & { pin: boolean; leader?: { anchor: Point; length: number; angle: number } };
 export type CityLabelControl = LabelRectangle & { attributionReserve?: true };
 
-export const locationControl = { left: 12, top: 12, width: 116, height: 48, gap: 8 };
+export const locationControl = { left: 12, top: 12, width: 132, height: 48, gap: 8 };
 export const cityCardInset = 8;
 export const cityPinSize = 28;
 export const cityPinDotSize = 12;

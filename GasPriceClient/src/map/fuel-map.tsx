@@ -283,7 +283,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             cityViewDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
           <AppIcon name="location" color={cityViewActive ? locationIconColors.selected : locationIconColors.idle}
             locationState={blocked ? 'blocked' : cityViewActive ? 'active' : 'idle'} />
-          <ThemedText type="smallBold" style={styles.locationButtonText}>City view</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>City view</ThemedText>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="My location"
           accessibilityHint={myLocationDisabled ? 'Available when the map has your location.' : 'Zoom in on your detected position.'}
@@ -293,7 +293,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
           <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
-          <ThemedText type="smallBold" style={styles.locationButtonText}>My location</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My location</ThemedText>
         </Pressable>
       </View>}
       {stationPricing && stationDetails && viewport && viewport.zoom >= stationPriceZoom &&
@@ -331,8 +331,8 @@ const styles = StyleSheet.create({
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
   locationButton: { width: locationControl.width, height: locationControl.height, flexDirection: 'row', gap: 6,
-    borderRadius: 12, borderWidth: 1, borderColor: '#495569', alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
-  locationButtonText: { color: '#F0F4FA' },
+    borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', backgroundColor: '#1A2029' },
+  locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
   locationButtonActive: { borderColor: '#76B4FF' },
   locationButtonDisabled: { opacity: 0.6 },
   locationButtonPressed: { backgroundColor: '#29384A' },
