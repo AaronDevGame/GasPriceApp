@@ -14,15 +14,21 @@ function asOf(value: string) {
 function PriceGrid({ prices, showUnit = true }: { prices: Prices; showUnit?: boolean }) {
   const [width, setWidth] = useState(0);
   const compact = width < 360;
+  const gap = compact ? 8 : 12;
+  const columnWidth = (width - 2 * gap) / 3;
   const amountSize = width < 280 ? 16 : compact ? 20 : 24;
-  return <View style={[styles.prices, compact && styles.pricesCompact]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+  return <View style={[styles.prices, { gap }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     {(['diesel', 'gasoline91', 'gasoline95'] as const).map((key, index) => {
       const formatted = formatPrice(prices[key]);
-      const stackedRange = width < 600 && formatted.includes('–');
-      const fontSize = stackedRange && compact ? (width < 280 ? 14 : 16) : amountSize;
+      const isRange = formatted.includes('–');
+      // Reserve up to 0.65 em per character for the tabular price text.
+      const fontSize = isRange && columnWidth > 0
+        ? Math.min(amountSize, Math.floor(columnWidth / (formatted.length * 0.65)))
+        : amountSize;
       return <View key={key} style={styles.price}>
         <ThemedText type="small" themeColor="textSecondary" style={[compact && styles.priceCaptionCompact, width < 280 && styles.priceLabelNarrow]}>{['Diesel', 'Gasoline 91', 'Gasoline 95'][index]}</ThemedText>
-        <ThemedText style={[styles.amount, { fontSize, lineHeight: fontSize + 8 }]}>{stackedRange ? formatted.replace('–', '–\n') : formatted}</ThemedText>
+        <ThemedText numberOfLines={isRange ? 1 : undefined} adjustsFontSizeToFit={isRange}
+          style={[styles.amount, { fontSize, lineHeight: fontSize + 8 }]}>{formatted}</ThemedText>
         {showUnit && <ThemedText type="small" themeColor="textSecondary" style={compact && styles.priceCaptionCompact}>per liter</ThemedText>}
       </View>;
     })}
@@ -68,7 +74,7 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
   </View>;
 }
 const styles = StyleSheet.create({
-  prices: { flexDirection: 'row', gap: 12, marginTop: 8 }, pricesCompact: { gap: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
+  prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
   amount: { fontSize: 24, lineHeight: 32, fontWeight: '700', flexGrow: 1, fontVariant: ['tabular-nums'] },
   card: { padding: 20, borderRadius: 14, gap: 12 }, history: { gap: 12 }, toggle: { minHeight: 44, justifyContent: 'center' },
