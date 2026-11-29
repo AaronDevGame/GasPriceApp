@@ -11,7 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
 import { AppFooter } from '@/components/app-footer';
 import { ThemedView } from '@/components/themed-view';
-import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
+import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoePreviousPrice, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
@@ -55,8 +55,8 @@ function locationSearchRank({ city, province }: DoePriceLocation, query: string)
   return Infinity;
 }
 
-type TablePrice = CompanyPrice & { changePerLiter?: number };
-type PriceRange = Pick<TablePrice, 'minPricePerLiter' | 'maxPricePerLiter' | 'changePerLiter'>;
+type TablePrice = CompanyPrice & { changePerLiter?: number; previousPrice?: DoePreviousPrice };
+type PriceRange = Pick<TablePrice, 'minPricePerLiter' | 'maxPricePerLiter' | 'changePerLiter' | 'previousPrice'>;
 
 function companyRows(prices: TablePrice[], sortByPrice: boolean) {
   const companies = new Map<string, { name: string; prices: Map<string, PriceRange>; lowest: number }>();
@@ -70,6 +70,7 @@ function companyRows(prices: TablePrice[], sortByPrice: boolean) {
       minPricePerLiter: Math.min(previous.minPricePerLiter, price.minPricePerLiter),
       maxPricePerLiter: Math.max(previous.maxPricePerLiter, price.maxPricePerLiter),
       changePerLiter: price.changePerLiter,
+      previousPrice: price.previousPrice,
     });
     company.lowest = Math.min(company.lowest, price.minPricePerLiter);
     companies.set(company.name, company);
@@ -293,7 +294,7 @@ export default function FuelPricesScreen() {
     [mapCompanyPrices, report, confirmed, news.now]);
   const estimateLabel = mapCompanyPrices && mapEstimate ? cityPriceLabel(mapEstimate) :
     fallbackEstimate ? `Estimated · ${reportDate(fallbackEstimate.asOf)}` : null;
-  const tablePrices = mapCompanyPrices?.map(price => ({
+  const tablePrices: TablePrice[] = mapCompanyPrices?.map(price => ({
     ...price, changePerLiter: mapCompanyChange(mapEstimate?.adjustments, price.oilCompany, price.fuelGrade),
   })) ?? fallbackEstimate?.prices ?? report?.prices ?? [];
   const summaryReport = newerCityReport ? report : localReport ?? (report?.prices.length ? report : null);
@@ -314,6 +315,7 @@ export default function FuelPricesScreen() {
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
   const rows = companyRows(tablePrices, sortByPrice);
+  const hasDoeComparison = !estimateLabel && tablePrices.some(price => price.previousPrice);
   const cityReportMatches = report?.city && report.province && report.scope !== 'province' && visibleSelection &&
     sameLocation({ city: report.city, province: report.province }, visibleSelection);
   const stationPriceSource: StationPriceSource | undefined = selectedCity && (mapCompanyPrices || cityReportMatches)
@@ -489,6 +491,9 @@ export default function FuelPricesScreen() {
                 <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
                   `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               </View>
+              {hasDoeComparison && <ThemedText type="small" themeColor="textSecondary">
+                Compared with the previous week’s DOE report
+              </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
                 <ThemedView type="backgroundElement" style={[styles.table, { minWidth: tableMinWidth }]}>
                   <View style={styles.priceRow}>
@@ -509,7 +514,9 @@ export default function FuelPricesScreen() {
                       {grades.map(grade => {
                         const range = company.prices.get(grade.value);
                         const label = range ? companyPriceLabel(range) : '—';
-                        const change = range?.changePerLiter;
+                        const previous = estimateLabel ? undefined : range?.previousPrice;
+                        const change = estimateLabel ? range?.changePerLiter : previous?.changePerLiter ?? undefined;
+                        const previousLabel = previous && change === undefined ? companyPriceLabel(previous) : null;
                         const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
                           `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
                         return <View key={grade.value} style={styles.priceCell}>
@@ -524,6 +531,10 @@ export default function FuelPricesScreen() {
                             accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
                               `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
                             {changeLabel}
+                          </ThemedText>}
+                          {previousLabel && <ThemedText type="small" themeColor="textSecondary" style={styles.price}
+                            accessibilityLabel={`${company.name}, ${grade.label}, previous DOE price ₱${previousLabel} per liter`}>
+                            Was ₱{previousLabel}
                           </ThemedText>}
                         </View>;
                       })}

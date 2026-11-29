@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Show increases, decreases and unchanged prices in the DOE company price table when the previous week has matching data.
 - Offer first-time website visitors a choice between using their location and continuing with City of Manila.
 
 ### Fixed

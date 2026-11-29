@@ -14,11 +14,15 @@ export type FeaturedFuelPrice = {
 export type FeaturedFuelPriceGroup = { name: string; items: FeaturedFuelPrice[] };
 export type FeaturedFuelPriceFeed = { groups: FeaturedFuelPriceGroup[] };
 export type Coordinates = { latitude: number; longitude: number };
+export type DoePreviousPrice = {
+  minPricePerLiter: number; maxPricePerLiter: number; changePerLiter: number | null;
+};
 export type DoeFuelPrice = {
   city: string; province: string; region: string | null; oilCompany: string;
   scope?: 'city' | 'province';
   fuelGrade: string; minPricePerLiter: number; maxPricePerLiter: number;
   weekStart: string; weekEnd: string; sourceUrl: string; fetchedAtUtc: string;
+  previousPrice?: DoePreviousPrice;
 };
 export type DoeFuelPriceFeed = {
   scope?: 'city' | 'province' | null;
