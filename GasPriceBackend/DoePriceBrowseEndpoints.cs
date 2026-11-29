@@ -55,9 +55,26 @@ public static class DoePriceBrowseEndpoints
                 return ApiResults.NotFound("No recent DOE prices were found for that location.",
                     instanceId, ApiRoutes.DoeFuelPricesBrowse);
 
-            var selected = rows.Count == 0 ? null : DoeFuelPriceEndpoints.ToFeed(location, rows);
+            var selected = rows.Count == 0 ? null : DoeFuelPriceEndpoints.ToFeed(location, rows,
+                await ReadPreviousAsync(db, location, rows[0], cancellationToken));
             return ApiResults.Ok(new DoePriceBrowseFeed(locations, selected),
                 "doe_price_browse", instanceId);
         });
+    }
+
+    private static async Task<IReadOnlyDictionary<(string Company, string Grade), DoeFuelPrice>> ReadPreviousAsync(
+        AppDbContext db, ResolvedFuelLocation location, DoeFuelPrice current, CancellationToken cancellationToken)
+    {
+        var provinceKeys = DoeLocationMatcher.ProvinceKeyCandidates(location.Province!);
+        var start = current.WeekStart.AddDays(-7);
+        var rows = await db.DoeFuelPrices.AsNoTracking()
+            .Where(row => provinceKeys.Contains(row.ProvinceKey) &&
+                row.WeekStart == start && row.WeekEnd >= start && row.WeekEnd < current.WeekStart)
+            .ToArrayAsync(cancellationToken);
+        var provinceOnly = DoeLocationMatcher.IsProvincePrice(current);
+        return DoeLocationMatcher.MatchLocation(
+                rows.Where(row => DoeLocationMatcher.IsProvincePrice(row) == provinceOnly),
+                provinceOnly ? null : location.City, location.Province!, location.Region)
+            .ToDictionary(DoeFuelPriceEndpoints.CompanyGrade);
     }
 }

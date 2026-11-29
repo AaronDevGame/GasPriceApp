@@ -105,7 +105,8 @@ public static class DoeFuelPriceEndpoints
     }
 
     public static DoeFuelPriceFeed ToFeed(ResolvedFuelLocation location,
-        IReadOnlyList<DoeFuelPrice> rows) => new(
+        IReadOnlyList<DoeFuelPrice> rows,
+        IReadOnlyDictionary<(string Company, string Grade), DoeFuelPrice>? previous = null) => new(
         location.City, location.Province, location.Region,
         rows.FirstOrDefault()?.WeekStart, rows.FirstOrDefault()?.WeekEnd,
         rows.Select(p => new DoeFuelPriceItem(string.IsNullOrWhiteSpace(p.City) ? p.CityKey : p.City,
@@ -113,6 +114,19 @@ public static class DoeFuelPriceEndpoints
             p.OilCompany, p.FuelGrade, p.MinPricePerLiter, p.MaxPricePerLiter,
             p.WeekStart, p.WeekEnd, p.SourceUrl, p.FetchedAtUtc)
         {
-            MonitoringStart = p.MonitoringStart, MonitoringEnd = p.MonitoringEnd
+            MonitoringStart = p.MonitoringStart, MonitoringEnd = p.MonitoringEnd,
+            PreviousPrice = previous is not null && p.WeekStart == rows[0].WeekStart &&
+                previous.TryGetValue(CompanyGrade(p), out var prior) ? ComparePrices(p, prior) : null
         }).ToArray());
+
+    internal static (string Company, string Grade) CompanyGrade(DoeFuelPrice row) =>
+        (DoeLocationMatcher.Normalize(row.OilCompany), DoeLocationMatcher.Normalize(row.FuelGrade));
+
+    private static DoePreviousPrice ComparePrices(DoeFuelPrice current, DoeFuelPrice previous)
+    {
+        var lowChange = current.MinPricePerLiter - previous.MinPricePerLiter;
+        var highChange = current.MaxPricePerLiter - previous.MaxPricePerLiter;
+        return new(previous.MinPricePerLiter, previous.MaxPricePerLiter,
+            lowChange == highChange ? lowChange : null);
+    }
 }

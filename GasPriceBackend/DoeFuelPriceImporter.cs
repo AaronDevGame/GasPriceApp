@@ -16,9 +16,14 @@ public sealed record DoeFuelPriceItem(
     DateOnly WeekEnd, string SourceUrl, DateTime FetchedAtUtc)
 {
     public string Scope => string.IsNullOrEmpty(City) ? "province" : "city";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DoePreviousPrice? PreviousPrice { get; init; }
     public DateOnly? MonitoringStart { get; init; }
     public DateOnly? MonitoringEnd { get; init; }
 }
+
+public sealed record DoePreviousPrice(
+    decimal MinPricePerLiter, decimal MaxPricePerLiter, decimal? ChangePerLiter);
 
 public sealed record DoeFuelPriceFeed(
     string? City, string? Province, string? Region, DateOnly? WeekStart,

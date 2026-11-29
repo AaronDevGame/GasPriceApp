@@ -70,6 +70,20 @@ internal static class ProvincePriceChecks
             feed.Prices.Single().Scope == "province", "Feed must preserve requested city while labeling price coverage.");
         Check(DoeFuelPriceEndpoints.ToFeed(location, [currentCity]).Scope == "city",
             "Existing city feed coverage remains city-scoped.");
+        var previous = new Dictionary<(string, string), DoeFuelPrice> { [("PETRON", "DIESEL")] = oldCity };
+        DoePreviousPrice? Comparison() => DoeFuelPriceEndpoints.ToFeed(location, [currentCity], previous)
+            .Prices.Single().PreviousPrice;
+        Check(Comparison()?.ChangePerLiter == 1m, "Single-price comparison must return the signed per-liter difference.");
+        oldCity.MaxPricePerLiter = 95.50m;
+        Check(Comparison() is { ChangePerLiter: null, MaxPricePerLiter: 95.50m },
+            "Different endpoint changes must expose the prior range without a uniform delta.");
+        currentCity.MaxPricePerLiter = 96.50m;
+        Check(Comparison()?.ChangePerLiter == 1m, "Equal range-endpoint changes must return one delta.");
+        currentCity.MinPricePerLiter = 95m;
+        currentCity.MaxPricePerLiter = 95.50m;
+        Check(Comparison()?.ChangePerLiter == 0m, "Unchanged prices must return an explicit zero.");
+        previous.Clear();
+        Check(Comparison() is null, "Missing prior prices must omit comparison data.");
         var buildResult = typeof(FuelPriceEndpoints).GetMethod("BuildDoeResult", BindingFlags.NonPublic | BindingFlags.Static)!;
         var result = (JsonElement)buildResult.Invoke(null,
             [new FuelPriceSearchRequest("Boac", "Marinduque", "Mimaropa"), selected, now])!;
