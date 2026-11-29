@@ -452,11 +452,16 @@ function harness(options = {}) {
   assert.equal(blockedLocation.props.accessibilityState.selected, true, 'Denied permission keeps Manila active');
   assert.equal(blockedLocation.props.children[0].props.name, 'map');
   assert.equal(locationButton('Allow location'), undefined, 'A browser denial hides the retry action');
-  const settingsButton = () => locationButton('Location settings').props;
+  const settingsButton = () => locationButton('Location blocked').props;
   assert.equal(settingsButton().disabled, false);
+  assert.equal(settingsButton().accessibilityState.expanded, false);
+  assert.equal(settingsButton().children[1].props.style[1].color, '#9DA9BA', 'The blocked label is muted');
   settingsButton().onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1, 'Settings help never requests another popup');
-  assert(hasText(mapHarness, 'Open your browser’s site settings, set Location to Allow, then reload this page.'));
+  assert.equal(settingsButton().accessibilityState.expanded, true);
+  assert(hasText(mapHarness, 'Allow Location in your browser’s site settings, then reload.'));
+  settingsButton().onPress(); await mapHarness.settle();
+  assert.equal(settingsButton().accessibilityState.expanded, false);
   mapProps.manualLocation = cebu;
   mapSnapshot.viewport = { bounds: index.bbox, zoom: 6, width: 1200, height: 560 };
   mapHarness.render(); await mapHarness.settle();

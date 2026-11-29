@@ -69,7 +69,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null; areaId?: string } | null>(null);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
-  const [showLocationNote, setShowLocationNote] = useState(false);
+  const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
   const [directions, setDirections] = useState<StationDirectionsState | null>(null);
   const directionsRequest = useRef<AbortController | null>(null);
@@ -230,7 +230,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [eligible, hasViewport]);
   const focusLocation = useCallback((mode: 'city' | 'position') => {
     if (!userPoint) return false;
-    setShowLocationNote(false);
+    setLocationHelp(null);
     clearSelection();
     setLocationRequest({ point: userPoint, mode });
     onReturnToLocation?.();
@@ -273,10 +273,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   };
   const web = Platform.OS === 'web';
   const permissionNote = web
-    ? 'Open your browser’s site settings, set Location to Allow, then reload this page.'
+    ? 'Allow Location in your browser’s site settings, then reload.'
     : 'Allow location access in your device settings, then refresh.';
   const needsPermission = !canLocate && !userCoordinates && locationPermission !== 'granted';
-  const positionLabel = blocked ? (web ? 'Location settings' : 'Location blocked') : needsPermission ? 'Allow location' : 'My location';
+  const positionLabel = blocked ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
   const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
@@ -400,14 +400,18 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My city</ThemedText>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={positionLabel}
-          accessibilityHint={blocked ? permissionNote : canLocate ? 'Zoom in on your detected position.'
+          accessibilityHint={blocked ? 'Show how to restore location access.' : canLocate ? 'Zoom in on your detected position.'
             : needsPermission ? 'Ask for access to your location.' : 'Find your current position.'}
-          accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled }}
+          accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled, expanded: blocked ? locationHelp === 'blocked' : undefined }}
           disabled={myLocationDisabled}
           onPress={() => {
             if (myLocationDisabled || focusLocation('position')) return;
-            setShowLocationNote(true);
-            if (!blocked) onRequestLocation?.();
+            if (blocked) {
+              setLocationHelp(current => current === 'blocked' ? null : 'blocked');
+              return;
+            }
+            setLocationHelp('request');
+            onRequestLocation?.();
           }}
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
@@ -415,15 +419,18 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             {myLocationActive && <LocationPulse active={eligible && isAppForeground()} color={locationIconColors.selected} />}
             <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
           </View>
-          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>{positionLabel}</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={[styles.locationButtonText, blocked && styles.locationButtonMuted]}>{positionLabel}</ThemedText>
         </Pressable>
+      </View>}
+      {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
+        <ThemedText type="small" style={styles.locationButtonText} accessibilityLiveRegion="polite">{permissionNote}</ThemedText>
       </View>}
       {selected && stationDetails && (level === 'city' || directions) &&
         <StationPriceDetails station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
-    {!canLocate && showLocationNote && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
-      {blocked ? permissionNote : userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
+    {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+      {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
     <View accessibilityLiveRegion="polite">
       {updatingMap && <View style={styles.loading}>
@@ -456,6 +463,10 @@ const styles = StyleSheet.create({
   locationButton: { minWidth: locationControl.height, height: locationControl.height, flexDirection: 'row', gap: 6,
     borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
   locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
+  locationButtonMuted: { color: locationIconColors.idle },
+  locationHelp: { position: 'absolute', top: locationControl.top + locationControl.height + locationControl.gap,
+    left: locationControl.left, right: locationControl.left, maxWidth: 320, zIndex: 20,
+    backgroundColor: '#1A2029', borderRadius: 12, padding: 10 },
   locationButtonActive: { borderColor: '#76B4FF' },
   locationButtonDisabled: { opacity: 0.6 },
   locationButtonPressed: { backgroundColor: '#29384A' },

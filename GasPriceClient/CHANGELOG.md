@@ -7,7 +7,7 @@
 - Ask first-time website visitors for location through the browser.
 
 ### Fixed
-- Switch from **Allow location** to **Location settings** when the browser reports location access is denied.
+- Switch from **Allow location** to a muted **Location blocked** control with recovery instructions when the browser denies access.
 - Highlight **My city** in the default Manila view and let it recenter without requesting location access.
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.
 - Restore the desktop website’s right-hand scrollbar as an overlay above tab content.
