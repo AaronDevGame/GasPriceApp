@@ -1,7 +1,12 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 public sealed record FuelMapRange(decimal MinPrice, decimal MaxPrice, string Currency = "PHP", string Unit = "liter");
-public sealed record FuelMapCompanyPrice(string OilCompany, string FuelGrade, decimal MinPricePerLiter, decimal MaxPricePerLiter);
+public sealed record FuelMapCompanyPrice(string OilCompany, string FuelGrade, decimal MinPricePerLiter, decimal MaxPricePerLiter)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DoePreviousPrice? PreviousPrice { get; init; }
+}
 public sealed record FuelMapCityPrices(string CityId, string Scope, string Status, string GasolineGrade,
     FuelMapRange? Gasoline, FuelMapRange? Diesel, DateOnly? WeekStart, DateOnly? WeekEnd,
     DateOnly? MonitoringStart, DateOnly? MonitoringEnd, string[] SourceUrls, DateTime? FetchedAtUtc,
@@ -114,8 +119,13 @@ public sealed class FuelMapPriceService(AppDbContext db, FuelMapGeography geogra
                 ReportedGasoline95 = reportedGasoline95,
                 ReportedGasoline = reportedGasoline, ReportedDiesel = reportedDiesel,
                 Adjustments = estimate?.Applied ?? [],
-                EstimatedCompanyPrices = estimate?.Rows.Select(row => new FuelMapCompanyPrice(
-                    row.OilCompany, row.FuelGrade, row.MinPricePerLiter, row.MaxPricePerLiter)).ToArray() ?? []
+                // Estimate preserves the order of the selected DOE rows.
+                EstimatedCompanyPrices = estimate?.Rows.Zip(selected, (row, original) => new FuelMapCompanyPrice(
+                    row.OilCompany, row.FuelGrade, row.MinPricePerLiter, row.MaxPricePerLiter)
+                {
+                    PreviousPrice = new(original.MinPricePerLiter, original.MaxPricePerLiter,
+                        row.MinPricePerLiter - original.MinPricePerLiter)
+                }).ToArray() ?? []
             };
         }).ToArray();
         return new(FuelMapGeography.Version, GasolineGrade, DieselGrade, now,

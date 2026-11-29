@@ -135,10 +135,10 @@ var companyChanges = changes.Select(c => c with { OilCompany = "Fixture" }).Conc
     Change("gasoline", 10, 5, "Other"), Change("gasoline", 17, 2, "Other") }).ToArray();
 var companyFeed = FuelMapPriceService.BuildFeed([imusId], baseline.Append(otherCompanyRow), geo, estimateNow, companyChanges).Items[0];
 Check(companyFeed.Gasoline is { MinPrice: 47, MaxPrice: 66 } &&
-    companyFeed.EstimatedCompanyPrices.Contains(new("Other", "RON 91", 47, 52)) &&
-    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 91", 61, 66)) &&
-    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 95", 67, 71)) &&
-    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "DIESEL", 51, 56)),
+    companyFeed.EstimatedCompanyPrices.Contains(new("Other", "RON 91", 47, 52) { PreviousPrice = new(40, 45, 7) }) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 91", 61, 66) { PreviousPrice = new(60, 65, 1) }) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "RON 95", 67, 71) { PreviousPrice = new(66, 70, 1) }) &&
+    companyFeed.EstimatedCompanyPrices.Contains(new("Fixture", "DIESEL", 51, 56) { PreviousPrice = new(50, 55, 1) }),
     "The city range combines the exact estimates returned for each company and fuel");
 var official = Row("Imus City", "Cavite", min: 62, max: 67);
 official.WeekStart = new(2026, 11, 17); official.WeekEnd = estimateToday;

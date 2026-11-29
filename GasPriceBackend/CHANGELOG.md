@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Include the original DOE price used for each company estimate in the map feed.
 - Include prior-week DOE prices and comparable per-liter changes in the company price browser.
 - Include company-level estimates in the map feed when confirmed adjustments provide enough coverage to estimate city prices.
 
