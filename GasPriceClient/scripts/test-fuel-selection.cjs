@@ -396,7 +396,8 @@ function harness(options = {}) {
   const myLocationIcon = (label = 'My location') => locationButton(label).props.children[0].props.children[1].props;
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
-  assert.equal(locationButton().props.disabled, true, 'My city is disabled when a location request is unavailable');
+  assert.equal(locationButton().props.accessibilityState.selected, true, 'My city is active on the default view');
+  assert.equal(locationButton().props.children[0].props.color, '#76B4FF');
   assert.equal(locationButton('Allow location').props.disabled, true, 'Location needs a request handler');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
   assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
@@ -406,11 +407,14 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   const idleLocation = locationButton();
   assert.equal(idleLocation.props.children[0].props.name, 'map');
-  assert.equal(idleLocation.props.disabled, false, 'My city can request a location');
+  assert.equal(idleLocation.props.disabled, false, 'My city is available after dismissing location');
+  idleLocation.props.onPress();
+  await mapHarness.settle();
+  assert.equal(locationAttempts, 0, 'My city never opens the permission prompt');
   const allowLocation = () => locationButton('Allow location').props;
   assert.equal(allowLocation().accessibilityState.disabled, false);
   assert.equal(myLocationIcon('Allow location').name, 'location-pin');
-  assert.equal(myLocationIcon('Allow location').color, idleLocation.props.children[0].props.color);
+  assert.equal(myLocationIcon('Allow location').color, '#9DA9BA');
   const controls = mapHarness.nodes().find(n => n.props?.children?.[0]?.props?.accessibilityLabel === 'My city');
   const controlsWidth = 208;
   controls.props.onLayout({ nativeEvent: { layout: { width: controlsWidth } } });
@@ -421,16 +425,14 @@ function harness(options = {}) {
   assert.equal(renderer().selected, index.defaultCityId, 'Requesting access keeps Manila visible until a fix');
   mapProps.locationBusy = true;
   mapHarness.render(); await mapHarness.settle();
-  assert.equal(locationButton().props.disabled, true, 'Disable My city while finding the device location');
-  assert.equal(locationButton().props.accessibilityState.disabled, true);
-  assert.equal(allowLocation().style({ pressed: false })[2], locationButton().props.style({ pressed: false })[2],
-    'Both disabled controls use the same appearance');
+  assert.equal(locationButton().props.disabled, false, 'My city remains available while permission is pending');
+  assert.equal(allowLocation().accessibilityState.disabled, true, 'Prevent duplicate permission requests');
   mapProps.locationBusy = false;
   mapProps.locationPermission = 'blocked';
   mapProps.locationNote = 'Enable location in settings.';
   mapHarness.render(); await mapHarness.settle();
   const blockedLocation = locationButton();
-  assert.equal(blockedLocation.props.disabled, true, 'Denied permission disables My city');
+  assert.equal(blockedLocation.props.accessibilityState.selected, true, 'Denied permission keeps Manila active');
   assert.equal(blockedLocation.props.children[0].props.name, 'map');
   const settingsButton = () => locationButton('Location blocked').props;
   assert.equal(settingsButton().disabled, false, 'Blocked permission offers settings help');
@@ -630,6 +632,10 @@ function harness(options = {}) {
   viewport.zoom = hierarchy.zoomForLevel(index, viewport, 'province');
   mapHarness.render(); await mapHarness.settle();
   assert.equal(selectedLevels()[0].props.accessibilityLabel, 'Show provinces', 'Manual zoom-out clears Cities and activates Provinces');
+  locationButton().props.onPress(); await mapHarness.settle();
+  assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'My city recenters the default Manila view');
+  assert.equal(renderer().selected, index.defaultCityId);
+  assert.equal(locationAttempts, 1, 'Only Allow location requested permission');
   metroButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset uses the same camera as startup');
   assert.equal(renderer().selected, index.defaultCityId, 'Metro Manila reset restores the Manila highlight');

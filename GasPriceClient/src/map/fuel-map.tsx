@@ -255,13 +255,22 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
-  const cityCenter = canLocate ? locationFocus?.center : manualArea && boundsCenter(manualArea.bbox);
+  const defaultCityView = !canLocate && !manualArea && !!defaultCityId && selected === defaultCityId;
+  const cityBoundsForControl = manualArea?.bbox ?? metroBounds;
+  const cityCenter = canLocate ? locationFocus?.center : cityBoundsForControl && boundsCenter(cityBoundsForControl);
   const viewportCenter = viewport && boundsCenter(viewport.bounds);
-  const cityViewActive = !!(cityCenter && viewport && viewportCenter && !positionView &&
-    (canLocate ? !browsingOtherArea : selected === manualArea?.id) &&
+  const centeredOnCity = !!(cityCenter && viewport && viewportCenter &&
     Math.abs(cityCenter[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
     Math.abs(cityCenter[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
-  const cityViewDisabled = !canLocate && (manualArea ? !viewport : blocked || !!locationBusy || !onRequestLocation);
+  const cityViewActive = defaultCityView ? !viewport || centeredOnCity : !positionView && centeredOnCity &&
+    (canLocate ? !browsingOtherArea : selected === manualArea?.id);
+  const cityViewDisabled = !canLocate && (manualArea ? !viewport : !defaultCityId);
+  const centerOnMetroManila = () => {
+    if (!snapshot.index || !viewport || !metroBounds) return;
+    openStation(null);
+    setMapSelection({ id: null, targetId });
+    setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, viewport, metroBounds) });
+  };
   const cityPermissionNote = Platform.OS === 'web'
     ? 'Allow Location in your browser’s site settings, then refresh the page.'
     : 'Allow location access in your device settings, then refresh.';
@@ -339,12 +348,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       </Pressable>)}
     </ScrollView>
     {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
-      onPress={() => {
-        if (!snapshot.index || !snapshot.viewport) return;
-        openStation(null);
-        setMapSelection({ id: null, targetId });
-        setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, snapshot.viewport, metroBounds) });
-      }}>
+      onPress={centerOnMetroManila}>
       <ThemedText type="smallBold">Center on Metro Manila</ThemedText>
     </Pressable>}
     {showMapCredits && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCredits }}
@@ -375,7 +379,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
           accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
-            : blocked ? cityPermissionNote : 'Find your location to show your city.'}
+            : 'Return to the default Manila view.'}
           accessibilityState={{ selected: cityViewActive, disabled: cityViewDisabled }}
           disabled={cityViewDisabled}
           onPress={() => {
@@ -387,9 +391,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
                 zoom: fitZoom(manualArea.bbox, viewport.width, viewport.height, 36), animate: true } });
               return;
             }
-            if (cityViewDisabled || manualArea) return;
-            setShowLocationNote(true);
-            onRequestLocation?.();
+            if (!manualArea) centerOnMetroManila();
           }}
           style={({ pressed }) => [styles.locationButton, cityViewActive && styles.locationButtonActive,
             cityViewDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
