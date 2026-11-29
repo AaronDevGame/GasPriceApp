@@ -32,6 +32,7 @@ import { companyFuelGrades as grades, companyPriceLabel } from '@/fuel/company-p
 import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
 
 const scrollPadding = 20;
+const locationWelcomeKey = 'gaspriceapp.location-welcome-seen';
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
 const cityResultLimit = 10;
@@ -109,6 +110,30 @@ export default function FuelPricesScreen() {
   const [showCities, setShowCities] = useState(false);
   const [sortByPrice, setSortByPrice] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [offerLocation, setOfferLocation] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' ||
+      !window.isSecureContext || !window.navigator.geolocation) return;
+    try {
+      setOfferLocation(window.localStorage.getItem(locationWelcomeKey) !== '1');
+    } catch {
+      setOfferLocation(true);
+    }
+  }, []);
+
+  const dismissLocationWelcome = () => {
+    setOfferLocation(false);
+    if (Platform.OS === 'web') {
+      try { window.localStorage.setItem(locationWelcomeKey, '1'); } catch { /* Keep the choice for this visit. */ }
+    }
+  };
+  const requestCityLocation = () => {
+    dismissLocationWelcome();
+    void fuel.useLocation(() => {
+      map.current?.clearSelection();
+      setSelection(null);
+    });
+  };
   const [, updateMapPrices] = useState(0);
   const manual = selection?.session === browseSession ? selection : null;
   const localArea = fuel.localItem?.area ?? fuel.resolvedArea;
@@ -340,6 +365,17 @@ export default function FuelPricesScreen() {
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           <MobileHeader style={styles.mobileHeader} />
+          {offerLocation && authenticated && !fuel.initialLocationPending && fuel.locationPermission === 'prompt' &&
+            <View style={styles.locationWelcome}>
+              <ThemedView type="backgroundElement" style={[styles.card, styles.locationWelcomeCard]}>
+                <ThemedText type="smallBold">See fuel prices near you</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Use your location to find prices in your city.</ThemedText>
+                <View style={styles.locationWelcomeActions}>
+                  <DashboardAction title="Use my location" onPress={requestCityLocation} disabled={fuel.busy} primary />
+                  <DashboardAction title="Continue with Manila" onPress={dismissLocationWelcome} />
+                </View>
+              </ThemedView>
+            </View>}
           <FuelNewsHeadline items={news.items} />
           {!authenticated && !authLoading && <View style={styles.content}>
             <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
@@ -423,10 +459,7 @@ export default function FuelPricesScreen() {
           }}>
             <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
               userLocation={deviceLocation} stationPriceSource={stationPriceSource}
-              onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
-                map.current?.clearSelection();
-                setSelection(null);
-              }) : undefined}
+              onRequestLocation={authenticated ? requestCityLocation : undefined}
               locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
               onReturnToLocation={() => setSelection(null)}
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
@@ -513,6 +546,9 @@ const styles = StyleSheet.create({
   locationHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   page: { flex: 1 }, scroll: { flexGrow: 1 },
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
+  locationWelcome: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingBottom: 8 },
+  locationWelcomeCard: { padding: 12, gap: 6 },
+  locationWelcomeActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: 8, paddingBottom: 4 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 16, paddingHorizontal: scrollPadding, paddingTop: 6, paddingBottom: scrollPadding },
   accent: { color: '#76B4FF' },
