@@ -9,6 +9,7 @@ import { stationBoundary, stationClusterZoom, stationMarkers, type StationMarker
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { hasStationPrices, stationHasCard } from './station-prices';
 import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
+import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -78,6 +79,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
         onAdd() {
           this.root.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
           this.userDot.className = classes.userLocationDot;
+          this.userDot.style.setProperty('--location-pulse-duration', `${LOCATION_PULSE_DURATION_MS}ms`);
           this.userDot.hidden = true;
           this.userDot.setAttribute('role', 'img');
           this.userDot.setAttribute('aria-label', 'Your location');

@@ -12,6 +12,7 @@ import { stationBoundary, stationClusterZoom, stationMarkers } from './stations'
 import { StationPriceCards } from './station-price-cards';
 import { hasStationPrices, stationHasCard } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
+import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapBaseStyle } from './map-style';
@@ -258,19 +259,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     </Marker>;
   });
   const reduceMotion = useReducedMotion();
-  const locationPulse = useSharedValue(0);
-  const showLocationPulse = !!userPosition && active !== false && !reduceMotion;
-  const locationPulseStyle = useAnimatedStyle(() => {
-    const progress = locationPulse.get();
-    return { opacity: 0.45 * (1 - progress), transform: [{ scale: 1 + 1.1 * progress }] };
-  });
-  useEffect(() => {
-    if (!showLocationPulse) return;
-    locationPulse.set(0);
-    locationPulse.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }), -1));
-    return () => cancelAnimation(locationPulse);
-  }, [showLocationPulse, locationPulse]);
-
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
     label.pending && !label.position.pin);
@@ -385,9 +373,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       })}
       {userPosition && <View pointerEvents="none" accessible accessibilityRole="image" accessibilityLabel="Your location"
         style={[styles.userLocationMarker, { left: userPosition[0] - 8, top: userPosition[1] - 8, zIndex: 4 * labels.length + 1 }]}>
-        {showLocationPulse
-          ? <Animated.View style={[styles.userLocationRing, locationPulseStyle]} />
-          : <View style={[styles.userLocationRing, styles.userLocationRingStill]} />}
+        <LocationPulse active={active !== false} showStill />
         <View style={styles.userLocationDot} />
       </View>}
     </View>
@@ -412,9 +398,6 @@ const styles = StyleSheet.create({
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
   userLocationMarker: { position: 'absolute', width: 16, height: 16 },
-  userLocationRing: { position: 'absolute', left: -2, top: -2, width: 20, height: 20,
-    borderRadius: 10, borderWidth: 2, borderColor: '#1a73e8' },
-  userLocationRingStill: { opacity: 0.25 },
   userLocationDot: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: '#1a73e8' },
   cityLeader: { position: 'absolute', height: 2 },
   cityAnchor: { position: 'absolute', left: -2, top: -1, width: 4, height: 4, borderRadius: 2 },

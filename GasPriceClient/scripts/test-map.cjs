@@ -91,6 +91,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === '@/components/themed-text') return { ThemedText: 'Text' };
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
+    if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
     if (spec === '@/fuel/location') return { requestLocation };

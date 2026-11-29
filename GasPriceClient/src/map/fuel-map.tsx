@@ -11,6 +11,7 @@ import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
 import MapRenderer from './map-renderer';
+import { LocationPulse } from './location-pulse';
 import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
@@ -361,7 +362,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           onPress={() => focusLocation('position')}
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
-          <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
+          <View>
+            {myLocationActive && <LocationPulse active={eligible && isAppForeground()} color={locationIconColors.selected} />}
+            <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
+          </View>
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My location</ThemedText>
         </Pressable>
       </View>}

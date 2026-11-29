@@ -1,0 +1,1 @@
+export const LOCATION_PULSE_DURATION_MS = 1000;

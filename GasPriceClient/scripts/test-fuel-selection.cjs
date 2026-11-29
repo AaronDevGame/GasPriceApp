@@ -82,6 +82,7 @@ function harness(options = {}) {
   const components = new Proxy({}, { get: (_, name) => name });
   const overrides = {
     react, 'expo-router': { useIsFocused: () => true },
+    './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './driving-route': { routingConfigured: false },
     '@/fuel/location': { requestLocation: async () => { throw new Error('Unexpected location request'); } },
@@ -320,6 +321,7 @@ function harness(options = {}) {
   await mapHarness.settle();
   const locationButton = (label = 'City view') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;
+  const myLocationIcon = () => myLocation().children[0].props.children[1].props;
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
   assert.equal(locationButton().props.disabled, true, 'City view is disabled when a location request is unavailable');
@@ -334,8 +336,8 @@ function harness(options = {}) {
   assert.equal(idleLocation.props.children[0].props.locationState, 'idle');
   assert.equal(idleLocation.props.disabled, false, 'City view can request a location');
   assert.equal(myLocation().accessibilityState.disabled, true);
-  assert.equal(myLocation().children[0].props.name, 'location-pin');
-  assert.equal(myLocation().children[0].props.color, idleLocation.props.children[0].props.color);
+  assert.equal(myLocationIcon().name, 'location-pin');
+  assert.equal(myLocationIcon().color, idleLocation.props.children[0].props.color);
   const controlsWidth = renderer().locationControlWidth;
   idleLocation.props.onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1);
@@ -437,7 +439,8 @@ function harness(options = {}) {
   const selectedColor = locationButton().props.children[0].props.color;
   assert.equal(myLocation().disabled, false, 'A usable fix enables My location');
   assert.equal(renderer().locationControlWidth, controlsWidth, 'Both controls reserve the same space before and after a fix');
-  assert.equal(myLocation().children[0].props.color, '#9DA9BA');
+  assert.equal(myLocationIcon().color, '#9DA9BA');
+  assert(!mapHarness.nodes().some(node => node.type === 'LocationPulse'));
   myLocation().onPress(); await mapHarness.settle();
   const preciseFocus = camera();
   assert.deepEqual([...preciseFocus.center], devicePoint);
@@ -445,7 +448,8 @@ function harness(options = {}) {
   assert.equal(preciseFocus.areaBounds, undefined);
   assert.deepEqual([...renderer().userPoint], devicePoint);
   assert.equal(myLocation().accessibilityState.selected, true);
-  assert.equal(myLocation().children[0].props.color, selectedColor, 'Both controls share the selected blue');
+  assert.equal(mapHarness.nodes().find(node => node.type === 'LocationPulse')?.props.active, true);
+  assert.equal(myLocationIcon().color, selectedColor, 'Both controls share the selected blue');
   assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
   assert(renderer().stationPricing, 'The highlighted city supports station cards');
   mapProps.location = null;
