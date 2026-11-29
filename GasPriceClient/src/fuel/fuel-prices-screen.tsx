@@ -28,7 +28,7 @@ import { cityPriceLabel, reportDate } from '@/map/labels';
 import { cityStations, type StationMarker } from '@/map/stations';
 import type { CompanyPrice, Point } from '@/map/types';
 import { companyKey, estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
-import { companyFuelGrades as grades, companyPriceLabel } from '@/fuel/company-prices';
+import { companyFuelGrades as grades, companyPriceLabel, describeDoePriceChange } from '@/fuel/company-prices';
 import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
 
 const scrollPadding = 20;
@@ -76,6 +76,27 @@ function companyRows(prices: TablePrice[], sortByPrice: boolean) {
   }
   return [...companies.values()].sort((a, b) =>
     (sortByPrice ? a.lowest - b.lowest : 0) || a.name.localeCompare(b.name));
+}
+
+function DoeChangeDetails({ company, grade, price, previous }: {
+  company: string;
+  grade: string;
+  price: PriceRange;
+  previous: DoePreviousPrice;
+}) {
+  const [showPrevious, setShowPrevious] = useState(false);
+  const change = describeDoePriceChange(price, previous);
+  const prior = companyPriceLabel(previous);
+  return <Pressable accessibilityRole="button"
+    accessibilityLabel={`${company}, ${grade}, ${showPrevious ? `previous DOE price ₱${prior} per liter` : change.description}`}
+    accessibilityHint={showPrevious ? 'Shows the weekly price change.' : 'Shows the previous DOE price.'}
+    onPress={() => setShowPrevious(value => !value)}
+    style={({ pressed }) => [styles.changeButton, pressed && styles.changePressed]}>
+    <ThemedText type="small" themeColor={showPrevious ? 'textSecondary' : change.themeColor}
+      style={[styles.price, styles.changeLink]}>
+      {showPrevious ? `Was ₱${prior}` : change.label}
+    </ThemedText>
+  </Pressable>;
 }
 
 export default function FuelPricesScreen() {
@@ -462,7 +483,7 @@ export default function FuelPricesScreen() {
                   `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               </View>
               {hasDoeComparison && <ThemedText type="small" themeColor="textSecondary">
-                Compared with the previous week’s DOE report
+                Compared with the previous week’s DOE report. Tap a change to see the previous price.
               </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
                 <ThemedView type="backgroundElement" style={[styles.table, { minWidth: tableMinWidth }]}>
@@ -472,43 +493,40 @@ export default function FuelPricesScreen() {
                   </View>
                   {rows.map(company => {
                     const station = stationsByCompany?.get(companyKey(company.name))?.station;
-                    const Row = station ? Pressable : View;
-                    const rowStyle = [styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }];
-                    return <Row key={company.name} {...(station ? {
-                      accessibilityRole: 'button' as const,
-                      accessibilityHint: 'Zooms to the station and opens its price details.',
-                      onPress: () => focusStation(station),
-                      style: ({ pressed }: { pressed: boolean }) => [rowStyle, pressed && { backgroundColor: theme.backgroundSelected }],
-                    } : { style: rowStyle })}>
-                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink]}>{company.name}</ThemedText>
+                    return <View key={company.name}
+                      style={[styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }]}>
+                      {station && <Pressable accessibilityRole="button" accessibilityLabel={company.name}
+                        accessibilityHint="Zooms to the station and opens its price details."
+                        onPress={() => focusStation(station)}
+                        style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: theme.backgroundSelected }]} />}
+                      <ThemedText pointerEvents="none" type="smallBold"
+                        style={[styles.company, station && styles.companyLink]}>{company.name}</ThemedText>
                       {grades.map(grade => {
                         const range = company.prices.get(grade.value);
                         const label = range ? companyPriceLabel(range) : '—';
                         const previous = estimateLabel ? undefined : range?.previousPrice;
-                        const change = estimateLabel ? range?.changePerLiter : previous?.changePerLiter ?? undefined;
-                        const previousLabel = previous && change === undefined ? companyPriceLabel(previous) : null;
+                        const change = estimateLabel ? range?.changePerLiter : undefined;
                         const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
                           `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
-                        return <View key={grade.value} style={styles.priceCell}>
-                          <ThemedText type="small" numberOfLines={1} style={styles.price}
+                        return <View key={grade.value} pointerEvents="box-none" style={styles.priceCell}>
+                          <ThemedText pointerEvents="none" type="small" numberOfLines={1} style={styles.price}
                             accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
                               `${estimateLabel ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
                             {range ? `₱${label}` : label}
                           </ThemedText>
-                          {changeLabel && <ThemedText type="small" numberOfLines={1}
+                          {changeLabel && <ThemedText pointerEvents="none" type="small" numberOfLines={1}
                             themeColor={change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary'}
                             style={styles.price}
                             accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
                               `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
                             {changeLabel}
                           </ThemedText>}
-                          {previousLabel && <ThemedText type="small" themeColor="textSecondary" style={styles.price}
-                            accessibilityLabel={`${company.name}, ${grade.label}, previous DOE price ₱${previousLabel} per liter`}>
-                            Was ₱{previousLabel}
-                          </ThemedText>}
+                          {range && previous && <DoeChangeDetails
+                            key={JSON.stringify([reportKey, report?.weekStart, report?.weekEnd])}
+                            company={company.name} grade={grade.label} price={range} previous={previous} />}
                         </View>;
                       })}
-                    </Row>;
+                    </View>;
                   })}
                 </ThemedView>
               </ScrollView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
@@ -553,5 +571,8 @@ const styles = StyleSheet.create({
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
   companyLink: { color: '#76B4FF', textDecorationLine: 'underline' },
   priceCell: { flex: 1, minWidth: 0 },
+  changeButton: { alignSelf: 'stretch', minHeight: 28, justifyContent: 'center' },
+  changePressed: { opacity: 0.7 },
+  changeLink: { textDecorationLine: 'underline' },
   price: { textAlign: 'right', fontVariant: ['tabular-nums'], fontSize: 12, lineHeight: 18 },
 });

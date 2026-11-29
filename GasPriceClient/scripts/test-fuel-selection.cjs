@@ -51,6 +51,16 @@ fake.cities = [fake.cities[0], { ...fake.cities[0], id: 'duplicate' }];
 assert.equal(selection.mapAreaForLocation(fake, cebu), null, 'Ambiguous names must not choose an arbitrary boundary');
 console.log('PASS geographic matching: city aliases, Metro Manila, provinces, wrong provinces and ambiguous names');
 
+const { describeDoePriceChange } = compile('fuel/company-prices');
+const bounds = (min, max = min) => ({ minPricePerLiter: min, maxPricePerLiter: max });
+assert.equal(describeDoePriceChange(bounds(86.50), bounds(87, 88.50)).label, '↓ ₱0.50–2.00');
+assert.equal(describeDoePriceChange(bounds(87, 89), bounds(86.50)).label, '↑ ₱0.50–2.50');
+assert.equal(describeDoePriceChange(bounds(86, 88), bounds(87, 89)).label, '↓ ₱1.00');
+assert.equal(describeDoePriceChange(bounds(86, 89), bounds(87, 88)).label, 'Low ↓ ₱1.00\nHigh ↑ ₱1.00');
+assert.equal(describeDoePriceChange(bounds(87, 89), bounds(87, 88)).label, 'Low unchanged\nHigh ↑ ₱1.00');
+assert.equal(describeDoePriceChange(bounds(87), bounds(87)).label, 'No change');
+console.log('PASS DOE price comparisons for uniform, ranged, mixed and unchanged prices');
+
 function harness(options = {}) {
   let cursor = 0, dirty = false, tree, foreground;
   const cells = [], pendingEffects = [], calls = [];
@@ -111,9 +121,17 @@ function harness(options = {}) {
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
   const nodes = () => { const out = []; const visit = n => { if (Array.isArray(n)) return n.forEach(visit); if (!n || typeof n !== 'object') return; out.push(n); visit(n.props?.children); }; visit(tree); return out; };
-  const button = text => nodes().find(n => n.type === 'Pressable' && nodesText(n).includes(text));
+  const button = text => nodes().find(n => n.type === 'Pressable' && (nodesText(n).includes(text) || n.props.accessibilityLabel === text));
   const nodesText = n => !n ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(nodesText).join('') : nodesText(n.props?.children);
-  return { settle, nodes, button, calls, fuel, auth, render,
+  const mountChild = node => {
+    const childStart = cells.length;
+    return () => {
+      const previousCursor = cursor;
+      cursor = childStart;
+      try { return node.type(node.props); } finally { cursor = previousCursor; }
+    };
+  };
+  return { settle, nodes, button, calls, fuel, auth, render, mountChild,
     setMapPrice(id, price) { prices.set(id, price); for (const listener of listeners) listener(); }, foreground: () => foreground(), setResponse: fn => { response = fn; } };
 }
 (async () => {
@@ -228,13 +246,23 @@ function harness(options = {}) {
   await imusEstimate.settle();
   assert(hasText(imusEstimate, '↓ ₱4.00'), 'Use the map’s applied adjustment with server-computed company prices');
   const updatedImus = { ...imusReport, weekStart: '2026-11-24', weekEnd: '2026-11-30', prices: [
-    { ...imusReport.prices[0], minPricePerLiter: 82, maxPricePerLiter: 82.5 },
+    { ...imusReport.prices[0], minPricePerLiter: 82, maxPricePerLiter: 82.5,
+      previousPrice: { minPricePerLiter: 83, maxPricePerLiter: 85, changePerLiter: null } },
   ] };
   imusEstimate.setResponse(async () => ({ selected: updatedImus }));
   imusEstimate.foreground(); await imusEstimate.settle();
   assert(imusEstimate.button('Lowest reported price'), 'A new DOE report replaces a cached map estimate');
   assert(hasText(imusEstimate, '₱82.00–82.50'));
   assert(!hasText(imusEstimate, '↓ ₱4.00'));
+  const changeNode = imusEstimate.nodes().find(node => node.props?.previous === updatedImus.prices[0].previousPrice);
+  assert(changeNode, 'DOE price cell includes the previous-price toggle');
+  const renderChange = imusEstimate.mountChild(changeNode);
+  assert.equal(renderChange().props.children.props.children, '↓ ₱1.00–2.50');
+  renderChange().props.onPress();
+  assert.equal(renderChange().props.children.props.children, 'Was ₱83.00–85.00');
+  assert(hasText(imusEstimate, '₱82.00–82.50'), 'Current DOE price remains visible with the previous price');
+  renderChange().props.onPress();
+  assert.equal(renderChange().props.children.props.children, '↓ ₱1.00–2.50');
   assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 82);
   assert.equal(map(imusEstimate).stationPriceSource.label, 'DOE city range');
   assert.equal(map(imusEstimate).stationPriceSource.prices[0].minPricePerLiter, 82);
