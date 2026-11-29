@@ -44,7 +44,7 @@ export type MapSnapshot = {
   prices: ReadonlyMap<string, CityPrices>; pendingPriceIds: ReadonlySet<string>; viewport: Viewport | null;
   loading: boolean; detail: boolean; error: string | null;
 };
-export type LocationFocus = { center: Point; zoom: number; areaBounds?: Bounds };
+export type LocationFocus = { center: Point; zoom: number; areaBounds?: Bounds; animate?: boolean };
 export type ZoomFocus = { zoom: number; center?: Point };
 export type MapRendererProps = {
   metroBounds?: Bounds;

@@ -8,7 +8,7 @@ import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from
 import { stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { hasStationPrices, stationHasCard } from './station-prices';
-import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
+import { cameraBounds, fitZoom, FUEL_CARD_PAN_DURATION_MS, LOCATION_ZOOM_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -291,6 +291,15 @@ export default function MapRenderer(props: MapRendererProps) {
     if (cardPanFrame.current !== null) cancelAnimationFrame(cardPanFrame.current);
     cardPanFrame.current = null;
   }, []);
+  const locationZoomFrame = useRef<number | null>(null);
+  const cancelLocationZoom = useCallback(() => {
+    if (locationZoomFrame.current !== null) cancelAnimationFrame(locationZoomFrame.current);
+    locationZoomFrame.current = null;
+  }, []);
+  const cancelCameraAnimation = useCallback(() => {
+    cancelCardPan();
+    cancelLocationZoom();
+  }, [cancelCardPan, cancelLocationZoom]);
   const focusedBounds = useRef<Bounds | null>(null);
   const focusedZoom = useRef<MapRendererProps['zoomFocus']>(null);
   const focusedLocation = useRef<MapRendererProps['locationFocus']>(null);
@@ -310,6 +319,8 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => { latest.current = props; }, [props]);
   useEffect(() => {
     if (!key || !host.current) return;
+    const element = host.current;
+    element.addEventListener('wheel', cancelLocationZoom, { passive: true });
     let active = true;
     let resize: ResizeObserver | undefined;
     let disposeStations: (() => void) | undefined;
@@ -340,7 +351,7 @@ export default function MapRenderer(props: MapRendererProps) {
       const drawStationCards = createStationCards();
       let pricing: MapRendererProps['stationPricing'];
       const labels = createLabels(instance, label => {
-        cancelCardPan();
+        cancelCameraAnimation();
         const [lng, lat] = label.center;
         const origin = instance.getCenter()?.toJSON();
         if (!origin) {
@@ -443,14 +454,14 @@ export default function MapRenderer(props: MapRendererProps) {
         latest.current.onMove(readViewport());
       }));
       listeners.push(instance.addListener('idle', () => {
-        if (cardPanFrame.current !== null) return;
+        if (cardPanFrame.current !== null || locationZoomFrame.current !== null) return;
         const viewport = readViewport();
         if (viewport) {
           labels.scheduleDraw();
           latest.current.onIdle(viewport);
         }
       }));
-      listeners.push(instance.addListener('dragstart', cancelCardPan));
+      listeners.push(instance.addListener('dragstart', cancelCameraAnimation));
       listeners.push(instance.addListener('zoom_changed', cancelCardPan));
       const updateSize = () => {
         const width = host.current?.clientWidth, height = host.current?.clientHeight;
@@ -468,7 +479,8 @@ export default function MapRenderer(props: MapRendererProps) {
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
     }).catch(() => { if (active) setError(true); });
     return () => {
-      cancelCardPan();
+      element.removeEventListener('wheel', cancelLocationZoom);
+      cancelCameraAnimation();
       active = false; resize?.disconnect(); listeners.forEach(listener => listener.remove());
       disposeStations?.();
       refreshStations.current = null;
@@ -476,36 +488,65 @@ export default function MapRenderer(props: MapRendererProps) {
       map.current = null;
       if (callbacks.gm_authFailure === authFailure) callbacks.gm_authFailure = previousAuthFailure;
     };
-  }, [key, version, retry, cancelCardPan]);
+  }, [key, version, retry, cancelCameraAnimation, cancelCardPan, cancelLocationZoom]);
   useEffect(() => {
     if (!props.focusBounds) { focusedBounds.current = null; return; }
     if (!ready || !map.current || props.active === false || !host.current?.clientWidth || focusedBounds.current === props.focusBounds) return;
-    cancelCardPan();
+    cancelCameraAnimation();
     map.current.fitBounds(literalBounds(props.focusBounds), 36);
     focusedBounds.current = props.focusBounds;
-  }, [ready, props.focusBounds, props.active, cancelCardPan]);
+  }, [ready, props.focusBounds, props.active, cancelCameraAnimation]);
   useEffect(() => {
     const point = props.locationFocus;
-    if (!ready || !map.current || props.active === false || !point || !host.current?.clientWidth || focusedLocation.current === point) return;
-    cancelCardPan();
-    if (point.areaBounds) map.current.fitBounds(literalBounds(point.areaBounds), 36);
-    else {
-      const [lng, lat] = point.center;
-      map.current.moveCamera({ center: { lat, lng }, zoom: point.zoom });
-    }
+    const instance = map.current;
+    const width = host.current?.clientWidth;
+    const height = host.current?.clientHeight;
+    if (!ready || !instance || props.active === false || !point || !width || !height || focusedLocation.current === point) return;
+    cancelCameraAnimation();
     focusedLocation.current = point;
-  }, [ready, props.locationFocus, props.active, cancelCardPan]);
+
+    const [lng, lat] = point.center;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!point.animate && point.areaBounds && !reduceMotion) {
+      instance.fitBounds(literalBounds(point.areaBounds), 36);
+      return;
+    }
+    const zoom = point.areaBounds ? fitZoom(point.areaBounds, width, height, 36) : point.zoom;
+    const origin = instance.getCenter()?.toJSON();
+    const startZoom = instance.getZoom();
+    if (!point.animate || reduceMotion || !origin || startZoom === undefined) {
+      instance.moveCamera({ center: { lat, lng }, zoom });
+      return;
+    }
+    if (origin.lat === lat && origin.lng === lng && startZoom === zoom) return;
+
+    const start = performance.now();
+    const move = (now: number) => {
+      const progress = Math.min(1, (now - start) / LOCATION_ZOOM_DURATION_MS);
+      if (progress === 1) {
+        locationZoomFrame.current = null;
+        instance.moveCamera({ center: { lat, lng }, zoom });
+        return;
+      }
+      const eased = 1 - (1 - progress) ** 3;
+      instance.moveCamera({ center: { lat: origin.lat + (lat - origin.lat) * eased,
+        lng: origin.lng + (lng - origin.lng) * eased }, zoom: startZoom + (zoom - startZoom) * eased });
+      locationZoomFrame.current = requestAnimationFrame(move);
+    };
+    locationZoomFrame.current = requestAnimationFrame(move);
+    return cancelLocationZoom;
+  }, [ready, props.locationFocus, props.active, cancelCameraAnimation, cancelLocationZoom]);
   useEffect(() => {
     const focus = props.zoomFocus;
     if (!ready || !map.current || props.active === false || !focus || !host.current?.clientWidth || focusedZoom.current === focus) return;
-    cancelCardPan();
+    cancelCameraAnimation();
     if (focus.center) map.current.setCenter({ lng: focus.center[0], lat: focus.center[1] });
     map.current.setZoom(focus.zoom);
     focusedZoom.current = focus;
-  }, [ready, props.zoomFocus, props.active, cancelCardPan]);
+  }, [ready, props.zoomFocus, props.active, cancelCameraAnimation]);
   useEffect(() => {
     if (!ready || !map.current || !route || active === false) return;
-    cancelCardPan();
+    cancelCameraAnimation();
     const bounds = new google.maps.LatLngBounds();
     bounds.extend({ lng: route.origin[0], lat: route.origin[1] });
     bounds.extend({ lng: route.destination[0], lat: route.destination[1] });
@@ -519,7 +560,7 @@ export default function MapRenderer(props: MapRendererProps) {
     }));
     map.current.fitBounds(bounds, routePadding);
     return () => lines.forEach(line => line.setMap(null));
-  }, [ready, route, active, cancelCardPan]);
+  }, [ready, route, active, cancelCameraAnimation]);
   useEffect(() => {
     if (!ready || !map.current) return;
     shapes.current = props.snapshot.features.map(feature => {

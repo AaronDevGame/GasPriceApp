@@ -67,7 +67,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [snapshot, setSnapshot] = useState(empty);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
-  const [locationRequest, setLocationRequest] = useState<{ position?: Point }>({});
+  const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
   const [showLocationNote, setShowLocationNote] = useState(false);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
   const [directions, setDirections] = useState<StationDirectionsState | null>(null);
@@ -206,13 +206,15 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     }
   };
   const route: DrivingRoute | undefined = blocked ? undefined : directions?.route;
-  const positionView = !!userPoint && locationRequest.position === userPoint;
+  const requestedLocation = locationRequest?.point === userPoint ? locationRequest : null;
+  const positionView = requestedLocation?.mode === 'position';
   const cityBounds = positionView ? undefined : userArea?.bbox;
   const locationFocus = useMemo((): LocationFocus | null => userPoint && ({
     center: cityBounds ? boundsCenter(cityBounds) : userPoint,
-    zoom: locationRequest.position === userPoint ? 16 : 12,
+    zoom: positionView ? 16 : 12,
     areaBounds: cityBounds,
-  }), [userPoint, locationRequest, cityBounds]);
+    animate: !!requestedLocation,
+  }), [userPoint, requestedLocation, positionView, cityBounds]);
   const viewport = snapshot.viewport;
   const hasViewport = !!viewport;
   useEffect(() => {
@@ -224,7 +226,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!userPoint) return false;
     setShowLocationNote(false);
     clearSelection();
-    setLocationRequest({ position: mode === 'position' ? userPoint : undefined });
+    setLocationRequest({ point: userPoint, mode });
     onReturnToLocation?.();
     return true;
   }, [userPoint, clearSelection, onReturnToLocation]);

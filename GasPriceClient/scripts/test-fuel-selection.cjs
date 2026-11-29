@@ -384,6 +384,7 @@ function harness(options = {}) {
   assert.deepEqual([...renderer().userPoint], devicePoint, 'The blue dot uses the reported coordinates');
   assert.deepEqual([...camera().center], devicePoint);
   assert.equal(camera().zoom, 12, 'A newly granted fix opens at city scale');
+  assert.equal(camera().animate, false, 'The initial fix uses the startup camera behavior');
   assert.equal(camera().areaBounds, undefined, 'Use GPS until the city is resolved');
   const gpsViewport = { bounds: [120.84, 14.38, 121.04, 14.48], zoom: 12, width: 1200, height: 560 };
   mapSnapshot.viewport = gpsViewport;
@@ -418,6 +419,7 @@ function harness(options = {}) {
   assert.equal(camera(), firstFocus, 'Unrelated renders must not recenter a panned map');
   locationButton().props.onPress(); await mapHarness.settle();
   const recenteredCity = camera();
+  assert.equal(recenteredCity.animate, true, 'City view requests an animated camera move');
   assert.notEqual(recenteredCity, firstFocus, 'Recenter works even when the area and coordinates are unchanged');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.notEqual(camera(), recenteredCity);
@@ -445,6 +447,7 @@ function harness(options = {}) {
   const preciseFocus = camera();
   assert.deepEqual([...preciseFocus.center], devicePoint);
   assert.equal(preciseFocus.zoom, 16, 'My location opens street-level zoom');
+  assert.equal(preciseFocus.animate, true, 'My location requests an animated camera move');
   assert.equal(preciseFocus.areaBounds, undefined);
   assert.deepEqual([...renderer().userPoint], devicePoint);
   assert.equal(myLocation().accessibilityState.selected, true);

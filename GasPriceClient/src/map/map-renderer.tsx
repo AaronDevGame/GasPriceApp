@@ -11,7 +11,7 @@ import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from
 import { stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { hasStationPrices, stationHasCard } from './station-prices';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, MAX_ZOOM, polygons, project } from './geometry';
+import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, LOCATION_ZOOM_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -139,16 +139,19 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     });
     return () => cancelAnimationFrame(frame);
   }, [ready, size, focusBounds, active]);
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
     if (!ready || !size.width || active === false || !locationFocus || focusedLocation.current === locationFocus) return;
     const frame = requestAnimationFrame(() => {
       const { center, zoom, areaBounds } = locationFocus;
-      map.current?.setCamera({ center: coordinate(center),
-        zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, 36) : zoom, pitch: 0, heading: 0 });
+      const camera = { center: coordinate(center),
+        zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, 36) : zoom, pitch: 0, heading: 0 };
+      if (locationFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: LOCATION_ZOOM_DURATION_MS });
+      else map.current?.setCamera(camera);
       focusedLocation.current = locationFocus;
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, size, locationFocus, active]);
+  }, [ready, size, locationFocus, active, reduceMotion]);
   useEffect(() => {
     if (!ready || !size.width || active === false || !zoomFocus || focusedZoom.current === zoomFocus) return;
     const frame = requestAnimationFrame(() => {
@@ -258,7 +261,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       </View>
     </Marker>;
   });
-  const reduceMotion = useReducedMotion();
   const shimmerOffset = useSharedValue(-100);
   const showShimmer = active !== false && !reduceMotion && labels.some(label =>
     label.pending && !label.position.pin);
