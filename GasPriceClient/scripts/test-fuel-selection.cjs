@@ -444,7 +444,9 @@ function harness(options = {}) {
   const bacoor = cityId({ city: 'Bacoor', province: 'Cavite' });
   mapHarness.render(); await mapHarness.settle();
   assert.equal(locationButton().props.accessibilityState.selected, true);
-  renderer().onSelect(bacoor); await mapHarness.settle();
+  renderer().onSelect(bacoor, true); await mapHarness.settle();
+  assert.equal(renderer().zoomFocus?.animate, true, 'Tapping a price label animates the camera to its area');
+  assert.deepEqual([...renderer().zoomFocus.center], [...compile('map/geometry').boundsCenter(index.cities.find(city => city.id === bacoor).bbox)]);
   assert.equal(renderer().selected, bacoor, 'Selecting another city overrides the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, false, 'Selecting another city mutes My city');
   assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
@@ -484,9 +486,12 @@ function harness(options = {}) {
   const stationDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails');
   assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
   assert.equal(stationDetails.props.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
-  assert.equal(camera(), preciseFocus, 'Viewing station prices does not move the camera');
-  renderer().onSelect(bacoor); await mapHarness.settle();
+  assert.equal(renderer().zoomFocus, null, 'Viewing a priced cluster keeps the current camera');
   const branch = { id: 'branch', name: 'Flying V Anabu', count: 1, lng: 120.94, lat: 14.43 };
+  renderer().stationPricing.open(branch); await mapHarness.settle();
+  assert.deepEqual([...renderer().zoomFocus.center], [branch.lng, branch.lat]);
+  assert.equal(renderer().zoomFocus.animate, true, 'Tapping an individual station animates the camera');
+  renderer().onSelect(bacoor); await mapHarness.settle();
   const mapHandle = mapProps.ref.current;
   assert.equal(mapHandle.focusStation(branch, bacoor), false, 'Reject a city outside the current company price source');
   assert(mapHandle.focusStation(branch, imus.id));

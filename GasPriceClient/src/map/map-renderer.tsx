@@ -11,7 +11,7 @@ import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from
 import { stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { hasStationPrices, stationHasCard } from './station-prices';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, FUEL_CARD_PAN_DURATION_MS, inBox, intersects, LOCATION_ZOOM_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
+import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -146,7 +146,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       const { center, zoom, areaBounds } = locationFocus;
       const camera = { center: coordinate(center),
         zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, 36) : zoom, pitch: 0, heading: 0 };
-      if (locationFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: LOCATION_ZOOM_DURATION_MS });
+      if (locationFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
       else map.current?.setCamera(camera);
       focusedLocation.current = locationFocus;
     });
@@ -155,11 +155,13 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   useEffect(() => {
     if (!ready || !size.width || active === false || !zoomFocus || focusedZoom.current === zoomFocus) return;
     const frame = requestAnimationFrame(() => {
-      map.current?.setCamera({ zoom: zoomFocus.zoom, ...(zoomFocus.center ? { center: coordinate(zoomFocus.center) } : {}) });
+      const camera = { zoom: zoomFocus.zoom, ...(zoomFocus.center ? { center: coordinate(zoomFocus.center) } : {}) };
+      if (zoomFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
+      else map.current?.setCamera(camera);
       focusedZoom.current = zoomFocus;
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, size, zoomFocus, active]);
+  }, [ready, size, zoomFocus, active, reduceMotion]);
   useEffect(() => {
     if (!route || !routeSegments) { focusedRoute.current = undefined; return; }
     if (!ready || !size.width || active === false || focusedRoute.current === route) return;
@@ -196,9 +198,13 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const priceMode = !!stationPricing && cardStations.length > 0;
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
     if (station.count === 1 || (stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing))) stationPricing?.open(station);
-    else map.current?.animateCamera({ center: { latitude: station.lat, longitude: station.lng },
-      zoom: stationClusterZoom(stationViewport?.zoom ?? 10) });
-  }, [stationPricing, stationViewport?.zoom]);
+    else {
+      const camera = { center: { latitude: station.lat, longitude: station.lng },
+        zoom: stationClusterZoom(stationViewport?.zoom ?? 10) };
+      if (reduceMotion) map.current?.setCamera(camera);
+      else map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
+    }
+  }, [stationPricing, stationViewport?.zoom, reduceMotion]);
   // Native Maps needs one overlay per separate island. Mount only the visible parts.
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
@@ -359,10 +365,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
           }]}><View style={[styles.cityAnchor, { backgroundColor: colors.border }]} /></View>}
           <Pressable accessibilityRole="button" accessibilityLabel={label.accessibilityLabel}
             accessibilityState={{ busy: pending, selected: highlighted }}
-            onPress={() => {
-              map.current?.animateCamera({ center: coordinate(label.center) }, { duration: FUEL_CARD_PAN_DURATION_MS });
-              onSelect(label.id);
-            }}
+            onPress={() => onSelect(label.id, true)}
             style={[!edge && surfaceStyle, { position: 'absolute', left, top, width, height,
               zIndex: mapLabelLayer(position) * labels.length - priority,
               opacity: position.opacity ?? 1 }]}>

@@ -67,7 +67,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [showStationCredit, setShowStationCredit] = useState(true);
   const [snapshot, setSnapshot] = useState(empty);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
-  const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null } | null>(null);
+  const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null; areaId?: string } | null>(null);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
   const [showLocationNote, setShowLocationNote] = useState(false);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
@@ -244,7 +244,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const focusStation = useCallback((station: StationMarker, cityId: string) => {
     if (!snapshot.index || !authenticated || stationPriceSource?.cityId !== cityId) return false;
     setMapSelection({ id: cityId, targetId });
-    setZoomCommand({ location: locationFocus, focus: { center: [station.lng, station.lat], zoom: MAX_ZOOM } });
+    setZoomCommand({ location: locationFocus, focus: { center: [station.lng, station.lat], zoom: MAX_ZOOM, animate: true } });
     openStation(station);
     return true;
   }, [snapshot.index, authenticated, stationPriceSource?.cityId, targetId, locationFocus, openStation]);
@@ -267,19 +267,34 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
+  const openStationFromMap = useCallback((station: StationMarker) => {
+    if (station.count === 1) {
+      setZoomCommand({ location: locationFocus, focus: {
+        center: [station.lng, station.lat], zoom: Math.max(viewport?.zoom ?? 0, 17), animate: true,
+      } });
+    }
+    openStation(station);
+  }, [locationFocus, viewport?.zoom, openStation]);
   const stationPricing = useMemo<StationPricing | undefined>(() => selected
-    ? { source: authenticated ? source : undefined, lookup, open: openStation }
-    : undefined, [selected, authenticated, source, lookup, openStation]);
+    ? { source: authenticated ? source : undefined, lookup, open: openStationFromMap }
+    : undefined, [selected, authenticated, source, lookup, openStationFromMap]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
-  const onSelect = useCallback((id: string) => {
+  const onSelect = useCallback((id: string, zoomToArea = false) => {
     setZoomCommand(null);
     openStation(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
     const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
-    if (!area || !authenticated) return;
+    if (!area) return;
+    if (zoomToArea) {
+      const { width, height } = snapshot.viewport;
+      setZoomCommand({ location: locationFocus, areaId: id, focus: {
+        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, 36), animate: true,
+      } });
+    }
+    if (!authenticated) return;
     const city = !area.id.includes(':') ? area.members[0] : undefined;
     const known = locationForMapArea(area, locations);
     if (city) {
@@ -288,7 +303,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation]);
+  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
@@ -347,7 +362,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     <View style={styles.canvas}>
       {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         stationPricing={stationPricing}
-        focusBounds={canLocate && target?.id === userArea?.id ? undefined : target?.bbox}
+        focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
+          (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
@@ -363,7 +379,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               clearSelection();
               setMapSelection({ id: manualArea.id, targetId });
               setZoomCommand({ location: locationFocus, focus: { center: boundsCenter(manualArea.bbox),
-                zoom: Math.min(MAX_ZOOM, fitZoom(manualArea.bbox, viewport.width, viewport.height, 36)) } });
+                zoom: fitZoom(manualArea.bbox, viewport.width, viewport.height, 36), animate: true } });
               return;
             }
             if (cityViewDisabled || manualArea) return;

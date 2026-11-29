@@ -45,7 +45,7 @@ export type MapSnapshot = {
   loading: boolean; detail: boolean; error: string | null;
 };
 export type LocationFocus = { center: Point; zoom: number; areaBounds?: Bounds; animate?: boolean };
-export type ZoomFocus = { zoom: number; center?: Point };
+export type ZoomFocus = { zoom: number; center?: Point; animate?: boolean };
 export type MapRendererProps = {
   metroBounds?: Bounds;
   locationControlWidth: number;
@@ -55,5 +55,5 @@ export type MapRendererProps = {
   route?: DrivingRoute;
   stationPricing?: StationPricing;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
-  onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string): void;
+  onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string, zoomToArea?: boolean): void;
 };
