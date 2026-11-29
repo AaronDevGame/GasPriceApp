@@ -32,7 +32,6 @@ import { companyFuelGrades as grades, companyPriceLabel } from '@/fuel/company-p
 import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
 
 const scrollPadding = 20;
-const locationWelcomeKey = 'gaspriceapp.location-welcome-seen';
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
 const cityResultLimit = 10;
@@ -111,23 +110,8 @@ export default function FuelPricesScreen() {
   const [showCities, setShowCities] = useState(false);
   const [sortByPrice, setSortByPrice] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [offerLocation, setOfferLocation] = useState(false);
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' ||
-      !window.isSecureContext || !window.navigator.geolocation) return;
-    try {
-      setOfferLocation(window.localStorage.getItem(locationWelcomeKey) !== '1');
-    } catch {
-      setOfferLocation(true);
-    }
-  }, []);
-
-  const dismissLocationWelcome = () => {
-    setOfferLocation(false);
-    if (Platform.OS === 'web') {
-      try { window.localStorage.setItem(locationWelcomeKey, '1'); } catch { /* Keep the choice for this visit. */ }
-    }
-  };
+  const [locationWelcomeDismissed, setLocationWelcomeDismissed] = useState(false);
+  const dismissLocationWelcome = () => setLocationWelcomeDismissed(true);
   const requestCityLocation = () => {
     dismissLocationWelcome();
     void fuel.useLocation(() => {
@@ -367,7 +351,7 @@ export default function FuelPricesScreen() {
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           <MobileHeader style={styles.mobileHeader} />
-          {offerLocation && authenticated && !fuel.initialLocationPending && fuel.locationPermission === 'prompt' &&
+          {!locationWelcomeDismissed && authenticated && !fuel.initialLocationPending && fuel.locationPermission === 'dismissed' &&
             <View style={styles.locationWelcome}>
               <ThemedView type="backgroundElement" style={[styles.card, styles.locationWelcomeCard]}>
                 <ThemedText type="smallBold">See fuel prices near you</ThemedText>

@@ -4,7 +4,7 @@
 
 ### Added
 - Show increases, decreases and unchanged prices in the DOE company price table when the previous week has matching data.
-- Offer first-time website visitors a choice between using their location and continuing with City of Manila.
+- Ask first-time website visitors for location through the browser. Show the inline location reminder only after they dismiss the browser prompt.
 
 ### Fixed
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.

@@ -1,14 +1,36 @@
 import type { Coordinates } from './api';
-import { LocationError, type LocationPermission } from './location-error';
+import { LocationError, type LocationPermission, type LocationRequestMode } from './location-error';
 
-export async function requestLocation(prompt = true, onPermission?: (state: LocationPermission) => void): Promise<Coordinates | null> {
+const startupLocationKey = 'gaspriceapp.location-startup-attempted';
+let startupAttempted = false;
+
+async function browserPermission() {
+  try {
+    return (await navigator.permissions?.query({ name: 'geolocation' }))?.state;
+  } catch {
+    return undefined;
+  }
+}
+
+function claimStartupPrompt() {
+  if (startupAttempted) return false;
+  startupAttempted = true;
+  try {
+    if (localStorage.getItem(startupLocationKey) || localStorage.getItem('gaspriceapp.location-welcome-seen')) return false;
+    localStorage.setItem(startupLocationKey, '1');
+  } catch { /* Remember the attempt in memory when browser storage is unavailable. */ }
+  return true;
+}
+
+export async function requestLocation(prompt: LocationRequestMode = true, onPermission?: (state: LocationPermission) => void): Promise<Coordinates | null> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) throw new LocationError('unsupported');
   if (globalThis.isSecureContext === false) throw new LocationError('insecure');
-  if (!prompt) {
-    // Some browsers cannot query geolocation permission. Wait for a tap in that case.
-    const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => undefined);
-    onPermission?.(permission?.state === 'denied' ? 'blocked' : permission?.state ?? 'prompt');
-    if (permission?.state !== 'granted') return null;
+  let startupPrompt = false;
+  if (prompt !== true) {
+    const permission = await browserPermission();
+    onPermission?.(permission === 'denied' ? 'blocked' : permission ?? 'prompt');
+    startupPrompt = prompt === 'startup' && permission !== 'granted' && permission !== 'denied' && claimStartupPrompt();
+    if (permission !== 'granted' && !startupPrompt) return null;
   }
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
@@ -18,8 +40,11 @@ export async function requestLocation(prompt = true, onPermission?: (state: Loca
       },
       error => {
         if (error.code === error.PERMISSION_DENIED) {
-          onPermission?.('blocked');
-          resolve(null);
+          // Browsers can report a dismissed prompt as PERMISSION_DENIED even when access remains undecided.
+          void browserPermission().then(permission => {
+            onPermission?.(permission === 'prompt' ? (startupPrompt ? 'dismissed' : 'prompt') : 'blocked');
+            resolve(null);
+          });
         }
         else reject(new LocationError(error.code === error.TIMEOUT ? 'timeout' : 'unavailable'));
       },

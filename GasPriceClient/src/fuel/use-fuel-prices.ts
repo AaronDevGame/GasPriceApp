@@ -3,7 +3,7 @@ import { useAuth } from '@/auth/auth-provider';
 import { errorMessage } from '@/auth/http';
 import { getHistory, refreshLocation, type Area, type Coordinates, type DoeFuelPriceFeed, type FeedItem, type PricePoint } from './api';
 import { requestLocation } from './location';
-import { locationErrorMessage, type LocationPermission } from './location-error';
+import { locationErrorMessage, type LocationPermission, type LocationRequestMode } from './location-error';
 import { useSetHeaderLocation } from './header-prices';
 
 export function useFuelPrices() {
@@ -53,8 +53,8 @@ export function useFuelPrices() {
       'No saved prices are available near your location yet.');
   }, [publishLocal, setHeaderLocation]);
 
-  const locate = useCallback(async (ticket: number, prompt: boolean, onLocated?: () => void) => {
-    if (prompt) setLocationNote('Waiting for location permission…');
+  const locate = useCallback(async (ticket: number, prompt: LocationRequestMode, onLocated?: () => void) => {
+    if (prompt === true) setLocationNote('Waiting for location permission…');
     const permission: { state: LocationPermission } = { state: 'prompt' };
     let position: Coordinates | null;
     try {
@@ -122,10 +122,10 @@ export function useFuelPrices() {
     if (!authenticated) return;
     if (checkedPermission.current) return cancel;
     void run(async ticket => {
-      // Give the screen a chance to render before checking for an existing location grant.
+      // Give the screen a chance to render before starting the location check.
       await new Promise(resolve => setTimeout(resolve, 300));
       if (ticket !== version.current) return;
-      await locate(ticket, false);
+      await locate(ticket, 'startup');
       if (ticket !== version.current) return;
       checkedPermission.current = true;
       setInitialLocationPending(false);

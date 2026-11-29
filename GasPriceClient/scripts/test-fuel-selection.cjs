@@ -6,14 +6,14 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '../src');
 const modules = new Map();
 class ApiError extends Error { constructor(status) { super(); this.status = status; } }
-function compile(name, overrides = {}, window) {
+function compile(name, overrides = {}) {
   if (!Object.keys(overrides).length && modules.has(name)) return modules.get(name);
   const exports = {};
   const filename = path.join(root, name + (fs.existsSync(path.join(root, name + '.tsx')) ? '.tsx' : '.ts'));
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
-  vm.runInNewContext(code, { exports, console, URLSearchParams, window, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout,
+  vm.runInNewContext(code, { exports, console, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout,
     requestAnimationFrame: callback => { const frame = {}; queueMicrotask(() => { if (!frame.cancelled) callback(); }); return frame; },
     cancelAnimationFrame: frame => { frame.cancelled = true; },
     require: spec => {
@@ -95,7 +95,7 @@ function harness(options = {}) {
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
       TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1 }),
-      Platform: { OS: options.platform ?? 'web' }, StyleSheet: { create: v => v } },
+      Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
     '@/fuel/api': api, '@/fuel/selection': selection, '@/fuel/use-fuel-prices': { useFuelPrices: () => fuel },
@@ -107,7 +107,7 @@ function harness(options = {}) {
   for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action', 'fuel-news-headline', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
   overrides['@/components/fuel-price-summary'] = { ...compile('components/fuel-price-summary', overrides),
     PriceGrid: 'PriceGrid', RecentPriceUpdates: 'RecentPriceUpdates' };
-  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, options.window).default;
+  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
   const nodes = () => { const out = []; const visit = n => { if (Array.isArray(n)) return n.forEach(visit); if (!n || typeof n !== 'object') return; out.push(n); visit(n.props?.children); }; visit(tree); return out; };
@@ -123,10 +123,7 @@ function harness(options = {}) {
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
   const welcomeAction = (screen, title) => screen.nodes().find(n => n.type === 'DashboardAction' && n.props.title === title)?.props;
-  const storage = new Map();
-  const window = { isSecureContext: true, navigator: { geolocation: {} },
-    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) } };
-  const firstVisit = harness({ window, locationPermission: 'prompt', initialLocationPending: true });
+  const firstVisit = harness({ locationPermission: 'dismissed', initialLocationPending: true });
   await firstVisit.settle();
   assert(!welcomeAction(firstVisit, 'Use my location'));
   firstVisit.fuel.initialLocationPending = false;
@@ -137,21 +134,18 @@ function harness(options = {}) {
   await firstVisit.settle();
   assert(!welcomeAction(firstVisit, 'Use my location'));
   assert(!firstVisit.calls.includes('request location'));
-  const returning = harness({ window, locationPermission: 'prompt' }); await returning.settle();
-  assert(!welcomeAction(returning, 'Use my location'));
-  assert(map(returning).onRequestLocation, 'The map can still request location after skipping');
-  storage.clear();
-  for (const options of [{ locationPermission: 'granted' }, { locationPermission: 'blocked' },
-    { locationPermission: 'prompt', platform: 'ios' }]) {
-    const skipped = harness({ window, ...options }); await skipped.settle();
+  assert.equal(areaHeading(firstVisit), 'Manila');
+  assert(map(firstVisit).onRequestLocation, 'The map can still request location after skipping');
+  for (const locationPermission of ['granted', 'blocked', 'prompt']) {
+    const skipped = harness({ locationPermission }); await skipped.settle();
     assert(!welcomeAction(skipped, 'Use my location'));
   }
-  const accepting = harness({ window, locationPermission: 'prompt' }); await accepting.settle();
+  const accepting = harness({ locationPermission: 'dismissed' }); await accepting.settle();
   welcomeAction(accepting, 'Use my location').onPress();
   await accepting.settle();
   assert.equal(accepting.calls.filter(call => call === 'request location').length, 1);
   assert(!welcomeAction(accepting, 'Use my location'));
-  console.log('PASS web location welcome: first visit, explicit request or skip, browser persistence and permission gating');
+  console.log('PASS web location welcome: dismissed only, explicit retry or continue with Manila');
 
   const browserCalls = screen => screen.calls.filter(call => call === 'default' || typeof call === 'object');
   reload.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila), priceKind: 'doe_reported' });

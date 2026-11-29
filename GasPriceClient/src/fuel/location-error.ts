@@ -1,4 +1,5 @@
-export type LocationPermission = 'prompt' | 'granted' | 'blocked';
+export type LocationRequestMode = boolean | 'startup';
+export type LocationPermission = 'prompt' | 'dismissed' | 'granted' | 'blocked';
 
 export class LocationError extends Error {
   constructor(public reason: 'unsupported' | 'insecure' | 'unavailable' | 'timeout') {

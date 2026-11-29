@@ -313,4 +313,38 @@ async function settle(h) {
     await assert.rejects(() => exports.requestLocation(), error => error.reason === reason);
   }
   console.log('PASS browser location grant, denial, positioning failure, timeout and unsupported/insecure environments');
+  for (const outcome of ['dismissed', 'blocked', 'granted']) {
+    const storage = new Map();
+    let state = 'prompt';
+    let requests = 0;
+    const launch = () => {
+      const exports = {};
+      vm.runInNewContext(code, { exports, require: () => granted.load('fuel/location-error'),
+        localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+        navigator: { permissions: { query: async () => ({ state }) }, geolocation: {
+          getCurrentPosition: (success, failure) => {
+            requests++;
+            if (outcome === 'granted') {
+              state = 'granted';
+              success({ coords: { latitude: 10, longitude: 123 } });
+            } else {
+              state = outcome === 'blocked' ? 'denied' : 'prompt';
+              failure({ code: 1, PERMISSION_DENIED: 1 });
+            }
+          },
+        } },
+      });
+      return exports.requestLocation;
+    };
+    const states = [];
+    const position = await launch()('startup', value => states.push(value));
+    assert.equal(requests, 1);
+    assert.equal(states.at(-1), outcome);
+    assert.equal(position?.latitude ?? null, outcome === 'granted' ? 10 : null);
+    const reloadStates = [];
+    await launch()('startup', value => reloadStates.push(value));
+    assert.equal(requests, outcome === 'granted' ? 2 : 1, 'Reload only reads a position with a saved grant');
+    assert.equal(reloadStates.at(-1), outcome === 'dismissed' ? 'prompt' : outcome);
+  }
+  console.log('PASS automatic browser prompt distinguishes dismiss, block and grant and is attempted once across reloads');
 })().catch(error => { console.error(error); process.exitCode = 1; });
