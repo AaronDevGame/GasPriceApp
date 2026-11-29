@@ -16,6 +16,19 @@
   min-height: 0;
 }
 
+.scrollbar {
+  position: absolute;
+  z-index: 1;
+  inset: 4px 3px 4px auto;
+  writing-mode: vertical-lr;
+  direction: ltr;
+  inline-size: calc(100% - 8px);
+  block-size: 14px;
+  margin: 0;
+  accent-color: #76b4ff;
+  cursor: pointer;
+}
+
 .indicator {
   position: absolute;
   top: 0;
