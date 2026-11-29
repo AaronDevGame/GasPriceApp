@@ -8,7 +8,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationBoundary, stationClusterZoom, stationMarkers } from './stations';
+import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { hasStationPrices, stationHasCard } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
@@ -247,7 +247,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const cityCards = level === 'city' ? labels.filter(({ position }) => !position.atEdge && !position.pin)
     .map(({ position }) => position) : [];
   const stationOverlays = stations.map(station => {
-    if (labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
+    const highlighted = isSelectedStation(station, stationPricing?.selection);
+    if (!highlighted && labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
       return null;
     }
     const { width, height, anchor } = stationPin;
@@ -258,9 +259,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       accessibilityLabel={canOpenPrices ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. View prices`
         : isCluster ? station.count + ' fuel stations. Zoom in' : `${station.name}. View station details`}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
-      onPress={() => onStationPress(station)}>
+      zIndex={highlighted ? 2 : 1} onPress={() => onStationPress(station)}>
       <View style={{ width, height }}>
-        <Image source={stationPinImage(station.count)} style={{ width, height }} />
+        <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
         {isCluster && <View style={styles.stationLabel}>
           <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
         </View>}

@@ -4,7 +4,21 @@ import { stationPin } from './station-pin';
 import type { StationCard } from './station-prices';
 import type { Point, Viewport } from './types';
 
-type Placement = LabelRectangle & { side: number };
+// Connect the nearest card edge to the visible pin, including clamped and diagonal placements.
+function stationCardTail(left: number, top: number, width: number, height: number, pinX: number, pinY: number) {
+  const x = Math.max(left + 8, Math.min(pinX, left + width - 8));
+  const y = Math.max(top + 8, Math.min(pinY, top + height - 8));
+  const startX = pinX < left ? left : pinX > left + width ? left + width : x;
+  const startY = pinY < top ? top : pinY > top + height ? top + height : y;
+  const dx = pinX - startX;
+  const dy = pinY - startY;
+  const distance = Math.hypot(dx, dy);
+  const length = Math.max(4, distance - (dy < 0 ? 17 : 10));
+  return { x: startX - left + dx / distance * length / 2,
+    y: startY - top + dy / distance * length / 2, length, angle: Math.atan2(dy, dx) };
+}
+
+type Placement = LabelRectangle & { side: number; tail: { x: number; y: number; length: number; angle: number } };
 
 export function placeStationCards(cards: readonly StationCard[], viewport: Pick<Viewport, 'width' | 'height'>,
   projectPoint: (point: Point) => Point | null, userPosition: Point | null | undefined, locationControlWidth: number,
@@ -25,8 +39,8 @@ export function placeStationCards(cards: readonly StationCard[], viewport: Pick<
     const { width: w, height: h } = card;
     const horizontal = stationPin.width / 2 + w / 2 + 4;
     const vertical = y - stationPin.anchor.y + stationPin.height / 2;
-    const above = y - stationPin.anchor.y - h / 2 - 4;
-    const below = y + h / 2 + 6;
+    const above = y - stationPin.anchor.y - h / 2 - 8;
+    const below = y + h / 2 + 8;
     const candidates = [[x, above], [x, below], [x + horizontal, vertical], [x - horizontal, vertical],
       [x + horizontal, above], [x - horizontal, above], [x + horizontal, below], [x - horizontal, below]];
     const preferred = previous?.get(card.station.id)?.side;
@@ -41,7 +55,7 @@ export function placeStationCards(cards: readonly StationCard[], viewport: Pick<
       if (left < 4 || top < 4 || left + w > width - 4 || top + h > height - 4 ||
         obstacles.some(other => Math.abs(position.x - other.x) < (w + other.width) / 2 + 4 &&
           Math.abs(position.y - other.y) < (h + other.height) / 2 + 4)) continue;
-      placed.set(card.station.id, position);
+      placed.set(card.station.id, { ...position, tail: stationCardTail(left, top, w, h, x, vertical) });
       obstacles.push(position);
       break;
     }

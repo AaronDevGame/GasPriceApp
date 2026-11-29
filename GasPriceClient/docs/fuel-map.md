@@ -102,7 +102,7 @@ The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes
 
 In the company prices table, tap a company with a mapped station in the selected city to zoom to its nearest matching station and open its price details. The app measures distance from your location when it is inside the city and from the city’s map label otherwise.
 
-In station details, **Get directions** requests a passenger-car route, draws it on the map, and shows its length in meters and estimated drive time. It uses the app's reported position or requests foreground location when needed. On that tap, the client sends the starting position and station coordinates to [Geoapify Routing](https://apidocs.geoapify.com/docs/routing/). **Open in Google Maps** hands off to Google Maps for driving directions.
+In station details, **Get directions** requests a passenger-car route, draws it on the map, and shows its length in meters and estimated drive time. It uses the app's reported position or requests foreground location when needed. On that tap, the client sends the starting position and station coordinates to [Geoapify Routing](https://apidocs.geoapify.com/docs/routing/). **Google Maps**, **Waze**, and **Apple Maps** open the station in an external navigation app. Apple Maps is available on iOS.
 
 Set `EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY` in the Expo build environment for web, iOS, and Android, or in the ignored `.env.local` for development. Use a dedicated Geoapify key with the restrictions and quota appropriate for a client-visible key. Restart Metro or rebuild the web bundle after setting it. The Google Maps link works even when in-app routing is unavailable.
 

@@ -292,8 +292,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     openStation(station);
   }, [locationFocus, viewport?.zoom, openStation]);
   const stationPricing = useMemo<StationPricing | undefined>(() => selected
-    ? { source: authenticated ? source : undefined, lookup, open: openStationFromMap }
-    : undefined, [selected, authenticated, source, lookup, openStationFromMap]);
+    ? { source: authenticated ? source : undefined, lookup, selection: stationDetails, open: openStationFromMap }
+    : undefined, [selected, authenticated, source, lookup, stationDetails, openStationFromMap]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
@@ -437,7 +437,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ThemedText type="small" style={styles.locationButtonText} accessibilityLiveRegion="polite">{permissionNote}</ThemedText>
       </View>}
       {selected && stationDetails && (level === 'city' || directions) &&
-        <StationPriceDetails station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
+        <StationPriceDetails key={stationDetails.id} station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
     {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">

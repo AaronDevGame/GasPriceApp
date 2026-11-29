@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
-import { stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
+import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { hasStationPrices, stationHasCard } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
@@ -367,17 +367,17 @@ export default function MapRenderer(props: MapRendererProps) {
         styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
-      const markers = new Map<string, { marker: google.maps.Marker; station: StationMarker }>();
+      const markers = new Map<string, { marker: google.maps.Marker; station: StationMarker; highlighted: boolean }>();
       const drawStationCards = createStationCards();
       let pricing: MapRendererProps['stationPricing'];
       const labels = createLabels(instance, label => latest.current.onSelect(label.id, true), frame => {
         const stations = updateStations(frame.viewport).filter(stationHasCard);
-        drawStationCards(frame, stations, pricing, latest.current.locationControlWidth);
+        drawStationCards(frame, stations, latest.current.stationPricing, latest.current.locationControlWidth);
         return !!pricing && stations.length > 0;
       }, (frame, cards) => {
-        for (const { marker, station } of markers.values()) {
+        for (const { marker, station, highlighted } of markers.values()) {
           const point = cards.length ? frame.projectPoint([station.lng, station.lat]) : null;
-          const visible = !point || !stationPinOverlaps(point, cards);
+          const visible = highlighted || !point || !stationPinOverlaps(point, cards);
           if (marker.getVisible() !== visible) marker.setVisible(visible);
         }
       });
@@ -389,8 +389,8 @@ export default function MapRenderer(props: MapRendererProps) {
       };
       const updateStations = (viewport: Viewport) => {
         const { snapshot, selected, active, stationPricing } = latest.current;
-        if (cameraFrame.current !== null) return [...markers.values()].map(({ station }) => station);
-        const wanted = active !== false && mapLevel(index, viewport) === 'city'
+        const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
+          : active !== false && mapLevel(index, viewport) === 'city'
           ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
           : [];
         pricing = stationPricing;
@@ -398,13 +398,15 @@ export default function MapRenderer(props: MapRendererProps) {
         for (const station of wanted) {
           remaining.delete(station.id);
           const existing = markers.get(station.id);
-          if (existing?.station === station) continue;
+          const highlighted = isSelectedStation(station, pricing?.selection);
+          if (existing?.station === station && existing.highlighted === highlighted) continue;
           const { width, height, anchor } = stationPin;
           const options: google.maps.MarkerOptions = {
             position: { lat: station.lat, lng: station.lng },
+            zIndex: highlighted ? 2 : 1,
             title: station.count > 1 ? station.count + ' fuel stations' : station.name,
             icon: {
-              url: Asset.fromModule(stationPinImage(station.count)).uri,
+              url: Asset.fromModule(stationPinImage(station.count, highlighted)).uri,
               scaledSize: new google.maps.Size(width, height),
               anchor: new google.maps.Point(anchor.x, anchor.y),
               labelOrigin: new google.maps.Point(stationPinLabel.x, stationPinLabel.y),
@@ -415,11 +417,12 @@ export default function MapRenderer(props: MapRendererProps) {
           };
           if (existing) {
             existing.station = station;
+            existing.highlighted = highlighted;
             existing.marker.setOptions(options);
             continue;
           }
           const marker = new google.maps.Marker({ ...options, map: instance });
-          const entry = { marker, station };
+          const entry = { marker, station, highlighted };
           markers.set(station.id, entry);
           marker.addListener('click', () => {
             const current = entry.station;

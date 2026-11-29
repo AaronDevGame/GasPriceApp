@@ -143,3 +143,31 @@ button.stationCard {
   gap: 4px;
   font-variant-numeric: tabular-nums;
 }
+
+.stationTail {
+  position: absolute;
+  height: 8px;
+  background: #8395aa;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  pointer-events: none;
+}
+
+.stationCardSelected {
+  z-index: 1;
+  border-color: #79afff;
+  background: #152d49;
+}
+
+.stationCardSelected .stationTail {
+  background: #79afff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stationCardSelected {
+    animation: station-hop 360ms ease-in-out;
+  }
+}
+
+@keyframes station-hop {
+  50% { translate: 0 -6px; }
+}

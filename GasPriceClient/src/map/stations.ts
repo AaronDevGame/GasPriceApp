@@ -86,3 +86,10 @@ export const stationClusterZoom = (zoom: number) => Math.min(MAX_ZOOM, zoom + 1.
 export function stationDirections(station: Station) {
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + station.lat + ',' + station.lng;
 }
+
+export function isSelectedStation(station: StationMarker, selection?: StationMarker | null) {
+  if (!selection) return false;
+  if (selection.count > 1) return station.id === selection.id;
+  const id = selection.id.replace(/^group:/, '');
+  return station.id.replace(/^group:/, '') === id || !!station.members?.some(member => member.id === id);
+}

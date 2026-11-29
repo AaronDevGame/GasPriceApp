@@ -1176,7 +1176,16 @@ assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to 
 
 // Drive two live projection draws and ensure existing station elements move with the map.
 class Element {
-  constructor(tag) { this.tag = tag; this.children = []; this.style = {}; }
+  constructor(tag) {
+    this.tag = tag;
+    this.children = [];
+    this.style = {};
+    this.attributes = {};
+    const classes = new Set();
+    this.classList = { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
+      contains: name => classes.has(name) };
+  }
+  setAttribute(name, value) { this.attributes[name] = value; }
   appendChild(child) { this.children.push(child); child.parent = this; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
   addEventListener(name, callback) { this[name] = callback; }
@@ -1203,11 +1212,19 @@ assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
 pricedElement.click();
 assert.equal(opened, pricedStation);
-assert.equal(unpricedElement.style.transform, 'translate3d(110px, 124px, 0)');
+assert.equal(unpricedElement.style.transform, 'translate3d(110px, 120px, 0)');
 draw({ ...frame, projectPoint: ([x, y]) => [x + 7, y + 3] }, [namedStation, pricedStation], webPricing, 0);
 assert.equal(rootElement.children[0], unpricedElement, 'Dragging moves the mounted name card');
 assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted price card');
-assert.equal(unpricedElement.style.transform, 'translate3d(117px, 127px, 0)');
+assert.equal(unpricedElement.style.transform, 'translate3d(117px, 123px, 0)');
+const tail = unpricedElement.children.at(-1);
+assert.equal(tail.style.transform, `rotate(${Math.PI / 2}rad)`, 'An above-card tail points down at its pin');
+draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } }, 0);
+assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
+assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
+assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
+draw(frame, [namedStation, pricedStation], webPricing, 0);
+assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
 draw(frame, [], undefined, 0);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 for (const [i, marker] of cityMarkers.entries()) {
