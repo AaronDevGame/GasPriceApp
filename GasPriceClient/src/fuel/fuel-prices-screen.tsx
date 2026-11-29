@@ -86,7 +86,7 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
   grade: string;
   price: PriceRange;
   previous: DoePreviousPrice;
-  fade: { change: FadeStyle; previous: FadeStyle };
+  fade: { change: Record<ReturnType<typeof describeDoePriceChange>['themeColor'], FadeStyle>; previous: FadeStyle };
   reduceMotion: boolean;
   lineHeight: number;
 }) {
@@ -94,7 +94,7 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
   const prior = companyPriceLabel(previous);
   return <View accessible accessibilityLabel={`${company}, ${grade}, ${change.description}. Previous DOE price ₱${prior} per liter.`}
     style={[styles.changeDetails, !reduceMotion && { minHeight: 2 * lineHeight }]}>
-    <Animated.View aria-hidden style={reduceMotion ? undefined : fade.change}>
+    <Animated.View aria-hidden style={reduceMotion ? undefined : fade.change[change.themeColor]}>
       <ThemedText type="small" themeColor={change.themeColor} style={styles.price}>{change.label}</ThemedText>
     </Animated.View>
     <Animated.View aria-hidden style={reduceMotion ? undefined : [styles.previousPrice, fade.previous]}>
@@ -325,10 +325,19 @@ export default function FuelPricesScreen() {
   const hasPriceComparison = tablePrices.some(price => price.previousPrice);
   const reduceMotion = useReducedMotion();
   const historyOpacity = useSharedValue(0);
-  const changeFade = useAnimatedStyle(() => ({
+  const neutralFade = useAnimatedStyle(() => ({
     opacity: 1 - historyOpacity.value,
     transform: [{ translateX: -5 * historyOpacity.value }],
   }));
+  const decreaseFade = useAnimatedStyle(() => ({
+    opacity: 1 - historyOpacity.value,
+    transform: [{ translateY: -5 * historyOpacity.value }],
+  }));
+  const increaseFade = useAnimatedStyle(() => ({
+    opacity: 1 - historyOpacity.value,
+    transform: [{ translateY: 5 * historyOpacity.value }],
+  }));
+  const changeFade = { advicePositive: decreaseFade, priceIncrease: increaseFade, textSecondary: neutralFade };
   const previousFade = useAnimatedStyle(() => ({
     opacity: historyOpacity.value,
     transform: [{ translateX: -5 * (1 - historyOpacity.value) }],
