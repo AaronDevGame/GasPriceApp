@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
@@ -262,8 +262,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     Math.abs(cityCenter[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
     Math.abs(cityCenter[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
   const cityViewDisabled = !canLocate && (manualArea ? !viewport : blocked || !!locationBusy || !onRequestLocation);
-  const cityPermissionNote = 'Enable location access in settings and refresh to find your city.';
-  const myLocationDisabled = !canLocate;
+  const cityPermissionNote = Platform.OS === 'web'
+    ? 'Allow Location in your browser’s site settings, then refresh the page.'
+    : 'Allow location access in your device settings, then refresh.';
+  const needsPermission = !canLocate && !userCoordinates && locationPermission !== 'granted';
+  const positionLabel = blocked ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
+  const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
@@ -392,25 +396,30 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <AppIcon name="map" color={cityViewActive ? locationIconColors.selected : locationIconColors.idle} />
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My city</ThemedText>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="My location"
-          accessibilityHint={myLocationDisabled ? 'Available when the map has your location.' : 'Zoom in on your detected position.'}
+        <Pressable accessibilityRole="button" accessibilityLabel={positionLabel}
+          accessibilityHint={blocked ? cityPermissionNote : canLocate ? 'Zoom in on your detected position.'
+            : needsPermission ? 'Ask for access to your location.' : 'Find your current position.'}
           accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled }}
           disabled={myLocationDisabled}
-          onPress={() => focusLocation('position')}
+          onPress={() => {
+            if (myLocationDisabled || focusLocation('position')) return;
+            setShowLocationNote(true);
+            if (!blocked) onRequestLocation?.();
+          }}
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
           <View>
             {myLocationActive && <LocationPulse active={eligible && isAppForeground()} color={locationIconColors.selected} />}
             <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
           </View>
-          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My location</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>{positionLabel}</ThemedText>
         </Pressable>
       </View>}
       {selected && stationDetails && (level === 'city' || directions) &&
         <StationPriceDetails station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
-    {!canLocate && !manualArea && (blocked || showLocationNote) && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+    {!canLocate && showLocationNote && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
       {blocked ? cityPermissionNote : userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
     <View accessibilityLiveRegion="polite">

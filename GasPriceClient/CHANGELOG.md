@@ -4,7 +4,7 @@
 
 ### Added
 - Show increases, decreases and unchanged prices in the DOE company price table when the previous week has matching data.
-- Ask first-time website visitors for location through the browser. Show the inline location reminder only after they dismiss the browser prompt.
+- Ask first-time website visitors for location through the browser.
 
 ### Fixed
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.
@@ -13,6 +13,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Use the map pin for location access and settings help, with **Allow location**, **Location blocked**, and **My location** labels.
 - Size the My city and My location map buttons to their labels.
 - Keep city search on the fuel price card and show a **Show on map** shortcut after scrolling past the map.
 - Replace the City view crosshair with a My city folded-map button. It returns to the detected city or a manually selected city when GPS is unavailable, and dims after panning away.

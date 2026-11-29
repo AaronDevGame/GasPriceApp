@@ -81,7 +81,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === 'react') return react;
     if (spec === 'expo-router') return { useIsFocused: () => focused };
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-    if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, StyleSheet: { create: v => v },
+    if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, Platform: { OS: 'web' }, StyleSheet: { create: v => v },
       useWindowDimensions: () => ({ width: 400 }) };
     if (spec === '@/auth/auth-provider') return { useAuth: () => ({ session: { state: 'authenticated', playerId } }) };
     if (spec === '@/auth/foreground') return { isAppForeground: () => visible,
