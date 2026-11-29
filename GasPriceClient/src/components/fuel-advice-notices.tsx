@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { Link, usePathname, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/app-icon';
@@ -34,6 +35,23 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     : summary.direction === 'down' ? theme.advicePositive : summary.direction === 'up' ? theme.priceIncrease : theme.textSecondary;
   const arrow = summary.direction === 'down' ? '↓' : summary.direction === 'up' ? '↑' : summary.direction === 'flat' ? '↔' : '';
   const change = summary.direction !== 'none' ? `${arrow} ${summary.amount}`.trim() : null;
+  const reduceMotion = useReducedMotion();
+  const entryOffset = summary.direction === 'down' ? -5 : summary.direction === 'up' ? 5 : 0;
+  const animateChange = active && !reduceMotion && entryOffset !== 0;
+  const progress = useSharedValue(1);
+  const changeAnimation = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: entryOffset * (1 - progress.value) }],
+  }));
+  useEffect(() => {
+    if (!animateChange) return;
+    progress.set(0);
+    progress.set(withRepeat(withSequence(
+      withTiming(1, { duration: 240 }),
+      withDelay(15000, withTiming(0, { duration: 140 })),
+    ), -1));
+    return () => cancelAnimation(progress);
+  }, [animateChange, change, entryOffset, progress]);
   const notice = advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
   const narrow = compact && priceWidth > 0 && priceWidth < 118;
   const headingStyle = compact ? [styles.compactHeadingText, narrow && styles.narrowText] : styles.headingText;
@@ -64,7 +82,9 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
             tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
           <View style={[styles.fuelText, compact && styles.compactFuelText]}>
             <ThemedText type="smallBold" style={headingStyle}>{label}</ThemedText>
-            {change && <ThemedText type="smallBold" style={[headingStyle, { color: changeColor }]}>{change}</ThemedText>}
+            {change && <Animated.View style={animateChange ? changeAnimation : undefined}>
+              <ThemedText type="smallBold" style={[headingStyle, { color: changeColor }]}>{change}</ThemedText>
+            </Animated.View>}
           </View>
         </View>
         {!compact && priceView}

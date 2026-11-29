@@ -15,6 +15,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Animate the change amount on the gasoline and diesel summary cards with a 15-second pause between repeats.
 - Slide price decreases in from above and increases in from below as they fade in.
 - Alternate the adjustment with the original price below each company estimate.
 - Show the range of DOE price changes when both ends move by different amounts. Fade and slide between the change and the previous reported price, marked by a clock.
