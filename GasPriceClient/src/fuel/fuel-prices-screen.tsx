@@ -441,7 +441,6 @@ export default function FuelPricesScreen() {
               <ThemedText>{location.city || location.province}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
             </Pressable>)}
-            {locations.length > cityResultLimit && <ThemedText type="small" themeColor="textSecondary">Type to narrow the list.</ThemedText>}
             {!areaDirectory && <ThemedText type="small" themeColor="textSecondary">Loading locations…</ThemedText>}
             {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
             {areaDirectory?.locations && locations.length === 0 &&
