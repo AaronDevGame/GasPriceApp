@@ -72,9 +72,11 @@ export default function FuelPricesScreen() {
   const map = useRef<FuelMapHandle>(null);
   const scroll = useRef<ScrollView>(null);
   const scrollHeight = useRef(0);
+  const scrollOffset = useRef(0);
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
+  const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
   const { session, loading: authLoading, error: authError, restore } = useAuth();
@@ -283,6 +285,11 @@ export default function FuelPricesScreen() {
     const origin = userPoint && containsFeature(cityBoundary, userPoint) ? userPoint : selectedCity.labelPoint;
     return nearestStationsByCompany(cityStations(cityBoundary, selectedCity.bbox), stationPrices, origin);
   }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
+  const updateMapShortcut = useCallback(() => {
+    const layout = mapLayout.current;
+    setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
+  }, [topHeight]);
+  useEffect(updateMapShortcut, [updateMapShortcut]);
   const focusStation = (station: StationMarker) => {
     if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
     const layout = mapLayout.current;
@@ -299,6 +306,11 @@ export default function FuelPricesScreen() {
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
+        onScroll={event => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+          updateMapShortcut();
+        }}
+        scrollEventThrottle={32}
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
@@ -337,23 +349,14 @@ export default function FuelPricesScreen() {
                     </View>
                   </View>
                 </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={fuel.userCoordinates ? 'Return to local prices' : 'Allow location access'}
-                  accessibilityState={{ disabled: fuel.busy || !authenticated }} disabled={fuel.busy || !authenticated}
+                {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                   onPress={() => {
-                    setShowCities(false);
-                    if (map.current?.returnToLocation()) return;
-                    map.current?.clearSelection();
-                    setSelection(null);
-                    void fuel.useLocation();
+                    const layout = mapLayout.current;
+                    if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
                   }}
-                  style={({ pressed }) => [styles.iconButton, { opacity: pressed || fuel.busy || !authenticated ? 0.6 : 1 }]}>
-                  <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
-                    { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-                    <View style={compactLocationActions && styles.compactIcon}>
-                      <AppIcon name={fuel.userCoordinates ? 'map' : 'location'} color={fuel.userCoordinates ? '#76B4FF' : theme.textSecondary} />
-                    </View>
-                  </View>
-                </Pressable>
+                  style={({ pressed }) => [styles.mapShortcut, { opacity: pressed ? 0.6 : 1 }]}>
+                  <ThemedText type="smallBold" style={styles.accent}>Show on map</ThemedText>
+                </Pressable>}
               </View>
             </View>
             {summary && <PriceGrid prices={summary.prices} compactBar />}
@@ -382,7 +385,10 @@ export default function FuelPricesScreen() {
           {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
           {!summary && (manual || cachedPrices) &&
             <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
-          <View onLayout={event => { mapLayout.current = event.nativeEvent.layout; }}>
+          <View onLayout={event => {
+            mapLayout.current = event.nativeEvent.layout;
+            updateMapShortcut();
+          }}>
             <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
               userLocation={deviceLocation} stationPriceSource={stationPriceSource}
               onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
@@ -486,6 +492,7 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 12, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: 6 },
   compactActions: { gap: 0 },
+  mapShortcut: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   iconFace: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   compactIconFace: { width: 34, height: 34, borderRadius: 9 },

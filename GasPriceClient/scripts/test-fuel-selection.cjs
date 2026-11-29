@@ -201,6 +201,16 @@ function harness(options = {}) {
     async refresh() {},
   };
   await imusEstimate.settle();
+  assert.equal(imusEstimate.button('Show on map'), undefined, 'The card has no map shortcut above the map');
+  imusScroll.props.onScroll({ nativeEvent: { contentOffset: { y: 900 } } });
+  await imusEstimate.settle();
+  imusEstimate.button('Show on map').props.onPress();
+  assert.equal(stationScroll.y, 244, 'The pinned shortcut scrolls back to the top of the map');
+  assert.equal(stationScroll.animated, true);
+  imusScroll.props.onScroll({ nativeEvent: { contentOffset: { y: 244 } } });
+  await imusEstimate.settle();
+  assert.equal(imusEstimate.button('Show on map'), undefined, 'The shortcut hides when the map is back in view');
+  stationScroll = undefined;
   imusEstimate.button('Flying V').props.onPress();
   assert.equal(stationScroll.y, 244, 'Tapping a company scrolls the map into view');
   assert.equal(stationScroll.animated, true);
