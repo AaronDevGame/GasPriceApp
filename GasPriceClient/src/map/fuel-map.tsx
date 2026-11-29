@@ -17,7 +17,7 @@ import { StationPriceDetails, type StationDirectionsState } from './station-pric
 import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import type { Station, StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
-import { boundsCenter, cameraCenter, inBox, MAX_ZOOM } from './geometry';
+import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
@@ -35,8 +35,9 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
   location?: DoePriceLocation | null;
+  manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   stationPriceSource?: StationPriceSource;
@@ -166,6 +167,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return inBox(point, indexBounds) ? point : null;
   }, [blocked, latitude, longitude, indexBounds]);
   const canLocate = !!userPoint;
+  const manualCity = manualLocation?.city;
+  const manualProvince = manualLocation?.province;
+  const manualArea = useMemo(() => snapshot.index && manualCity && manualProvince
+    ? mapAreaForLocation(snapshot.index, { city: manualCity, province: manualProvince }) : null,
+  [snapshot.index, manualCity, manualProvince]);
   const getDirections = async (station: Station) => {
     cancelDirections();
     if (!routingConfigured) {
@@ -249,8 +255,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
-  const cityViewActive = locationActive && !positionView;
-  const cityViewDisabled = !canLocate && (!!locationBusy || !onRequestLocation);
+  const cityCenter = canLocate ? locationFocus?.center : manualArea && boundsCenter(manualArea.bbox);
+  const viewportCenter = viewport && boundsCenter(viewport.bounds);
+  const cityViewActive = !!(cityCenter && viewport && viewportCenter && !positionView &&
+    (canLocate ? !browsingOtherArea : selected === manualArea?.id) &&
+    Math.abs(cityCenter[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
+    Math.abs(cityCenter[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
+  const cityViewDisabled = !canLocate && (manualArea ? !viewport : blocked || !!locationBusy || !onRequestLocation);
+  const cityPermissionNote = 'Enable location access in settings and refresh to find your city.';
   const myLocationDisabled = !canLocate;
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
@@ -340,22 +352,28 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
       {showLocationControl && <View style={styles.locationControls}>
-        <Pressable accessibilityRole="button" accessibilityLabel={blocked ? 'City view, location access blocked' : 'City view'}
-          accessibilityHint={blocked ? 'Show how to allow location access in settings.'
-            : canLocate ? 'Show the whole detected city.' : 'Find your location to show your city.'}
+        <Pressable accessibilityRole="button" accessibilityLabel="My city"
+          accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
+            : blocked ? cityPermissionNote : 'Find your location to show your city.'}
           accessibilityState={{ selected: cityViewActive, disabled: cityViewDisabled }}
           disabled={cityViewDisabled}
           onPress={() => {
-            if (!returnToLocation()) {
-              setShowLocationNote(true);
-              onRequestLocation?.();
+            if (returnToLocation()) return;
+            if (manualArea && viewport) {
+              clearSelection();
+              setMapSelection({ id: manualArea.id, targetId });
+              setZoomCommand({ location: locationFocus, focus: { center: boundsCenter(manualArea.bbox),
+                zoom: Math.min(MAX_ZOOM, fitZoom(manualArea.bbox, viewport.width, viewport.height, 36)) } });
+              return;
             }
+            if (cityViewDisabled || manualArea) return;
+            setShowLocationNote(true);
+            onRequestLocation?.();
           }}
           style={({ pressed }) => [styles.locationButton, cityViewActive && styles.locationButtonActive,
             cityViewDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
-          <AppIcon name="location" color={cityViewActive ? locationIconColors.selected : locationIconColors.idle}
-            locationState={blocked ? 'blocked' : cityViewActive ? 'active' : 'idle'} />
-          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>City view</ThemedText>
+          <AppIcon name="map" color={cityViewActive ? locationIconColors.selected : locationIconColors.idle} />
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My city</ThemedText>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="My location"
           accessibilityHint={myLocationDisabled ? 'Available when the map has your location.' : 'Zoom in on your detected position.'}
@@ -375,8 +393,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <StationPriceDetails station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
-    {showLocationNote && !canLocate && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
-      {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
+    {!canLocate && !manualArea && (blocked || showLocationNote) && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+      {blocked ? cityPermissionNote : userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
     <View accessibilityLiveRegion="polite">
       {updatingMap && <View style={styles.loading}>

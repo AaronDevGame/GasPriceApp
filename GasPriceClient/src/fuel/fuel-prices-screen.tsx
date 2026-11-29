@@ -376,14 +376,14 @@ export default function FuelPricesScreen() {
             {locations.length > 30 && <ThemedText type="small" themeColor="textSecondary">Showing the first 30 matches. Type to narrow the list.</ThemedText>}
             {locations.length === 0 && <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
           </ThemedView>}
-          {!!fuel.locationNote && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
+          {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
           {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
           {!summary && (manual || cachedPrices) &&
             <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
           <View onLayout={event => { mapLayout.current = event.nativeEvent.layout; }}>
-            <FuelMap ref={map} location={mapLocation} userCoordinates={fuel.userCoordinates}
+            <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
               userLocation={deviceLocation} stationPriceSource={stationPriceSource}
               onRequestLocation={authenticated ? () => void fuel.useLocation(() => {
                 map.current?.clearSelection();

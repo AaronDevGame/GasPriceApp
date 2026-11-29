@@ -4,7 +4,7 @@ import type { LocationPermission } from './location-error';
 
 export async function requestLocation(prompt = true, onPermission?: (state: LocationPermission) => void): Promise<Coordinates | null> {
   const permission = await (prompt ? Location.requestForegroundPermissionsAsync() : Location.getForegroundPermissionsAsync());
-  onPermission?.(permission.granted ? 'granted' : permission.canAskAgain ? 'prompt' : 'blocked');
+  onPermission?.(permission.granted ? 'granted' : permission.status === 'undetermined' && permission.canAskAgain ? 'prompt' : 'blocked');
   if (!permission.granted) return null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const position = await Promise.race([

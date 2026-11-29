@@ -76,7 +76,7 @@ export function useFuelPrices() {
       setUserCoordinates(null);
       coordinates.current = undefined;
       setLocationNote(permission.state === 'blocked'
-        ? 'Location access is blocked. Allow location in your browser or device settings, then tap the location icon to retry.'
+        ? 'Location access is blocked. Allow location in your browser or device settings, then refresh.'
         : 'Use your location to see prices near you.');
       return;
     }
@@ -136,6 +136,8 @@ export function useFuelPrices() {
     return run(async ticket => {
       if (coordinates.current) {
         await loadLocal(coordinates.current, ticket);
+      } else if (locationPermission === 'blocked') {
+        await locate(ticket, false);
       }
     });
   };

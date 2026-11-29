@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Replace the City view crosshair with a My city folded-map button. It returns to the detected city or a manually selected city when GPS is unavailable, and dims after panning away.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added
