@@ -2,7 +2,7 @@ import { AppIcon } from '@/components/app-icon';
 import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -34,11 +34,24 @@ import { nearestStationsByCompany, type StationPriceSource } from '@/map/station
 const scrollPadding = 20;
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
+const cityResultLimit = 10;
+const citySearchColors = { selected: '#76B4FF', idle: '#9DA9BA' };
+const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
+const keepSearchOpen = { [outsidePressEvent]: (event: { stopPropagation(): void }) => event.stopPropagation() };
 type BrowseRequest = { promise: Promise<DoePriceBrowseFeed>; expiresAt: number };
 type CompanyReport = { report?: DoePriceBrowseFeed['selected']; error?: string };
 
 function browseKey(location?: DoePriceLocation) {
   return location ? JSON.stringify([location.city, location.province]) : '';
+}
+
+function locationSearchRank({ city, province }: DoePriceLocation, query: string) {
+  const name = (city || province).toLocaleLowerCase();
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.includes(query)) return 2;
+  if (`${city} ${province}`.toLocaleLowerCase().includes(query)) return 3;
+  return Infinity;
 }
 
 type TablePrice = CompanyPrice & { changePerLiter?: number };
@@ -187,11 +200,14 @@ export default function FuelPricesScreen() {
     });
     return () => { active = false; };
   }, [browse, reportKey, reportRetry, saveDetails, visibleSelection]);
-  const choose = useCallback((location: DoePriceLocation, focus: DoePriceLocation | null = location, cityId?: string) => {
-    setSelection({ location, focus, cityId, session: browseSession });
+  const closeCitySearch = useCallback(() => {
     setShowCities(false);
     setSearch('');
-  }, [browseSession]);
+  }, []);
+  const choose = useCallback((location: DoePriceLocation, focus: DoePriceLocation | null = location, cityId?: string) => {
+    setSelection({ location, focus, cityId, session: browseSession });
+    closeCitySearch();
+  }, [browseSession, closeCitySearch]);
   const chooseOnMap = useCallback((location: DoePriceLocation, cityId?: string) => {
     choose(location, mapLocation, cityId);
   }, [choose, mapLocation]);
@@ -229,8 +245,17 @@ export default function FuelPricesScreen() {
   useForegroundRefresh(() => { void refresh(); });
 
   const areaDirectory = directory?.session === browseSession ? directory : undefined;
-  const locations = areaDirectory?.locations?.filter(location =>
-    `${location.city} ${location.province}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [];
+  const directoryLocations = areaDirectory?.locations;
+  const locations = useMemo(() => {
+    if (!showCities || !directoryLocations) return [];
+    const query = search.trim().toLocaleLowerCase();
+    return directoryLocations.map(location => ({
+      location,
+      rank: query ? locationSearchRank(location, query) : visibleSelection && sameLocation(location, visibleSelection) ? 0 : 1,
+    })).filter(result => Number.isFinite(result.rank)).sort((a, b) => a.rank - b.rank ||
+      (a.location.city || a.location.province).localeCompare(b.location.city || b.location.province) ||
+      a.location.province.localeCompare(b.location.province));
+  }, [directoryLocations, search, showCities, visibleSelection]);
   const report = activeDetails?.report;
   const localReport = showingLocal && fuel.doePrices?.prices.length ? fuel.doePrices : null;
   const newerCityReport = report?.city && report.scope !== 'province' &&
@@ -302,7 +327,7 @@ export default function FuelPricesScreen() {
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
-  return <ThemedView style={styles.page}>
+  return <ThemedView style={styles.page} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
@@ -334,18 +359,22 @@ export default function FuelPricesScreen() {
                 </ThemedText>}
               </View>
               <View style={[styles.actions, compactLocationActions && styles.compactActions]}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Choose city or province"
+                <Pressable {...keepSearchOpen} accessibilityRole="button" accessibilityLabel="Choose city or province"
                   accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
                   onPress={() => {
-                    if (!showCities && areaDirectory?.error) setDirectory(undefined);
-                    if (!showCities) scroll.current?.scrollTo({ y: topHeight, animated: false });
-                    setShowCities(!showCities);
+                    if (showCities) {
+                      closeCitySearch();
+                      return;
+                    }
+                    if (areaDirectory?.error) setDirectory(undefined);
+                    scroll.current?.scrollTo({ y: topHeight, animated: false });
+                    setShowCities(true);
                   }}
                   style={({ pressed }) => [styles.iconButton, { opacity: pressed || !authenticated ? 0.6 : 1 }]}>
                   <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
-                    { backgroundColor: theme.background, borderColor: showCities ? theme.text : theme.backgroundSelected }]}>
+                    { backgroundColor: theme.background, borderColor: showCities ? citySearchColors.selected : theme.backgroundSelected }]}>
                     <View style={compactLocationActions && styles.compactIcon}>
-                      <AppIcon name="search" color={theme.text} />
+                      <AppIcon name="search" color={showCities ? citySearchColors.selected : citySearchColors.idle} />
                     </View>
                   </View>
                 </Pressable>
@@ -363,11 +392,11 @@ export default function FuelPricesScreen() {
           </ThemedView>
         </ThemedView>
         <View style={styles.content}>
-          {showCities && <ThemedView type="backgroundElement" style={[styles.card, styles.cityList]}>
+          {showCities && <ThemedView {...keepSearchOpen} type="backgroundElement" style={[styles.card, styles.cityList]}>
             <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
               placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
               style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]} />
-            {locations.slice(0, 30).map(location => <Pressable key={`${location.city}|${location.province}`}
+            {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
               accessibilityRole="button" onPress={() => {
                 map.current?.clearSelection();
                 choose(location);
@@ -376,8 +405,11 @@ export default function FuelPricesScreen() {
               <ThemedText>{location.city || location.province}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
             </Pressable>)}
-            {locations.length > 30 && <ThemedText type="small" themeColor="textSecondary">Showing the first 30 matches. Type to narrow the list.</ThemedText>}
-            {locations.length === 0 && <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
+            {locations.length > cityResultLimit && <ThemedText type="small" themeColor="textSecondary">Type to narrow the list.</ThemedText>}
+            {!areaDirectory && <ThemedText type="small" themeColor="textSecondary">Loading locations…</ThemedText>}
+            {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
+            {areaDirectory?.locations && locations.length === 0 &&
+              <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
           </ThemedView>}
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}

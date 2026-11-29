@@ -303,9 +303,32 @@ function harness(options = {}) {
   for (const grade of ['Diesel', 'Gasoline 91', 'Gasoline 95']) assert(hasText(h, grade));
   assert(h.nodes().some(n => n.props?.accessibilityLabel?.startsWith('Example Oil, Gasoline 91, 64.00')));
 
-  h.setResponse(async location => ({ locations: [cebu, manila], selected: { ...location, prices: [reportedPrice] } }));
-  h.nodes().find(n => n.props?.accessibilityLabel === 'Choose city or province').props.onPress(); await h.settle();
+  const searchLocations = [manila, { city: 'North Cebu', province: 'Cebu' },
+    ...Array.from({ length: 12 }, (_, i) => ({ city: `Area ${i}`, province: 'Cebu' })), cebu];
+  h.setResponse(async location => ({ locations: searchLocations, selected: { ...location, prices: [reportedPrice] } }));
+  const searchButton = () => h.nodes().find(n => n.props?.accessibilityLabel === 'Choose city or province');
+  const searchInput = () => h.nodes().find(n => n.type === 'TextInput');
+  const searchMenu = () => h.nodes().find(n => n.props?.children?.[0] === searchInput() && searchInput());
+  const searchResults = () => searchMenu().props.children[1];
+  const searchIcon = () => h.nodes().find(n => n.props?.name === 'search');
+  assert.equal(searchIcon().props.color, '#9DA9BA');
+  searchButton().props.onPress(); await h.settle();
   assert.equal(browserCalls(h).at(-1), 'default', 'Area search loads its directory on demand');
+  assert.equal(searchIcon().props.color, '#76B4FF');
+  assert.equal(searchResults().length, 10);
+  const resultName = index => searchResults()[index].props.children[0].props.children;
+  assert.equal(resultName(0), 'Cebu City', 'The selected city appears first');
+  searchInput().props.onChangeText('cebu'); await h.settle();
+  assert.equal(resultName(0), 'Cebu City', 'City prefix matches come before province-only matches');
+  assert.equal(resultName(1), 'North Cebu', 'City substring matches come before province-only matches');
+  let stopped = false;
+  searchMenu().props.onPointerDown({ stopPropagation: () => { stopped = true; } });
+  assert(stopped, 'Pointer presses inside the search menu stay inside');
+  h.nodes()[0].props.onPointerDown(); await h.settle();
+  assert.equal(searchInput(), undefined, 'Pressing outside closes the search');
+  assert.equal(searchIcon().props.color, '#9DA9BA');
+  searchButton().props.onPress(); await h.settle();
+  assert.equal(searchInput().props.value, '', 'Reopening starts with a fresh query');
   h.button('Cebu City').props.onPress(); await h.settle();
   assert.equal(map(h).location.city, 'Cebu City', 'Search selection can center the map');
   const beforeRefresh = browserCalls(h).length;
