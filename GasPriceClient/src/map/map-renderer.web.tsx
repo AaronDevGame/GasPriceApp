@@ -329,7 +329,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const [retry, setRetry] = useState(0);
   const key = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY;
   const version = props.snapshot.index!.version;
-  const { route, active } = props;
+  const { route, active, showsTraffic } = props;
   useEffect(() => { if (active === false) cancelCameraAnimation(); }, [active, cancelCameraAnimation]);
   const index = props.snapshot.index!;
   const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
@@ -520,6 +520,11 @@ export default function MapRenderer(props: MapRendererProps) {
     else map.current.setZoom(focus.zoom);
     focusedZoom.current = focus;
   }, [ready, props.zoomFocus, props.active, cancelCameraAnimation, moveCamera]);
+  useEffect(() => {
+    if (!ready || error || !map.current || !showsTraffic) return;
+    const traffic = new google.maps.TrafficLayer({ map: map.current });
+    return () => traffic.setMap(null);
+  }, [ready, error, showsTraffic]);
   useEffect(() => {
     if (!ready || !map.current || !route || active === false) return;
     cancelCameraAnimation();

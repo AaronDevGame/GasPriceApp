@@ -58,12 +58,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const authenticated = session?.state === 'authenticated';
   const focused = useIsFocused();
   const eligible = active && focused;
+  const mapActive = eligible && isAppForeground();
   const eligibility = useRef(eligible);
   const authState = useRef(authenticated);
   const locating = useRef(initialLocationPending);
   const updateActivity = useRef<((visible: boolean) => void) | null>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [showStationCredit, setShowStationCredit] = useState(true);
+  const [trafficEnabled, setTrafficEnabled] = useState(false);
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
@@ -370,11 +372,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
-        stationPricing={stationPricing}
+        stationPricing={stationPricing} showsTraffic={trafficEnabled && hasViewport && mapActive}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
-        active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
+        active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>{waitingForLocation && authenticated ? 'Finding your area…' : 'Loading Philippine map…'}</ThemedText></View>}
       {showLocationControl && <View style={styles.locationControls}
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
@@ -416,10 +418,19 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
           <View>
-            {myLocationActive && <LocationPulse active={eligible && isAppForeground()} color={locationIconColors.selected} />}
+            {myLocationActive && <LocationPulse active={mapActive} color={locationIconColors.selected} />}
             <AppIcon name="location-pin" color={myLocationActive ? locationIconColors.selected : locationIconColors.idle} />
           </View>
           <ThemedText type="smallBold" numberOfLines={1} style={[styles.locationButtonText, blocked && styles.locationButtonMuted]}>{positionLabel}</ThemedText>
+        </Pressable>
+        <Pressable accessibilityRole="switch" accessibilityLabel="Traffic"
+          accessibilityHint="Show current traffic on nearby roads."
+          accessibilityState={{ checked: trafficEnabled, disabled: !hasViewport }} disabled={!hasViewport}
+          onPress={() => setTrafficEnabled(value => !value)}
+          style={({ pressed }) => [styles.locationButton, styles.trafficButton, trafficEnabled && styles.trafficButtonActive,
+            !hasViewport && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
+          <ThemedText type="smallBold" numberOfLines={1}
+            style={[styles.locationButtonText, trafficEnabled && styles.levelButtonTextSelected]}>Traffic</ThemedText>
         </Pressable>
       </View>}
       {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
@@ -459,10 +470,12 @@ const styles = StyleSheet.create({
   levelButtonSelected: { borderColor: '#76B4FF', backgroundColor: '#21334B' }, levelButtonTextSelected: { color: '#76B4FF' }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
-    flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
-  locationButton: { minWidth: locationControl.height, height: locationControl.height, flexDirection: 'row', gap: 6,
+    maxWidth: '94%', flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
+  locationButton: { minWidth: locationControl.height, height: locationControl.height, flexDirection: 'row', flexShrink: 1, gap: 6,
     borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
   locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
+  trafficButton: { flexShrink: 0 },
+  trafficButtonActive: { borderColor: '#76B4FF', backgroundColor: '#21334B' },
   locationButtonMuted: { color: locationIconColors.idle },
   locationHelp: { position: 'absolute', top: locationControl.top + locationControl.height + locationControl.gap,
     left: locationControl.left, right: locationControl.left, maxWidth: 320, zIndex: 20,

@@ -51,6 +51,7 @@ export type ZoomFocus = { zoom: number; center?: Point; animate?: boolean };
 export type MapRendererProps = {
   metroBounds?: Bounds;
   locationControlWidth: number;
+  showsTraffic: boolean;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;

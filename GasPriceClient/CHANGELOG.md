@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Add an optional Traffic toggle that shows current congestion on nearby roads where Google Maps has coverage.
 - Show increases, decreases and unchanged prices in the DOE company price table when the previous week has matching data.
 - Ask first-time website visitors for location through the browser.
 

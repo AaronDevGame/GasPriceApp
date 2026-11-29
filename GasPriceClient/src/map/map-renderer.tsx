@@ -39,7 +39,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -313,6 +313,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       initialRegion={locationFocus ? undefined : { ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
       toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
+      showsTraffic={ready && showsTraffic}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
       {routeSegments?.map((segment, index) => <Polyline key={index} coordinates={segment}

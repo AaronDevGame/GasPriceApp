@@ -212,6 +212,31 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert(statusText().some(text => text.includes('Zoom or choose a level')));
   statusUI.dispose();
 
+  const trafficUI = lifecycle(harness(), { locationPermission: 'blocked' });
+  const trafficToggle = () => trafficUI.nodes().find(node => node.props.accessibilityLabel === 'Traffic').props;
+  await trafficUI.settle();
+  assert.equal(trafficToggle().disabled, true, 'Traffic waits for the first map viewport');
+  assert.equal(trafficUI.camera().props.showsTraffic, false);
+  trafficUI.camera().props.onIdle(viewport);
+  await trafficUI.settle();
+  assert.equal(trafficToggle().disabled, false, 'Traffic is available when browsing without location permission');
+  assert.equal(trafficToggle().accessibilityState.checked, false, 'Traffic is off by default');
+  trafficToggle().onPress();
+  await trafficUI.settle();
+  assert.equal(trafficUI.camera().props.showsTraffic, true);
+  assert.equal(trafficToggle().accessibilityState.checked, true);
+  trafficUI.focus(false);
+  await trafficUI.settle();
+  assert.equal(trafficUI.camera().props.showsTraffic, false, 'Traffic stops when the map loses focus');
+  trafficUI.focus(true);
+  await trafficUI.settle();
+  assert.equal(trafficUI.camera().props.showsTraffic, true, 'Returning to the map restores the toggle');
+  trafficToggle().onPress();
+  await trafficUI.settle();
+  assert.equal(trafficUI.camera().props.showsTraffic, false);
+  trafficUI.dispose();
+  console.log('PASS traffic is opt-in, available without location permission, and suspended off-screen');
+
   const routeRequests = [];
   const routeHarness = harness({ globals: {
     process: { env: { EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY: 'test-key' } },
