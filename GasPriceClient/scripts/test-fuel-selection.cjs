@@ -92,6 +92,12 @@ function harness(options = {}) {
   const setComparison = value => { options.comparison = value; dirty = true; };
   const components = new Proxy({}, { get: (_, name) => name });
   const overrides = {
+    'react-native-reanimated': { __esModule: true, default: { View: 'AnimatedView' },
+      useReducedMotion: () => false, useSharedValue: initial => memo(() => ({ value: initial, set() {} }), []),
+      useAnimatedStyle: fn => fn(), cancelAnimation() {},
+      withDelay: (delay, animation) => ({ delay, animation }), withTiming: value => value,
+      withRepeat: animation => animation, withSequence: (...animations) => animations,
+    },
     react, 'expo-router': { useIsFocused: () => true },
     './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
@@ -255,14 +261,13 @@ function harness(options = {}) {
   assert(hasText(imusEstimate, '₱82.00–82.50'));
   assert(!hasText(imusEstimate, '↓ ₱4.00'));
   const changeNode = imusEstimate.nodes().find(node => node.props?.previous === updatedImus.prices[0].previousPrice);
-  assert(changeNode, 'DOE price cell includes the previous-price toggle');
-  const renderChange = imusEstimate.mountChild(changeNode);
-  assert.equal(renderChange().props.children.props.children, '↓ ₱1.00–2.50');
-  renderChange().props.onPress();
-  assert.equal(renderChange().props.children.props.children, 'Was ₱83.00–85.00');
-  assert(hasText(imusEstimate, '₱82.00–82.50'), 'Current DOE price remains visible with the previous price');
-  renderChange().props.onPress();
-  assert.equal(renderChange().props.children.props.children, '↓ ₱1.00–2.50');
+  assert(changeNode, 'DOE price cell includes both values for the animation');
+  const comparisonCell = imusEstimate.mountChild(changeNode)();
+  assert.equal(comparisonCell.props.onPress, undefined, 'Only the company row handles clicks');
+  assert.deepEqual(Array.from(comparisonCell.props.children, child => child.props.children.props.children),
+    ['↓ ₱1.00–2.50', '◷ ₱83.00–85.00']);
+  assert.match(comparisonCell.props.accessibilityLabel, /Previous DOE price/);
+  assert(hasText(imusEstimate, '₱82.00–82.50'), 'Current DOE price stays visible alongside the animation');
   assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 82);
   assert.equal(map(imusEstimate).stationPriceSource.label, 'DOE city range');
   assert.equal(map(imusEstimate).stationPriceSource.prices[0].minPricePerLiter, 82);

@@ -14,7 +14,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Show the range of DOE price changes when both ends move by different amounts. Tap the change to see the previous reported price.
+- Show the range of DOE price changes when both ends move by different amounts. Alternate the change with the previous reported price, marked by a clock.
 - Use the map pin for location access and settings help, with **Allow location**, **Location blocked**, and **My location** labels.
 - Size the My city and My location map buttons to their labels.
 - Keep city search on the fuel price card and show a **Show on map** shortcut after scrolling past the map.
