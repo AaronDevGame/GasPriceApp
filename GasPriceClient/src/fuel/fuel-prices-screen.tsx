@@ -324,8 +324,14 @@ export default function FuelPricesScreen() {
   const hasDoeComparison = !estimateLabel && tablePrices.some(price => price.previousPrice);
   const reduceMotion = useReducedMotion();
   const historyOpacity = useSharedValue(0);
-  const changeFade = useAnimatedStyle(() => ({ opacity: 1 - historyOpacity.value }));
-  const previousFade = useAnimatedStyle(() => ({ opacity: historyOpacity.value }));
+  const changeFade = useAnimatedStyle(() => ({
+    opacity: 1 - historyOpacity.value,
+    transform: [{ translateX: -5 * historyOpacity.value }],
+  }));
+  const previousFade = useAnimatedStyle(() => ({
+    opacity: historyOpacity.value,
+    transform: [{ translateX: -5 * (1 - historyOpacity.value) }],
+  }));
   useEffect(() => {
     if (!focused || !hasDoeComparison || reduceMotion) return;
     historyOpacity.set(0);
