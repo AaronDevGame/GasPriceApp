@@ -65,6 +65,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [showCredits, setShowCredits] = useState(false);
   const [showStationCredit, setShowStationCredit] = useState(true);
   const [snapshot, setSnapshot] = useState(empty);
+  const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null; areaId?: string } | null>(null);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
@@ -237,7 +238,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [userPoint, clearSelection, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
   const showLocationControl = !!snapshot.index;
-  const locationControlWidth = 2 * locationControl.width + locationControl.gap;
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const focusStation = useCallback((station: StationMarker, cityId: string) => {
@@ -366,7 +366,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
-      {showLocationControl && <View style={styles.locationControls}>
+      {showLocationControl && <View style={styles.locationControls}
+        onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
           accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
             : blocked ? cityPermissionNote : 'Find your location to show your city.'}
@@ -439,7 +440,7 @@ const styles = StyleSheet.create({
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#495569' },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
-  locationButton: { width: locationControl.width, height: locationControl.height, flexDirection: 'row', gap: 6,
+  locationButton: { minWidth: locationControl.height, height: locationControl.height, flexDirection: 'row', gap: 6,
     borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
   locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
   locationButtonActive: { borderColor: '#76B4FF' },

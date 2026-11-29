@@ -347,7 +347,11 @@ function harness(options = {}) {
   assert.equal(myLocation().accessibilityState.disabled, true);
   assert.equal(myLocationIcon().name, 'location-pin');
   assert.equal(myLocationIcon().color, idleLocation.props.children[0].props.color);
-  const controlsWidth = renderer().locationControlWidth;
+  const controls = mapHarness.nodes().find(n => n.props?.children?.[0]?.props?.accessibilityLabel === 'My city');
+  const controlsWidth = 208;
+  controls.props.onLayout({ nativeEvent: { layout: { width: controlsWidth } } });
+  await mapHarness.settle();
+  assert.equal(renderer().locationControlWidth, controlsWidth, 'Reserve the measured width for map label clearance');
   idleLocation.props.onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1);
   mapProps.locationBusy = true;
