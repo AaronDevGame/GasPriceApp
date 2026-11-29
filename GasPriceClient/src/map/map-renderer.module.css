@@ -157,17 +157,3 @@ button.stationCard {
   border-color: #79afff;
   background: #152d49;
 }
-
-.stationCardSelected .stationTail {
-  background: #79afff;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .stationCardSelected {
-    animation: station-hop 360ms ease-in-out;
-  }
-}
-
-@keyframes station-hop {
-  50% { translate: 0 -6px; }
-}

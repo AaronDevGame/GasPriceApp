@@ -89,6 +89,7 @@ export function createStationCards() {
       element.hidden = !position;
       const selected = isSelectedStation(card.station, pricing.selection);
       element.classList.toggle(classes.stationCardSelected, selected);
+      tail.hidden = selected;
       if (element instanceof HTMLButtonElement) element.setAttribute('aria-pressed', String(selected));
       if (!position) continue;
       const { x, y, length, angle } = position.tail;

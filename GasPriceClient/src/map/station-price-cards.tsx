@@ -1,8 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
@@ -30,15 +28,6 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
   locationControlWidth: number; hasZoomControl: boolean; pricing: StationPricing;
 }) {
   const { source, lookup, open, selection } = pricing;
-  const reduceMotion = useReducedMotion();
-  const hop = useSharedValue(0);
-  const selectionId = selection?.id;
-  useEffect(() => {
-    hop.set(selectionId && !reduceMotion
-      ? withSequence(withTiming(-6, { duration: 150 }), withTiming(0, { duration: 210 }))
-      : 0);
-  }, [hop, reduceMotion, selectionId]);
-  const hopStyle = useAnimatedStyle(() => ({ transform: [{ translateY: hop.get() }] }));
   const cards = useMemo(() => stations.map(station => stationCard(station, { source, lookup, open })),
     [stations, source, lookup, open]);
   const positions = placeStationCards(cards, viewport, point => project(point, viewport),
@@ -57,20 +46,19 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
         <Text numberOfLines={1} maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>
         {rows && <PriceRows rows={rows} />}
       </>;
-      return <Animated.View key={station.id} pointerEvents="box-none" style={[
+      return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
-        selected && hopStyle,
       ]}>
-        <View pointerEvents="none" style={[styles.tail, {
+        {!selected && <View pointerEvents="none" style={[styles.tail, {
           left: tail.x - tail.length / 2, top: tail.y - 4, borderLeftWidth: tail.length,
-          borderLeftColor: selected ? '#79AFFF' : '#8395AA', transform: [{ rotate: `${tail.angle}rad` }],
-        }]} />
+          borderLeftColor: '#8395AA', transform: [{ rotate: `${tail.angle}rad` }],
+        }]} />}
         {interactive
           ? <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(station)} style={style}>
             {contents}
           </Pressable>
           : <View pointerEvents="none" style={style}>{contents}</View>}
-      </Animated.View>;
+      </View>;
     })}
   </View>;
 }

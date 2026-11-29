@@ -1,9 +1,10 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { fuelNozzles } from '@/fuel/nozzles';
 
@@ -19,6 +20,9 @@ import { fuelMapBaseStyle } from './map-style';
 import { routeColor, routePadding } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
+
+const stationHopHeight = 12;
+const needsMarkerRedraw = Platform.OS === 'android';
 
 const coordinate = ([longitude, latitude]: Point) => ({ latitude, longitude });
 function ringBounds(ring: Point[]): Bounds {
@@ -246,25 +250,53 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   });
   const cityCards = level === 'city' ? labels.filter(({ position }) => !position.atEdge && !position.pin)
     .map(({ position }) => position) : [];
+  const hoppingMarker = useRef<ComponentRef<typeof Marker> | null>(null);
+  const redrawHoppingMarker = useCallback(() => hoppingMarker.current?.redraw(), []);
+  const stationHop = useSharedValue(0);
+  const showStationHop = !reduceMotion && stations.some(station => isSelectedStation(station, stationPricing?.selection));
+  const stationHopStyle = useAnimatedStyle(() => ({ transform: [{ translateY: stationHop.get() }] }));
+  // Android snapshots custom markers and stops tracking when their props settle.
+  useAnimatedReaction(
+    () => needsMarkerRedraw && showStationHop ? Math.round(stationHop.get()) : null,
+    (offset, previous) => {
+      if (offset !== null && offset !== previous) scheduleOnRN(redrawHoppingMarker);
+    },
+  );
+  useEffect(() => {
+    if (!showStationHop) return;
+    stationHop.set(0);
+    stationHop.set(withRepeat(withSequence(
+      withTiming(-stationHopHeight, { duration: 180, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) }),
+      withTiming(0, { duration: 500 }),
+    ), -1));
+    return () => cancelAnimation(stationHop);
+  }, [showStationHop, stationHop]);
+
   const stationOverlays = stations.map(station => {
     const highlighted = isSelectedStation(station, stationPricing?.selection);
     if (!highlighted && labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
       return null;
     }
     const { width, height, anchor } = stationPin;
+    const bouncing = highlighted && showStationHop;
+    const headroom = bouncing ? stationHopHeight : 0;
     const isCluster = station.count > 1;
     const canOpenPrices = stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing);
-    return <Marker key={station.id}
+    const pin = <>
+      <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
+      {isCluster && <View style={styles.stationLabel}>
+        <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
+      </View>}
+    </>;
+    return <Marker key={station.id} ref={bouncing ? hoppingMarker : undefined}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
       accessibilityLabel={canOpenPrices ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. View prices`
         : isCluster ? station.count + ' fuel stations. Zoom in' : `${station.name}. View station details`}
-      anchor={{ x: anchor.x / width, y: anchor.y / height }}
+      anchor={{ x: anchor.x / width, y: (anchor.y + headroom) / (height + headroom) }}
       zIndex={highlighted ? 2 : 1} onPress={() => onStationPress(station)}>
-      <View style={{ width, height }}>
-        <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
-        {isCluster && <View style={styles.stationLabel}>
-          <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
-        </View>}
+      <View style={{ width, height: height + headroom, paddingTop: headroom }}>
+        {bouncing ? <Animated.View style={[{ width, height }, stationHopStyle]}>{pin}</Animated.View> : pin}
       </View>
     </Marker>;
   });

@@ -17,7 +17,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Point station cards at their map pins, highlight the selected station, and use a more compact details panel with fuel icons and navigation buttons.
+- Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
 - Animate the change amount on the gasoline and diesel summary cards with a 15-second pause between repeats.
 - Slide price decreases in from above and increases in from below as they fade in.
 - Alternate the adjustment with the original price below each company estimate.

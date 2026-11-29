@@ -1223,8 +1223,11 @@ draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pric
 assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
 assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
 assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
+assert.equal(pricedElement.children.at(-1).hidden, true, 'Selecting a station hides its card tail');
+assert.equal(tail.hidden, false, 'Other station cards keep their tails');
 draw(frame, [namedStation, pricedStation], webPricing, 0);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
+assert.equal(pricedElement.children.at(-1).hidden, false, 'Closing details restores the card tail');
 draw(frame, [], undefined, 0);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 for (const [i, marker] of cityMarkers.entries()) {
