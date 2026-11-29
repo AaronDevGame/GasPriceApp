@@ -206,8 +206,13 @@ function harness(options = {}) {
   assert(hasText(imusEstimate, '₱81.49–81.50'));
   assert(hasText(imusEstimate, '₱61.00–64.60'));
   assert(hasText(imusEstimate, '₱62.00–65.60'));
-  assert(hasText(imusEstimate, '↓ ₱2.60'));
-  assert(hasText(imusEstimate, '↓ ₱3.00'));
+  const comparisonLabels = (screen, grade) => {
+    const node = screen.nodes().find(item => item.props?.grade === grade && item.props?.previous);
+    assert(node, `Expected prior price for ${grade}`);
+    return Array.from(screen.mountChild(node)().props.children, child => child.props.children.props.children);
+  };
+  assert.deepEqual(comparisonLabels(imusEstimate, 'Diesel'), ['↓ ₱2.60', '◷ ₱84.09–84.10']);
+  assert.deepEqual(comparisonLabels(imusEstimate, 'Gasoline 91'), ['↓ ₱3.00', '◷ ₱64.00–67.60']);
   const source = map(imusEstimate).stationPriceSource;
   assert.equal(source.cityId, cityId(imusLocation));
   assert.equal(source.label, 'City estimate');
@@ -250,7 +255,14 @@ function harness(options = {}) {
     adjustments: [{ fuel: 'diesel', oilCompany: 'Flying V', effectiveDate: '2026-11-24', changePerLiter: -4 }],
   });
   await imusEstimate.settle();
-  assert(hasText(imusEstimate, '↓ ₱4.00'), 'Use the map’s applied adjustment with server-computed company prices');
+  assert(hasText(imusEstimate, '↓ ₱4.00'), 'Older map payloads retain their static adjustment');
+  imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'estimated', weekEnd: imusReport.weekEnd,
+    estimatedCompanyPrices: [{ oilCompany: 'Flying V', fuelGrade: 'RON 91', minPricePerLiter: 82, maxPricePerLiter: 82,
+      previousPrice: { minPricePerLiter: 85, maxPricePerLiter: 85, changePerLiter: -3 } }],
+  });
+  await imusEstimate.settle();
+  assert(hasText(imusEstimate, '₱82.00'));
+  assert.deepEqual(comparisonLabels(imusEstimate, 'Gasoline 91'), ['↓ ₱3.00', '◷ ₱85.00']);
   const updatedImus = { ...imusReport, weekStart: '2026-11-24', weekEnd: '2026-11-30', prices: [
     { ...imusReport.prices[0], minPricePerLiter: 82, maxPricePerLiter: 82.5,
       previousPrice: { minPricePerLiter: 83, maxPricePerLiter: 85, changePerLiter: null } },

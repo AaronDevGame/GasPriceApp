@@ -1,3 +1,5 @@
+import type { DoePreviousPrice } from '@/fuel/api';
+
 import type { DrivingRoute } from './driving-route';
 import type { StationPricing } from './station-prices';
 
@@ -30,7 +32,7 @@ export type CityPrices = {
   monitoringEnd?: string | null;
   sourceUrls?: string[]; reportedGasoline?: PriceRange | null; reportedDiesel?: PriceRange | null;
   reportedGasoline95?: PriceRange | null;
-  estimatedCompanyPrices?: CompanyPrice[];
+  estimatedCompanyPrices?: (CompanyPrice & { previousPrice?: DoePreviousPrice })[];
   adjustments?: { fuel: string; oilCompany: string | null; effectiveDate: string; effectiveAtUtc: string;
     changePerLiter: number; sourceUrls: string[] }[];
 };

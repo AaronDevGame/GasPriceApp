@@ -104,7 +104,12 @@ export function estimateCompanyPrices(
     const maxPricePerLiter = (Math.round(row.maxPricePerLiter * 100) + cents) / 100;
     if (!Number.isFinite(minPricePerLiter) || !Number.isFinite(maxPricePerLiter) ||
       minPricePerLiter <= 0 || maxPricePerLiter < minPricePerLiter) return null;
-    prices.push({ ...row, minPricePerLiter, maxPricePerLiter, changePerLiter });
+    prices.push({
+      ...row, minPricePerLiter, maxPricePerLiter, changePerLiter,
+      previousPrice: {
+        minPricePerLiter: row.minPricePerLiter, maxPricePerLiter: row.maxPricePerLiter, changePerLiter,
+      },
+    });
   }
   return prices.length ? { prices, asOf: confirmed.date } : null;
 }

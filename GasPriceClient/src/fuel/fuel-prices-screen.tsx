@@ -81,7 +81,7 @@ function companyRows(prices: TablePrice[], sortByPrice: boolean) {
 
 type FadeStyle = ComponentProps<typeof Animated.View>['style'];
 
-function DoeChangeDetails({ company, grade, price, previous, fade, reduceMotion, lineHeight }: {
+function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotion, lineHeight }: {
   company: string;
   grade: string;
   price: PriceRange;
@@ -301,7 +301,8 @@ export default function FuelPricesScreen() {
   const estimateLabel = mapCompanyPrices && mapEstimate ? cityPriceLabel(mapEstimate) :
     fallbackEstimate ? `Estimated · ${reportDate(fallbackEstimate.asOf)}` : null;
   const tablePrices: TablePrice[] = mapCompanyPrices?.map(price => ({
-    ...price, changePerLiter: mapCompanyChange(mapEstimate?.adjustments, price.oilCompany, price.fuelGrade),
+    ...price, changePerLiter: price.previousPrice ? undefined :
+      mapCompanyChange(mapEstimate?.adjustments, price.oilCompany, price.fuelGrade),
   })) ?? fallbackEstimate?.prices ?? report?.prices ?? [];
   const summaryReport = newerCityReport ? report : localReport ?? (report?.prices.length ? report : null);
   const summaryDates = [summaryReport?.weekStart, summaryReport?.weekEnd].filter(date => date != null).map(reportDate).join('–');
@@ -321,7 +322,7 @@ export default function FuelPricesScreen() {
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
   const rows = companyRows(tablePrices, sortByPrice);
-  const hasDoeComparison = !estimateLabel && tablePrices.some(price => price.previousPrice);
+  const hasPriceComparison = tablePrices.some(price => price.previousPrice);
   const reduceMotion = useReducedMotion();
   const historyOpacity = useSharedValue(0);
   const changeFade = useAnimatedStyle(() => ({
@@ -333,14 +334,14 @@ export default function FuelPricesScreen() {
     transform: [{ translateX: -5 * (1 - historyOpacity.value) }],
   }));
   useEffect(() => {
-    if (!focused || !hasDoeComparison || reduceMotion) return;
+    if (!focused || !hasPriceComparison || reduceMotion) return;
     historyOpacity.set(0);
     historyOpacity.set(withRepeat(withSequence(
       withDelay(3000, withTiming(1, { duration: 240 })),
       withDelay(2500, withTiming(0, { duration: 240 })),
     ), -1));
     return () => cancelAnimation(historyOpacity);
-  }, [focused, hasDoeComparison, reduceMotion, historyOpacity, reportKey, report?.weekStart]);
+  }, [focused, hasPriceComparison, reduceMotion, historyOpacity, reportKey, report?.weekStart]);
   const cityReportMatches = report?.city && report.province && report.scope !== 'province' && visibleSelection &&
     sameLocation({ city: report.city, province: report.province }, visibleSelection);
   const stationPriceSource: StationPriceSource | undefined = selectedCity && (mapCompanyPrices || cityReportMatches)
@@ -505,7 +506,7 @@ export default function FuelPricesScreen() {
                 <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
                   `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               </View>
-              {hasDoeComparison && <ThemedText type="small" themeColor="textSecondary">
+              {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary">
                 Compared with the previous week’s DOE report · ◷ Previous price
               </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
@@ -528,8 +529,8 @@ export default function FuelPricesScreen() {
                       {grades.map(grade => {
                         const range = company.prices.get(grade.value);
                         const label = range ? companyPriceLabel(range) : '—';
-                        const previous = estimateLabel ? undefined : range?.previousPrice;
-                        const change = estimateLabel ? range?.changePerLiter : undefined;
+                        const previous = range?.previousPrice;
+                        const change = estimateLabel && !previous ? range?.changePerLiter : undefined;
                         const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
                           `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
                         return <View key={grade.value} style={styles.priceCell}>
@@ -545,7 +546,7 @@ export default function FuelPricesScreen() {
                               `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
                             {changeLabel}
                           </ThemedText>}
-                          {range && previous && <DoeChangeDetails
+                          {range && previous && <PriceChangeDetails
                             company={company.name} grade={grade.label} price={range} previous={previous}
                             fade={{ change: changeFade, previous: previousFade }} reduceMotion={reduceMotion}
                             lineHeight={18 * Math.max(1, fontScale)} />}

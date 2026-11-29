@@ -15,6 +15,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Alternate the adjustment with the original price below each company estimate.
 - Show the range of DOE price changes when both ends move by different amounts. Fade and slide between the change and the previous reported price, marked by a clock.
 - Use the map pin for location access and settings help, with **Allow location**, **Location blocked**, and **My location** labels.
 - Size the My city and My location map buttons to their labels.
