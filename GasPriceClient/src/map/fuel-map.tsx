@@ -273,13 +273,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   };
   const web = Platform.OS === 'web';
   const permissionNote = web
-    ? 'If the prompt doesn’t open, allow Location in your browser’s site settings, then try again.'
+    ? 'Open your browser’s site settings, set Location to Allow, then reload this page.'
     : 'Allow location access in your device settings, then refresh.';
-  // On the web, a reported denial can also result from repeated dismissals.
-  const settingsOnly = blocked && !web;
-  const needsPermission = blocked || (!canLocate && !userCoordinates && locationPermission !== 'granted');
-  const positionLabel = settingsOnly ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
-  const myLocationDisabled = !canLocate && !settingsOnly && ((!blocked && !!userCoordinates) || !!locationBusy || !onRequestLocation);
+  const needsPermission = !canLocate && !userCoordinates && locationPermission !== 'granted';
+  const positionLabel = blocked ? (web ? 'Location settings' : 'Location blocked') : needsPermission ? 'Allow location' : 'My location';
+  const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
   const myLocationActive = locationActive && positionView;
   const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
   const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
@@ -402,14 +400,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1} style={styles.locationButtonText}>My city</ThemedText>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={positionLabel}
-          accessibilityHint={settingsOnly ? permissionNote : canLocate ? 'Zoom in on your detected position.'
+          accessibilityHint={blocked ? permissionNote : canLocate ? 'Zoom in on your detected position.'
             : needsPermission ? 'Ask for access to your location.' : 'Find your current position.'}
           accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled }}
           disabled={myLocationDisabled}
           onPress={() => {
             if (myLocationDisabled || focusLocation('position')) return;
             setShowLocationNote(true);
-            if (!settingsOnly) onRequestLocation?.();
+            if (!blocked) onRequestLocation?.();
           }}
           style={({ pressed }) => [styles.locationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>

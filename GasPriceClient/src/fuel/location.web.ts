@@ -42,7 +42,7 @@ export async function requestLocation(prompt: LocationRequestMode = true, onPerm
         if (error.code === error.PERMISSION_DENIED) {
           // Browsers can report a dismissed prompt as PERMISSION_DENIED even when access remains undecided.
           void browserPermission().then(permission => {
-            onPermission?.(permission === 'prompt' ? (startupPrompt ? 'dismissed' : 'prompt') : 'blocked');
+            onPermission?.(permission === 'denied' ? 'blocked' : permission === 'prompt' && startupPrompt ? 'dismissed' : 'prompt');
             resolve(null);
           });
         }

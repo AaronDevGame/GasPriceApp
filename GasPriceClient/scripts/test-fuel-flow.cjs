@@ -347,4 +347,22 @@ async function settle(h) {
     assert.equal(reloadStates.at(-1), outcome === 'dismissed' ? 'prompt' : outcome);
   }
   console.log('PASS automatic browser prompt distinguishes dismiss, block and grant and is attempted once across reloads');
+  const repeated = {};
+  let permission = 'prompt';
+  let dismissals = 0;
+  vm.runInNewContext(code, { exports: repeated, require: () => granted.load('fuel/location-error'),
+    navigator: { permissions: { query: async () => ({ state: permission }) }, geolocation: {
+      getCurrentPosition: (_success, failure) => {
+        if (++dismissals === 3) permission = 'denied';
+        failure({ code: 1, PERMISSION_DENIED: 1 });
+      },
+    } },
+  });
+  const results = [];
+  for (const mode of ['startup', true, true, false]) {
+    await repeated.requestLocation(mode, state => results.push(state));
+  }
+  assert.deepEqual(results, ['prompt', 'dismissed', 'prompt', 'blocked', 'blocked']);
+  assert.equal(dismissals, 3, 'A passive permission check after denial does not request another popup');
+  console.log('PASS repeated dismissals stay retryable until the browser reports denial');
 })().catch(error => { console.error(error); process.exitCode = 1; });
