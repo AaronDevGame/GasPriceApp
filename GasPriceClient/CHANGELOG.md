@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Center the icons and labels inside the My city and My location map buttons.
+
 ### Changed
 - Keep city search on the fuel price card and show a **Show on map** shortcut after scrolling past the map.
 - Replace the City view crosshair with a My city folded-map button. It returns to the detected city or a manually selected city when GPS is unavailable, and dims after panning away.

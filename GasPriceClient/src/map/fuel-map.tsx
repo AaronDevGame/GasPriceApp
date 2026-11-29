@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
   locationButton: { width: locationControl.width, height: locationControl.height, flexDirection: 'row', gap: 6,
-    borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', backgroundColor: '#1A2029' },
+    borderRadius: 12, borderWidth: 1, borderColor: '#495569', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A2029' },
   locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
   locationButtonActive: { borderColor: '#76B4FF' },
   locationButtonDisabled: { opacity: 0.6 },
