@@ -439,11 +439,10 @@ function harness(options = {}) {
   const blockedLocation = locationButton();
   assert.equal(blockedLocation.props.accessibilityState.selected, true, 'Denied permission keeps Manila active');
   assert.equal(blockedLocation.props.children[0].props.name, 'map');
-  const settingsButton = () => locationButton('Location blocked').props;
-  assert.equal(settingsButton().disabled, false, 'Blocked permission offers settings help');
-  settingsButton().onPress(); await mapHarness.settle();
-  assert.equal(locationAttempts, 1, 'Settings help does not request location again');
-  assert(hasText(mapHarness, 'Allow Location in your browser’s site settings, then refresh the page.'));
+  assert.equal(allowLocation().disabled, false, 'A browser denial still offers a retry');
+  allowLocation().onPress(); await mapHarness.settle();
+  assert.equal(locationAttempts, 2, 'Allow location retries after a browser denial');
+  assert(hasText(mapHarness, 'If the prompt doesn’t open, allow Location in your browser’s site settings, then try again.'));
   mapProps.manualLocation = cebu;
   mapSnapshot.viewport = { bounds: index.bbox, zoom: 6, width: 1200, height: 560 };
   mapHarness.render(); await mapHarness.settle();
@@ -452,7 +451,7 @@ function harness(options = {}) {
   const cebuArea = selection.mapAreaForLocation(index, cebu);
   assert.equal(renderer().selected, cebuArea.id);
   assert.deepEqual([...renderer().zoomFocus.center], [...compile('map/geometry').boundsCenter(cebuArea.bbox)]);
-  assert.equal(settingsButton().disabled, false, 'Settings help remains available with a manual city selected');
+  assert.equal(allowLocation().disabled, false, 'Location retry remains available with a manual city selected');
   mapProps.manualLocation = null;
   mapSnapshot.viewport = null;
   mapProps.ref.current.clearSelection();
@@ -640,7 +639,7 @@ function harness(options = {}) {
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'My city recenters the default Manila view');
   assert.equal(renderer().selected, index.defaultCityId);
-  assert.equal(locationAttempts, 1, 'Only Allow location requested permission');
+  assert.equal(locationAttempts, 2, 'Only Allow location requested permission');
   metroButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset uses the same camera as startup');
   assert.equal(renderer().selected, index.defaultCityId, 'Metro Manila reset restores the Manila highlight');
