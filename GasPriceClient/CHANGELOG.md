@@ -6,6 +6,7 @@
 - Offer first-time website visitors a choice between using their location and continuing with City of Manila.
 
 ### Fixed
+- Keep fuel prices clear of the scrollbar in the map’s station details popup.
 - Wait for the startup location check before showing the Manila fallback, and keep the detected city visible during refresh.
 - Center the icons and labels inside the My city and My location map buttons.
 

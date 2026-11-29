@@ -117,7 +117,8 @@ const styles = StyleSheet.create({
   detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12 },
   detailsTitle: { color: '#F0F4FA', fontSize: 14, fontWeight: '700', flexShrink: 1 },
   detailsScroll: { maxHeight: 210 },
-  detailsContent: { paddingHorizontal: 12, gap: 10 },
+  // Leave room for scrollbars that overlay the scroll view on some platforms.
+  detailsContent: { paddingStart: 12, paddingEnd: 20, gap: 10 },
   detailsStation: { gap: 3, paddingVertical: 4, borderTopWidth: 1, borderColor: '#465568' },
   action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   link: { color: '#8FC2FF', fontWeight: '600', fontSize: 13 },
