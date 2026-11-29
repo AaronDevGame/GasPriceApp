@@ -20,7 +20,7 @@ export function useFuelPrices() {
   const [resolvedArea, setResolvedArea] = useState<Area | null>(null);
   const [initialLocationPending, setInitialLocationPending] = useState(true);
   const [locationPermission, setLocationPermission] = useState<LocationPermission>('prompt');
-  const coordinates = useRef<Coordinates | undefined>(undefined);
+  const lastResolvedArea = useRef<Area | null>(null);
   const version = useRef(0);
   const running = useRef(false);
   const checkedPermission = useRef(false);
@@ -40,6 +40,7 @@ export function useFuelPrices() {
   const loadLocal = useCallback(async (position: Coordinates, ticket: number) => {
     const next = await refreshLocation(position, (area, estimate) => {
       if (ticket !== version.current) return;
+      lastResolvedArea.current = area;
       setResolvedArea(area);
       setHeaderLocation(area, estimate);
     });
@@ -63,24 +64,24 @@ export function useFuelPrices() {
       });
     } catch (failure) {
       if (ticket === version.current) {
-        setHeaderLocation(null);
-        setResolvedArea(null);
-        setUserCoordinates(null); coordinates.current = undefined; setLocationNote(locationErrorMessage(failure));
+        if (!lastResolvedArea.current) setHeaderLocation(null);
+        setLocationNote(locationErrorMessage(failure));
       }
       return;
     }
     if (ticket !== version.current) return;
     if (!position) {
       setHeaderLocation(null);
+      lastResolvedArea.current = null;
       setResolvedArea(null);
+      publishLocal(null, ticket);
+      setDoePrices(null);
       setUserCoordinates(null);
-      coordinates.current = undefined;
       setLocationNote(permission.state === 'blocked'
         ? 'Location access is blocked. Allow location in your browser or device settings, then refresh.'
         : 'Use your location to see prices near you.');
       return;
     }
-    coordinates.current = position;
     setUserCoordinates(position);
     onLocated?.();
     setLocationNote('Location received. Updating prices near you…');
@@ -88,11 +89,12 @@ export function useFuelPrices() {
       await loadLocal(position, ticket);
     } catch (failure) {
       if (ticket === version.current) {
+        if (!lastResolvedArea.current) setHeaderLocation(null);
         setError(errorMessage(failure));
         setLocationNote('Your location was received, but local prices could not be updated. Try refreshing prices.');
       }
     }
-  }, [loadLocal, setHeaderLocation]);
+  }, [loadLocal, publishLocal, setHeaderLocation]);
 
   const run = useCallback(async (operation: (ticket: number) => Promise<void>) => {
     if (running.current) return;
@@ -133,13 +135,7 @@ export function useFuelPrices() {
 
   const refresh = () => {
     if (!authenticated || authError) return restore();
-    return run(async ticket => {
-      if (coordinates.current) {
-        await loadLocal(coordinates.current, ticket);
-      } else if (locationPermission === 'blocked') {
-        await locate(ticket, false);
-      }
-    });
+    return run(ticket => locate(ticket, false));
   };
   const useLocation = (onLocated?: () => void) => run(ticket => locate(ticket, true, onLocated));
   const signOut = async () => {

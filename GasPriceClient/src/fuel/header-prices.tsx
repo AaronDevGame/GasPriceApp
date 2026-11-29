@@ -59,10 +59,11 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
   const [location, setLocation] = useState<{ identity: string | null; area: Area | null; estimate: FeedItem | null }>();
   const detected = location?.identity === identity ? location : undefined;
   const area = detected?.area ?? null;
+  const locationPending = detected === undefined;
   const [snapshot, setSnapshot] = useState<{ identity: string; area: Area | null; prices: MapPrices }>();
   useEffect(() => {
     mapCache.setSession(identity);
-    if (!identity) return;
+    if (!identity || locationPending) return;
     let mounted = true;
     let visible = isAppForeground();
     let running = false;
@@ -129,7 +130,7 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
       unsubscribeCache();
       unsubscribeVisibility();
     };
-  }, [identity, area]);
+  }, [identity, area, locationPending]);
 
   const setArea = useCallback((next: Area | null, estimate: FeedItem | null = null) => setLocation(previous => {
     const sameArea = previous?.identity === identity &&

@@ -237,7 +237,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return true;
   }, [userPoint, clearSelection, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
-  const showLocationControl = !!snapshot.index;
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const targetId = target?.id;
   const focusStation = useCallback((station: StationMarker, cityId: string) => {
@@ -249,7 +248,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [snapshot.index, authenticated, stationPriceSource?.cityId, targetId, locationFocus, openStation]);
   useImperativeHandle(ref, () => ({ refresh, clearSelection, focusStation }),
     [refresh, clearSelection, focusStation]);
-  const defaultCityId = !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
+  const waitingForLocation = initialLocationPending && !canLocate && !target;
+  const defaultCityId = !waitingForLocation && !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
+  const showLocationControl = !!snapshot.index && !waitingForLocation;
   const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
@@ -359,13 +360,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert">{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={styles.canvas}>
-      {snapshot.index ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
+      {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         stationPricing={stationPricing}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={eligible && isAppForeground()} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
-        <View style={styles.initial}><ActivityIndicator /><ThemedText>Loading Philippine map…</ThemedText></View>}
+        <View style={styles.initial}><ActivityIndicator /><ThemedText>{waitingForLocation && authenticated ? 'Finding your area…' : 'Loading Philippine map…'}</ThemedText></View>}
       {showLocationControl && <View style={styles.locationControls}
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"

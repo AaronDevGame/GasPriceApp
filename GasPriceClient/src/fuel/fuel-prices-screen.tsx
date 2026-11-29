@@ -103,7 +103,7 @@ export default function FuelPricesScreen() {
   const deviceLocation = useMemo(() => localLocation(localArea, null), [localArea]);
   const mapLocation = manual ? manual.focus : deviceLocation;
   const visibleSelection = authenticated ? manual?.location ?? detectedLocation ??
-    (!fuel.initialLocationPending && !fuel.userCoordinates ? defaultLocation : null) : null;
+    (!fuel.initialLocationPending ? defaultLocation : null) : null;
   const showingLocal = visibleSelection && detectedLocation && sameLocation(visibleSelection, detectedLocation);
   const showLocal = showingLocal ? fuel.localItem : null;
   const index = mapCache.index;

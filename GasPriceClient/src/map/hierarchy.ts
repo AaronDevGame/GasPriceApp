@@ -1,5 +1,5 @@
 import { boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project } from './geometry';
-import type { Bounds, City, CityPrices, GeographicIndex, MapSnapshot, Point, PriceRange, Viewport } from './types';
+import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
@@ -20,8 +20,12 @@ export function zoomForLevel(index: GeographicIndex, viewport: Pick<Viewport, 'w
 export function metroManilaBounds(index: GeographicIndex): Bounds | undefined {
   return mapAreas(index, 'region').find(area => area.id === 'region:1300000000')?.bbox;
 }
-export function defaultMapCamera(index: GeographicIndex, size: Pick<Viewport, 'width' | 'height'>, metroBounds?: Bounds) {
+export function defaultMapCamera(index: GeographicIndex, size: Pick<Viewport, 'width' | 'height'>, metroBounds?: Bounds, location?: LocationFocus | null) {
   const { width, height } = size;
+  if (location) return {
+    center: location.center,
+    zoom: location.areaBounds && width && height ? fitZoom(location.areaBounds, width, height, 36) : location.zoom,
+  };
   return metroBounds ? {
     center: boundsCenter(metroBounds),
     zoom: Math.max(fitZoom(metroBounds, width, height, 36), Math.min(MAX_ZOOM, overviewZoom(index, width, height) + CITY_LEVEL_OFFSET + 0.15)),

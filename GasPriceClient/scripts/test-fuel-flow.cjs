@@ -159,6 +159,7 @@ async function settle(h) {
   assert.equal(granted.states[0].value.prices.gasoline91.minPrice, 60);
   assert.equal(granted.states[0].value.prices.gasoline91.maxPrice, 64);
   assert.ok(!granted.calls.some(call => call.url?.startsWith('/fuel-prices/doe?')));
+  assert(!granted.calls.some(call => call.headerArea === null), 'Granted startup never selects Manila');
   console.log('PASS permission, coordinates POST, then local-area GET');
   const failedFeed = harness({ feedFailure: true });
   failedFeed.load('fuel/use-fuel-prices').useFuelPrices(); failedFeed.effects[0](); await settle(failedFeed);
@@ -189,6 +190,18 @@ async function settle(h) {
     assert.ok(!h.calls.some(call => call.url === '/ai/fuel-prices'));
   }
   console.log('PASS location timeout and positioning failure show distinct recovery messages');
+  const refreshOptions = {};
+  const refreshing = harness(refreshOptions);
+  const refreshScreen = refreshing.load('fuel/use-fuel-prices').useFuelPrices();
+  refreshing.effects[0](); await settle(refreshing);
+  refreshOptions.gpsFailure = true;
+  await refreshScreen.refresh();
+  assert.equal(refreshing.states[8].value.city, 'Cebu City', 'A temporary GPS failure keeps the last resolved city');
+  assert(!refreshing.calls.some(call => call.headerArea === null));
+  refreshOptions.denied = true;
+  await refreshScreen.refresh();
+  assert.equal(refreshing.states[8].value, null, 'Revoked permission clears the detected city');
+  assert.equal(refreshing.states[0].value, null, 'Revoked permission clears the local prices');
   const unrequested = harness({ unrequested: true });
   const unrequestedScreen = unrequested.load('fuel/use-fuel-prices').useFuelPrices();
   unrequested.effects[0](); await settle(unrequested);

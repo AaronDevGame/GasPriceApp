@@ -427,7 +427,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(backoff.calls.prices.length, 6); retryController.dispose();
   console.log('PASS bounded 1/2/4-minute then six-hour failure backoff, cached-data retention and suspended retries');
 
-  const live = harness(); const ui = lifecycle(live, { initialLocationPending: true }); await ui.settle();
+  const live = harness(); const ui = lifecycle(live, { initialLocationPending: true,
+    userCoordinates: { latitude: 14.43, longitude: 120.94 } }); await ui.settle();
+  assert.equal(ui.camera().props.locationFocus.zoom, 12, 'A GPS fix starts the map at city scale while the city lookup finishes');
   const nationwide = { bounds: index.bbox, zoom: live.load('geometry').fitZoom(index.bbox, 1200, 560, 35), width: 1200, height: 560 };
   ui.camera().props.onIdle(nationwide); await live.advance(750); await ui.settle();
   assert.equal(live.calls.prices.length, 1); assert.equal(live.calls.prices[0].length, index.cities.length);

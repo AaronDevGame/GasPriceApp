@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Wait for the startup location check before showing the Manila fallback, and keep the detected city visible during refresh.
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed

@@ -130,9 +130,9 @@ function harness(options = {}) {
   assert(!hasText(reload, 'Loading company prices…'));
   assert.equal(summary(reload), undefined, 'Manila stays hidden while waiting for location');
   reload.fuel.userCoordinates = { latitude: 14.43, longitude: 120.94 };
-  reload.fuel.initialLocationPending = false;
   reload.render(); await reload.settle();
-  assert.equal(summary(reload), undefined, 'Unresolved coordinates do not fall back to Manila');
+  assert.equal(summary(reload), undefined, 'Coordinates alone do not select Manila while startup is still resolving the city');
+  reload.fuel.initialLocationPending = false;
   const imusLocation = { city: 'Imus', province: 'Cavite' };
   reload.fuel.resolvedArea = imusLocation;
   reload.fuel.doePrices = { ...imusLocation, weekStart: '2026-11-02', weekEnd: '2026-11-08', prices: [reportedPrice] };
@@ -327,6 +327,10 @@ function harness(options = {}) {
   let returned = 0;
   const mapSnapshot = { index, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
     viewport: null, loading: false, error: null };
+  const pendingMap = harness({ props: { ...mapProps, initialLocationPending: true }, snapshot: mapSnapshot });
+  await pendingMap.settle();
+  assert(hasText(pendingMap, 'Finding your area…'));
+  assert(!pendingMap.nodes().some(n => n.type === 'MapRenderer'), 'Do not mount the Manila map while location is pending');
   const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot });
   await mapHarness.settle();
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);

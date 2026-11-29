@@ -121,14 +121,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         map.current?.setMapBoundaries(coordinate([bounds[2], bounds[3]]), coordinate([bounds[0], bounds[1]]));
         if (!initialized.current) {
           initialized.current = true;
-          const camera = defaultMapCamera(index, size, metroBounds);
+          const camera = defaultMapCamera(index, size, metroBounds, locationFocus);
           map.current?.setCamera({ center: coordinate(camera.center), zoom: camera.zoom, pitch: 0, heading: 0 });
         }
         void settle();
       } catch { setFailure(true); }
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, size, bounds, metroBounds, index, settle]);
+  }, [ready, size, bounds, metroBounds, index, locationFocus, settle]);
   useEffect(() => {
     if (!focusBounds) { focusedBounds.current = null; return; }
     if (!ready || !size.width || active === false || focusedBounds.current === focusBounds) return;
@@ -309,7 +309,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     setSize(old => old.width === width && old.height === height ? old : { width, height });
   }}>
     <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.fill}
-      initialRegion={{ ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
+      initialCamera={locationFocus ? { center: coordinate(locationFocus.center), zoom: locationFocus.zoom, pitch: 0, heading: 0 } : undefined}
+      initialRegion={locationFocus ? undefined : { ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
       toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>

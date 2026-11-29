@@ -357,7 +357,7 @@ export default function MapRenderer(props: MapRendererProps) {
       let cameraInitialized = !!(host.current.clientWidth && host.current.clientHeight);
       const { center: [lng, lat], zoom } = defaultMapCamera(index, {
         width: host.current.clientWidth, height: host.current.clientHeight,
-      }, latest.current.metroBounds);
+      }, latest.current.metroBounds, latest.current.locationFocus);
 
       const instance = new google.maps.Map(host.current, {
         center: { lat, lng }, zoom, maxZoom: MAX_ZOOM, isFractionalZoomEnabled: true,
@@ -465,7 +465,7 @@ export default function MapRenderer(props: MapRendererProps) {
         if (!width || !height) return;
         instance.setOptions({ minZoom: fitZoom(bounds, width, height, 0) });
         if (!cameraInitialized) {
-          const { center: [lng, lat], zoom } = defaultMapCamera(index, { width, height }, latest.current.metroBounds);
+          const { center: [lng, lat], zoom } = defaultMapCamera(index, { width, height }, latest.current.metroBounds, latest.current.locationFocus);
           instance.setCenter({ lat, lng });
           instance.setZoom(zoom);
           cameraInitialized = true;
