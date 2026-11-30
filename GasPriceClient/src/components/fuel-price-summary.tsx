@@ -83,10 +83,15 @@ function numberAdvance(amount: string, fontLoaded: boolean) {
 function LcdNumber({ value, target, size, fontLoaded }: {
   value: number; target: string; size: number; fontLoaded: boolean;
 }) {
-  return <ThemedText type="code" allowFontScaling={false} style={[styles.lcdNumber,
+  const numberStyle = [styles.lcdNumber,
     fontLoaded && styles.lcdSegmentFont,
     { width: Math.ceil(numberAdvance(target, fontLoaded) * size), fontSize: size, lineHeight: size + 4 },
-  ]}>{value.toFixed(2)}</ThemedText>;
+  ];
+  return <View>
+    {fontLoaded && <ThemedText aria-hidden selectable={false} allowFontScaling={false}
+      style={[numberStyle, styles.lcdInactive]}>{target.replace(/\d/g, '8')}</ThemedText>}
+    <ThemedText type="code" allowFontScaling={false} style={numberStyle}>{value.toFixed(2)}</ThemedText>
+  </View>;
 }
 
 function DispenserGrid({ prices, areaKey, animate }: { prices: GridPrices; areaKey?: string; animate: boolean }) {
@@ -228,6 +233,7 @@ const styles = StyleSheet.create({
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },
   lcdNumber: { color: lcdInk, fontWeight: '700', textAlign: 'right' },
   lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400' },
+  lcdInactive: { position: 'absolute', top: 0, left: 0, opacity: 0.16 },
   lcdLabel: { color: lcdInk, fontSize: 10, lineHeight: 14, fontWeight: '600' },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
   amount: { fontSize: 24, lineHeight: 32, fontWeight: '700', flexGrow: 1, fontVariant: ['tabular-nums'] },

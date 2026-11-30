@@ -17,7 +17,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Show city fuel prices in beveled seven-segment numerals on textured green LCD displays. Prices count up after city selection, and ranges stack when space is tight.
+- Show city fuel prices in beveled seven-segment numerals with faint inactive segments on textured green LCD displays. Prices count up after city selection, and ranges stack when space is tight.
 - Show the official GasUp wordmark in the website header at all screen sizes.
 - Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
 - Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
