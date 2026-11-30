@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
-import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { formatPrice, type Prices, type PricePoint, type DoeFuelPriceFeed } from '@/fuel/api';
@@ -20,13 +20,16 @@ const fuels = [
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
 
-export function PriceGrid({ prices, compactBar = false, areaKey, animate = false }: {
+export function PriceGrid({ prices, compactBar = false, areaKey, animate = false, reflectionOffset }: {
   prices: GridPrices;
   compactBar?: boolean;
   areaKey?: string;
   animate?: boolean;
+  reflectionOffset?: SharedValue<number>;
 }) {
-  return compactBar ? <DispenserGrid prices={prices} areaKey={areaKey} animate={animate} /> : <HistoryGrid prices={prices} />;
+  return compactBar
+    ? <DispenserGrid prices={prices} areaKey={areaKey} animate={animate} reflectionOffset={reflectionOffset} />
+    : <HistoryGrid prices={prices} />;
 }
 
 function HistoryGrid({ prices }: { prices: GridPrices }) {
@@ -69,6 +72,26 @@ const lcdPadding = 3;
 const dashAdvance = 0.82;
 const countDuration = 900;
 const minimumInlineDigitSize = 16.5;
+const reflectionGradient = 'linear-gradient(180deg, transparent 29%, rgba(77, 81, 85, 0.06) 38%, rgba(255, 255, 255, 0.20) 43%, rgba(255, 255, 255, 0.09) 52%, transparent 65%)';
+
+function LcdGlass({ width, offset }: { width: number; offset?: SharedValue<number> }) {
+  const reflection = useAnimatedStyle(() => {
+    const scroll = Math.max(0, offset?.value ?? 0);
+    // The reflection moves fastest near the top and settles into a shallow angle further down.
+    const progress = scroll / (scroll + 220);
+    return {
+      transform: [
+        { translateX: width * (progress - 0.5) * 0.34 },
+        { translateY: -4 + 20 * progress },
+        { rotate: `${-14 + progress * 22}deg` },
+      ],
+    };
+  });
+  return <View aria-hidden style={styles.lcdGlass}>
+    <Animated.View style={[styles.lcdReflection, reflection]} />
+    <View style={styles.lcdGlassEdge} />
+  </View>;
+}
 
 function LcdSymbol({ symbol, size, fontLoaded }: { symbol: string; size: number; fontLoaded: boolean }) {
   return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, fontLoaded && styles.lcdSegmentFont, {
@@ -96,19 +119,32 @@ function LcdNumber({ value, target, size, fontLoaded }: {
   </View>;
 }
 
-function DispenserGrid({ prices, areaKey, animate }: { prices: GridPrices; areaKey?: string; animate: boolean }) {
+function DispenserGrid({ prices, areaKey, animate, reflectionOffset }: {
+  prices: GridPrices; areaKey?: string; animate: boolean; reflectionOffset?: SharedValue<number>;
+}) {
   const [width, setWidth] = useState(0);
   const [fontLoaded] = useFonts(lcdFonts);
+  const initialReduceMotion = useReducedMotion();
+  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); },
+      () => { /* Keep the startup preference if the accessibility query fails. */ });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { active = false; subscription?.remove(); };
+  }, []);
   return <View style={styles.barPrices} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded} />
+    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded}
+      reflectionOffset={reduceMotion ? undefined : reflectionOffset} />
   </View>;
 }
 
-function DispenserCards({ prices, animate, width, fontLoaded }: {
+function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }: {
   prices: GridPrices;
   animate: boolean;
   width: number;
   fontLoaded: boolean;
+  reflectionOffset?: SharedValue<number>;
 }) {
   const { fontScale } = useWindowDimensions();
   const initialReduceMotion = useReducedMotion();
@@ -186,6 +222,7 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
               <LcdNumber value={high * fraction} target={highText} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>}
+          <LcdGlass width={Math.max(0, innerWidth)} offset={reflectionOffset} />
         </View>
       </View>;
     })}
@@ -225,6 +262,10 @@ const styles = StyleSheet.create({
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
     backgroundColor: '#e5e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
     borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },
+  lcdGlass: { ...StyleSheet.absoluteFill, overflow: 'hidden', pointerEvents: 'none' },
+  lcdReflection: { position: 'absolute', width: '170%', height: '170%', left: '-35%', top: '-35%',
+    ...(Platform.OS === 'web' ? { backgroundImage: reflectionGradient } : { experimental_backgroundImage: reflectionGradient }) },
+  lcdGlassEdge: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.72)' },
   lcdRow: { flexDirection: 'row', alignItems: 'center' },
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },

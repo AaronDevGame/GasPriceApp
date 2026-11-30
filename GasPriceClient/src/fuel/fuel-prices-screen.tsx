@@ -326,6 +326,7 @@ export default function FuelPricesScreen() {
   const rows = companyRows(tablePrices, sortByPrice);
   const hasPriceComparison = tablePrices.some(price => price.previousPrice);
   const reduceMotion = useReducedMotion();
+  const reflectionOffset = useSharedValue(0);
   const historyOpacity = useSharedValue(0);
   const neutralFade = useAnimatedStyle(() => ({
     opacity: 1 - historyOpacity.value,
@@ -397,9 +398,10 @@ export default function FuelPricesScreen() {
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
+          reflectionOffset.set(event.nativeEvent.contentOffset.y);
           updateMapShortcut();
         }}
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
@@ -453,7 +455,8 @@ export default function FuelPricesScreen() {
               </View>
             </View>
             {summary && <View style={wide && styles.wideSummaryGrid}>
-              <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual} />
+              <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual}
+                reflectionOffset={reflectionOffset} />
             </View>}
           </View>
         </ThemedView>
