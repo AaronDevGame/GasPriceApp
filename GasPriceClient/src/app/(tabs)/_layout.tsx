@@ -6,7 +6,6 @@ import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderBackground } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -68,7 +67,7 @@ const styles = StyleSheet.create({
   navInner: {
     width: '100%', maxWidth: 1160, minHeight: 84, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, paddingVertical: 10, paddingHorizontal: 12,
-    backgroundColor: WebHeaderBackground, borderRadius: 16,
+    backgroundColor: 'rgba(242, 245, 249, 0.94)', borderRadius: 16,
   },
   links: { flexDirection: 'row', gap: 4 }, navLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10 },
   navLabel: { fontSize: 11, lineHeight: 16, color: '#465A70' },
