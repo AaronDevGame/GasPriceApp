@@ -13,9 +13,9 @@ function asOf(value: string) {
   });
 }
 const fuels = [
-  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', backgroundColor: '#594415', borderColor: '#856928' },
-  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', backgroundColor: '#1B4B36', borderColor: '#327052' },
-  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', backgroundColor: '#552A2D', borderColor: '#804044' },
+  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', backgroundColor: '#FFD12C', borderColor: '#FFE478' },
+  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', backgroundColor: '#2DBE68', borderColor: '#60DC8E' },
+  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', backgroundColor: '#F44343', borderColor: '#FF7676' },
 ] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   barPrices: { flexDirection: 'row', gap: cardGap },
   barPrice: { borderWidth: 1,
     borderRadius: 12, paddingHorizontal: cardPadding, paddingVertical: 8, gap: 5 },
-  barCaption: { color: '#F5F5F5', fontSize: 12, lineHeight: 16 },
+  barCaption: { color: '#151A20', fontSize: 12, lineHeight: 16 },
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
     backgroundColor: '#e5e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
     borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },

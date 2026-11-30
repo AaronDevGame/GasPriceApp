@@ -19,7 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Identify city fuel price cards by their backgrounds: yellow for Diesel, green for RON 91, and red for RON 95.
+- Show city fuel grades as text labels on bright pump-style panels in yellow for Diesel, green for RON 91, and red for RON 95.
 - Give the fuel LCDs neutral-white backlights with distinct patterns of fading and wear.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments. Prices count up after city selection, and ranges stack when space is tight.
 - Show the official GasUp wordmark in the website header at all screen sizes.
