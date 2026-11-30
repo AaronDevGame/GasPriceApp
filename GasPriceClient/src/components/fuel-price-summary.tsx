@@ -13,9 +13,9 @@ function asOf(value: string) {
   });
 }
 const fuels = [
-  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', plateColor: '#CDA941', captionColor: '#211C0E' },
-  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', plateColor: '#2D674D', captionColor: '#F3F1E9' },
-  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', plateColor: '#A33C38', captionColor: '#F3F1E9' },
+  { key: 'diesel', label: 'Diesel', octane: null, stripe: '#BA9A42' },
+  { key: 'gasoline91', label: 'Gasoline 91', octane: '91', stripe: '#337850' },
+  { key: 'gasoline95', label: 'Gasoline 95', octane: '95', stripe: '#A93D33' },
 ] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
@@ -61,17 +61,13 @@ function HistoryGrid({ prices }: { prices: GridPrices }) {
 const lcdInk = '#282828';
 const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
-const lcdBacklights = {
-  diesel: require('../../assets/images/fuel-lcd-backlight.png'),
-  gasoline91: require('../../assets/images/fuel-lcd-backlight-worn.png'),
-  gasoline95: require('../../assets/images/fuel-lcd-backlight-faded.png'),
-};
-const cardGap = 6;
-const cardPadding = 6;
-const lcdPadding = 3;
+const backlight = require('../../assets/images/fuel-lcd-backlight-worn.png');
+const panelInset = 5;
+const railGap = 5;
+const glassInset = 7;
 const dashAdvance = 0.82;
 const countDuration = 900;
-const minimumInlineDigitSize = 16.5;
+
 const reflectionGradient = 'linear-gradient(180deg, transparent 29%, rgba(77, 81, 85, 0.06) 38%, rgba(255, 255, 255, 0.20) 43%, rgba(255, 255, 255, 0.09) 52%, transparent 65%)';
 
 function LcdGlass({ width, offset }: { width: number; offset?: SharedValue<number> }) {
@@ -149,7 +145,7 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
   const { fontScale } = useWindowDimensions();
   const initialReduceMotion = useReducedMotion();
   const [progress, setProgress] = useState(animate && !initialReduceMotion ? 0 : 1);
-  const cards = fuels.map(fuel => {
+  const cards = [fuels[1], fuels[2], fuels[0]].map(fuel => {
     const range = prices[fuel.key];
     const low = range?.minPrice ?? range?.maxPrice ?? null;
     const high = range?.minPrice != null && range.maxPrice !== range.minPrice ? range.maxPrice : null;
@@ -191,42 +187,44 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
 
   const rowWidth = Math.max(...cards.map(({ lowText, highText }) =>
     numberAdvance(lowText, fontLoaded) + (highText ? dashAdvance + numberAdvance(highText, fontLoaded) : 0)));
-  const singleWidth = Math.max(...cards.flatMap(({ lowText, highText }) =>
-    [numberAdvance(lowText, fontLoaded), numberAdvance(highText, fontLoaded)]));
-  const innerWidth = (width - 2 * cardGap) / 3 - 2 * (cardPadding + lcdPadding + 2);
-  const scale = Math.max(1, fontScale);
-  const stacked = cards.some(({ high }) => high !== null) && innerWidth < rowWidth * minimumInlineDigitSize * scale;
-  const digitSize = width > 0
-    ? Math.max(1, Math.min((stacked ? 27 : 34) * scale, innerWidth / Math.max(1, stacked ? singleWidth : rowWidth)))
-    : 18;
+  const scale = Math.max(1, Math.min(fontScale, 1.6));
+  const compact = width < 355;
+  const railWidth = (compact ? 92 : 110) * scale;
+  const glassWidth = width - 2 * (panelInset + 1) - railGap - railWidth;
+  const digitSize = Math.max(1, Math.min(38 * scale, (glassWidth - 2 * (glassInset + 1) - 3) / Math.max(1, rowWidth)));
+  const rowHeight = Math.ceil(Math.max(36 * scale, digitSize + 6));
   const fraction = animate ? progress : 1;
 
   return <>
-    {cards.map(({ key, label, shortLabel, plateColor, captionColor, range, low, high, lowText, highText }) => {
-      const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
-      return <View key={key} style={[styles.price, styles.barPrice]} accessible
-        accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}>
-        <ThemedText aria-hidden type="smallBold"
-          style={[styles.barCaption, { backgroundColor: plateColor, color: captionColor }]}>{shortLabel}</ThemedText>
-        <View aria-hidden style={styles.lcd}>
-          <Image source={lcdBacklights[key]} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
-          {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> : stacked && high !== null ? [
-            { caption: 'Low', value: low, target: lowText },
-            { caption: 'High', value: high, target: highText },
-          ].map(({ caption, value, target }) => <View key={caption} style={styles.lcdEndpoint}>
-            <ThemedText style={styles.lcdLabel}>{caption}</ThemedText>
-            <LcdNumber value={value * fraction} target={target} size={digitSize} fontLoaded={fontLoaded} />
-          </View>) : <View style={styles.lcdRow}>
-            <LcdNumber value={low * fraction} target={lowText} size={digitSize} fontLoaded={fontLoaded} />
+    <View aria-hidden style={{ width: railWidth }}>
+      {cards.map(({ key, octane, stripe }) => <View key={key} style={[styles.plate, { height: rowHeight, borderLeftColor: stripe }]}>
+        <ThemedText allowFontScaling={false} style={[styles.fuelType, { fontSize: (compact ? 9 : 11) * scale }]}>
+          {octane ? 'Gasoline' : 'Diesel'}
+        </ThemedText>
+        {octane && <View style={[styles.decal, { width: 30 * scale, height: 30 * scale }]}>
+          <ThemedText allowFontScaling={false} style={[styles.ron, { backgroundColor: stripe, fontSize: 7 * scale, lineHeight: 9 * scale }]}>RON</ThemedText>
+          <ThemedText allowFontScaling={false} style={[styles.octane, { fontSize: 19 * scale, lineHeight: 19 * scale }]}>{octane}</ThemedText>
+        </View>}
+      </View>)}
+    </View>
+    <View style={styles.lcd}>
+      <Image source={backlight} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
+      {cards.map(({ key, label, range, low, high, lowText, highText }) => {
+        const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
+        return <View key={key} accessible accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}
+          style={[styles.lcdRow, { height: rowHeight }]}>
+          <View aria-hidden style={styles.digits}>
+            {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> :
+              <LcdNumber value={low * fraction} target={lowText} size={digitSize} fontLoaded={fontLoaded} />}
             {high !== null && <>
               <LcdSymbol symbol="–" size={digitSize} fontLoaded={fontLoaded} />
               <LcdNumber value={high * fraction} target={highText} size={digitSize} fontLoaded={fontLoaded} />
             </>}
-          </View>}
-          <LcdGlass width={Math.max(0, innerWidth)} offset={reflectionOffset} />
-        </View>
-      </View>;
-    })}
+          </View>
+        </View>;
+      })}
+      <LcdGlass width={Math.max(0, glassWidth)} offset={reflectionOffset} />
+    </View>
   </>;
 }
 
@@ -256,25 +254,26 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
 }
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
-  barPrices: { flexDirection: 'row', gap: cardGap },
-  barPrice: { backgroundColor: '#292D30', borderColor: '#4B5257', borderTopColor: '#646B70', borderWidth: 1,
-    borderRadius: 5, paddingHorizontal: cardPadding, paddingVertical: 6, gap: 5 },
-  barCaption: { borderRadius: 1, paddingHorizontal: 6, paddingVertical: 2,
-    fontSize: 11, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase' },
-  lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
-    backgroundColor: '#e5e5e5', borderRadius: 3, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
-    borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },
+  barPrices: { flexDirection: 'row', gap: railGap, padding: panelInset, alignSelf: 'flex-end',
+    width: '100%', maxWidth: 405, backgroundColor: '#363837', borderWidth: 1, borderColor: '#5F605D', borderRadius: 4 },
+  plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 3,
+    backgroundColor: '#D4D2C9', borderLeftWidth: 3, borderBottomColor: '#60615B', borderBottomWidth: StyleSheet.hairlineWidth },
+  fuelType: { color: '#242622', fontWeight: '700', textTransform: 'uppercase' },
+  decal: { backgroundColor: '#E8CA66', borderColor: '#444437', borderWidth: 1, justifyContent: 'center' },
+  ron: { color: '#FFFDF3', textAlign: 'center', fontWeight: '700', includeFontPadding: false },
+  octane: { color: '#22241F', textAlign: 'center', fontWeight: '900', includeFontPadding: false },
+  lcd: { flex: 1, minWidth: 0, justifyContent: 'center', overflow: 'hidden', backgroundColor: '#dedede',
+    borderRadius: 2, borderColor: '#787878', borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: glassInset },
   lcdGlass: { ...StyleSheet.absoluteFill, overflow: 'hidden', pointerEvents: 'none' },
   lcdReflection: { position: 'absolute', width: '170%', height: '170%', left: '-35%', top: '-35%',
     ...(Platform.OS === 'web' ? { backgroundImage: reflectionGradient } : { experimental_backgroundImage: reflectionGradient }) },
   lcdGlassEdge: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.72)' },
-  lcdRow: { flexDirection: 'row', alignItems: 'center' },
-  lcdEndpoint: { alignItems: 'center', gap: 2 },
+  lcdRow: { justifyContent: 'center', alignItems: 'flex-end' },
+  digits: { flexDirection: 'row', alignItems: 'center' },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },
   lcdNumber: { color: lcdInk, fontWeight: '700', textAlign: 'right' },
   lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400', includeFontPadding: false },
   lcdInactive: { position: 'absolute', top: 0, left: 0, opacity: 0.16 },
-  lcdLabel: { color: lcdInk, fontSize: 10, lineHeight: 14, fontWeight: '600' },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
   amount: { fontSize: 24, lineHeight: 32, fontWeight: '700', flexGrow: 1, fontVariant: ['tabular-nums'] },
   card: { padding: 20, borderRadius: 14, gap: 12 }, history: { gap: 12 }, toggle: { minHeight: 44, justifyContent: 'center' },
