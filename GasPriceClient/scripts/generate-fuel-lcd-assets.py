@@ -6,7 +6,7 @@ from random import Random
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from PIL import Image, ImageDraw
+from PIL import Image
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -76,55 +76,32 @@ def generate_font():
     font.save(output)
 
 
-def backlight(base, worn=False):
+def backlight(base, glow_center, wear_center, wear_depth):
     width, height = 288, 120
     random = Random(3310)
+    glow_x, glow_y = glow_center
+    wear_x, wear_y = wear_center
     pixels = []
     for row in range(height):
         for col in range(width):
             x, y = col / (width - 1), row / (height - 1)
-            glow = exp(-((x - .43) / .65) ** 2 - ((y - .57) / .67) ** 2)
+            glow = exp(-((x - glow_x) / .61) ** 2 - ((y - glow_y) / .67) ** 2)
             edge = exp(-x * 19) + exp(-(1 - x) * 19) + exp(-y * 18) + exp(-(1 - y) * 22)
             mottling = sin(15 * x + 7 * y) + .65 * sin(29 * x - 16 * y) + .45 * sin(17 * x + 31 * y)
-            shade = 26 * glow - 11 * edge + 1.8 * mottling + random.gauss(0, 1.2)
-            if worn:
-                # A broad dim spot with an uneven edge and a smaller stain in the top corner.
-                dim_spot = exp(-((x - .55 - .04 * sin(y * 11)) / .32) ** 2 - ((y - .48) / .53) ** 2)
-                corner = exp(-((x - .09) / .18) ** 2 - ((y - .09) / .28) ** 2)
-                shade -= (38 + 5 * mottling) * dim_spot + 10 * corner
-            pixels.append(tuple(round(channel + shade) for channel in base))
+            dim_spot = exp(-((x - wear_x - .04 * sin(y * 11)) / .29) ** 2 - ((y - wear_y) / .52) ** 2)
+            shade = 16 * glow - 10 * edge - (wear_depth + 4 * mottling) * dim_spot
+            shade += 2 * mottling + random.gauss(0, 1.2)
+            pixels.append(tuple(min(255, round(channel + shade)) for channel in base))
     image = Image.new("RGB", (width, height))
     image.putdata(pixels)
     return image
 
 
-def cracked_glass(image):
-    # Draw fine fractures at twice the texture resolution, then soften their edges.
-    width, height = image.width * 2, image.height * 2
-    glass = image.resize((width, height), Image.Resampling.BICUBIC)
-    draw = ImageDraw.Draw(glass, "RGBA")
-    fractures = (
-        (3, ((.941, 0), (.93, .125), (.902, .225), (.914, .342), (.89, .46),
-             (.925, .608), (.941, .762), (.978, .88), (1, .969))),
-        (2, ((.93, .125), (.865, .202), (.814, .186), (.774, .23), (.728, .156), (.677, .135), (.627, 0))),
-        (2, ((.914, .342), (.954, .327), (.978, .373), (1, .372))),
-        (1, ((.89, .46), (.846, .491), (.823, .571), (.76, .594))),
-        (1, ((.941, .762), (.901, .83), (.888, .935), (.854, 1))),
-        (1, ((.865, .202), (.842, .095), (.827, .073), (.804, 0))),
-    )
-    for stroke, path in fractures:
-        points = [(round(x * width), round(y * height)) for x, y in path]
-        # The lighter lip beside the dark fracture catches light through the glass.
-        draw.line([(x + 2, y - 1) for x, y in points], fill=(241, 249, 175, 190), width=stroke + 1)
-        draw.line(points, fill=(42, 52, 17, 156), width=stroke)
-    return glass.resize(image.size, Image.Resampling.LANCZOS)
-
-
 def generate_textures():
     textures = {
-        "fuel-lcd-backlight.png": backlight((184, 209, 89)),
-        "fuel-lcd-backlight-worn.png": backlight((181, 204, 83), worn=True),
-        "fuel-lcd-backlight-cracked.png": cracked_glass(backlight((155, 178, 68))),
+        "fuel-lcd-backlight.png": backlight((238, 239, 236), (.36, .56), (.86, .78), 13),
+        "fuel-lcd-backlight-worn.png": backlight((237, 225, 199), (.26, .56), (.59, .45), 30),
+        "fuel-lcd-backlight-cool.png": backlight((219, 229, 239), (.72, .37), (.20, .67), 28),
     }
     for name, image in textures.items():
         image.save(ASSETS / "images" / name, optimize=True)
