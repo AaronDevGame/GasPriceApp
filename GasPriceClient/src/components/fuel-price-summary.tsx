@@ -57,13 +57,13 @@ function HistoryGrid({ prices }: { prices: GridPrices }) {
   </View>;
 }
 
-const lcdInk = '#23282d';
+const lcdInk = '#282828';
 const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
 const lcdBacklights = {
   diesel: require('../../assets/images/fuel-lcd-backlight.png'),
   gasoline91: require('../../assets/images/fuel-lcd-backlight-worn.png'),
-  gasoline95: require('../../assets/images/fuel-lcd-backlight-cool.png'),
+  gasoline95: require('../../assets/images/fuel-lcd-backlight-faded.png'),
 };
 const cardGap = 6;
 const cardPadding = 6;
@@ -230,8 +230,8 @@ const styles = StyleSheet.create({
   nozzle: { width: 16, height: 16 },
   barCaption: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
-    backgroundColor: '#e3e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#8a9197', borderTopWidth: 2,
-    borderTopColor: '#6b7279', borderBottomColor: '#c4cbd1', paddingHorizontal: lcdPadding, paddingVertical: 5 },
+    backgroundColor: '#e5e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
+    borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },
   lcdRow: { flexDirection: 'row', alignItems: 'center' },
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },

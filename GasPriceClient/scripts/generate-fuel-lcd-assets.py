@@ -76,7 +76,7 @@ def generate_font():
     font.save(output)
 
 
-def backlight(base, glow_center, wear_center, wear_depth):
+def backlight(glow_center, wear_center, wear_depth):
     width, height = 288, 120
     random = Random(3310)
     glow_x, glow_y = glow_center
@@ -91,17 +91,17 @@ def backlight(base, glow_center, wear_center, wear_depth):
             dim_spot = exp(-((x - wear_x - .04 * sin(y * 11)) / .29) ** 2 - ((y - wear_y) / .52) ** 2)
             shade = 16 * glow - 10 * edge - (wear_depth + 4 * mottling) * dim_spot
             shade += 2 * mottling + random.gauss(0, 1.2)
-            pixels.append(tuple(min(255, round(channel + shade)) for channel in base))
-    image = Image.new("RGB", (width, height))
+            pixels.append(min(255, round(238 + shade)))
+    image = Image.new("L", (width, height))
     image.putdata(pixels)
     return image
 
 
 def generate_textures():
     textures = {
-        "fuel-lcd-backlight.png": backlight((238, 239, 236), (.36, .56), (.86, .78), 13),
-        "fuel-lcd-backlight-worn.png": backlight((237, 225, 199), (.26, .56), (.59, .45), 30),
-        "fuel-lcd-backlight-cool.png": backlight((219, 229, 239), (.72, .37), (.20, .67), 28),
+        "fuel-lcd-backlight.png": backlight((.36, .56), (.86, .78), 13),
+        "fuel-lcd-backlight-worn.png": backlight((.26, .56), (.59, .45), 36),
+        "fuel-lcd-backlight-faded.png": backlight((.72, .37), (.12, .67), 34),
     }
     for name, image in textures.items():
         image.save(ASSETS / "images" / name, optimize=True)
