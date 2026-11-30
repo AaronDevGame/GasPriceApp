@@ -5,6 +5,7 @@ import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, useWindowDime
 import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { dispenserColors } from '@/fuel/fuel-price-colors';
 import { formatPrice, type Prices, type PricePoint, type DoeFuelPriceFeed } from '@/fuel/api';
 
 function asOf(value: string) {
@@ -190,7 +191,7 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
   const scale = Math.max(1, Math.min(fontScale, 1.6));
   const compact = width < 355;
   const railWidth = (compact ? 92 : 110) * scale;
-  const glassWidth = width - 2 * (panelInset + 1) - railGap - railWidth;
+  const glassWidth = width - 2 * panelInset - railGap - railWidth;
   const digitSize = Math.max(1, Math.min(38 * scale, (glassWidth - 2 * (glassInset + 1) - 3) / Math.max(1, rowWidth)));
   const rowHeight = Math.ceil(Math.max(36 * scale, digitSize + 6));
   const fraction = animate ? progress : 1;
@@ -254,11 +255,10 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
 }
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
-  barPrices: { flexDirection: 'row', gap: railGap, padding: panelInset, alignSelf: 'flex-end',
-    width: '100%', maxWidth: 405, backgroundColor: '#363837', borderWidth: 1, borderColor: '#5F605D', borderRadius: 4 },
+  barPrices: { flexDirection: 'row', gap: railGap, padding: panelInset, width: '100%', backgroundColor: dispenserColors.cabinet },
   plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 3,
-    backgroundColor: '#D4D2C9', borderLeftWidth: 3, borderBottomColor: '#60615B', borderBottomWidth: StyleSheet.hairlineWidth },
-  fuelType: { color: '#242622', fontWeight: '700', textTransform: 'uppercase' },
+    backgroundColor: dispenserColors.plate, borderLeftWidth: 3, borderBottomColor: '#60615B', borderBottomWidth: StyleSheet.hairlineWidth },
+  fuelType: { color: dispenserColors.ink, fontWeight: '700', textTransform: 'uppercase' },
   decal: { backgroundColor: '#E8CA66', borderColor: '#444437', borderWidth: 1, justifyContent: 'center' },
   ron: { color: '#FFFDF3', textAlign: 'center', fontWeight: '700', includeFontPadding: false },
   octane: { color: '#22241F', textAlign: 'center', fontWeight: '900', includeFontPadding: false },

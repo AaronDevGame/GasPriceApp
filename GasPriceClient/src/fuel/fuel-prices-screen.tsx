@@ -31,7 +31,7 @@ import type { CompanyPrice, Point } from '@/map/types';
 import { companyKey, estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
 import { companyFuelGrades as grades, companyPriceLabel, describeDoePriceChange } from '@/fuel/company-prices';
 import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
-import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
+import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
@@ -413,14 +413,14 @@ export default function FuelPricesScreen() {
           </View>}
         </View>
         <ThemedView style={[styles.stickyBar, gutters]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <View style={[styles.panel, styles.priceBar, wide && styles.widePriceBar]}>
+          <View style={[styles.priceBar, wide && styles.widePriceBar]}>
             <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" style={styles.summaryHeading}>Fuel prices</ThemedText>
                 <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={2} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
                   {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
                 </ThemedText>
-                {summary && <ThemedText type="small" themeColor="textSecondary" style={styles.summaryLabel}
+                {summary && <ThemedText type="small" style={styles.summaryLabel}
                   accessibilityLabel={`${summary.label}, pesos per liter`}>
                   {summary.label} · pesos/L
                 </ThemedText>}
@@ -438,19 +438,24 @@ export default function FuelPricesScreen() {
                     scroll.current?.scrollTo({ y: topHeight, animated: false });
                     setShowCities(true);
                   }}
-                  style={({ pressed, hovered }) => [styles.control, (showCities || hovered) && styles.controlActive,
-                    (pressed || !authenticated) && styles.controlDimmed]}>
-                  <AppIcon name="search" color={showCities ? colors.accent : colors.muted} />
-                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.controlLabel}>Search</ThemedText>}
+                  style={[styles.searchAction, !authenticated && styles.controlDimmed]}>
+                  {({ pressed, hovered }) => <>
+                    <View style={[styles.searchBezel, hovered && styles.searchBezelHover]}>
+                      <View style={[styles.searchCap, (pressed || showCities) && styles.searchCapPressed]}>
+                        <AppIcon name="search" color={dispenserColors.ink} />
+                      </View>
+                    </View>
+                    <ThemedText type="smallBold" style={styles.searchLegend}>Search</ThemedText>
+                  </>}
                 </Pressable>
                 {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                   onPress={() => {
                     const layout = mapLayout.current;
                     if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
                   }}
-                  style={({ pressed, hovered }) => [styles.control, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-                  <AppIcon name="map" color={colors.accent} />
-                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.controlLabel}>Show on map</ThemedText>}
+                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.searchBezelHover, pressed && styles.controlDimmed]}>
+                  <AppIcon name="map" color={dispenserColors.plate} />
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.searchLegend}>Show on map</ThemedText>}
                 </Pressable>}
               </View>
             </View>
@@ -596,17 +601,29 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  priceBar: { padding: 12, gap: 10 },
-  widePriceBar: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 20 },
-  locationHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wideLocationHeading: { flex: 0.95, minWidth: 0, gap: 10 },
-  areaHeading: { flex: 1, minWidth: 0, gap: 3 },
-  summaryHeading: { fontSize: 13, lineHeight: 17, color: colors.accent },
-  areaTitle: { fontSize: 21, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4 },
+  priceBar: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
+  widePriceBar: { flexDirection: 'row' },
+  locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5 },
+  wideLocationHeading: { flex: 1, minWidth: 0, paddingRight: 0 },
+  areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8,
+    backgroundColor: dispenserColors.plate, borderWidth: 1, borderColor: '#9D9D92', borderLeftWidth: 3, borderLeftColor: '#77796E' },
+  summaryHeading: { fontSize: 12, lineHeight: 16, color: dispenserColors.ink },
+  areaTitle: { fontSize: 21, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4, color: dispenserColors.ink },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
-  summaryLabel: { fontSize: 12, lineHeight: 16, color: colors.muted },
-  wideSummaryGrid: { flex: 1, minWidth: 0 },
-  actions: { flexDirection: 'row', gap: 6 },
+  summaryLabel: { fontSize: 12, lineHeight: 16, color: '#4A4C46' },
+  wideSummaryGrid: { width: 405, minWidth: 0 },
+  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 6,
+    backgroundColor: '#292B29', borderWidth: 1, borderColor: '#4A4C46' },
+  searchAction: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  searchBezel: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#181918', borderWidth: 1, borderColor: '#77796E' },
+  searchBezelHover: { borderColor: dispenserColors.search },
+  searchCap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: dispenserColors.search, borderWidth: 1, borderTopColor: '#FFC284',
+    borderLeftColor: '#FFAE5E', borderRightColor: '#C45D08', borderBottomColor: '#A84F08' },
+  searchCapPressed: { transform: [{ scale: 0.91 }], borderTopColor: '#A84F08', borderBottomColor: '#FFC284' },
+  searchLegend: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
+  mapShortcut: { backgroundColor: '#363837', borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
   controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },

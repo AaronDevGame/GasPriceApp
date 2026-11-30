@@ -7,3 +7,11 @@ export const fuelPriceColors = {
   accentSurface: '#203B56',
   muted: '#AABACD',
 } as const;
+
+export const dispenserColors = {
+  cabinet: '#363837',
+  trim: '#5F605D',
+  plate: '#D4D2C9',
+  ink: '#242622',
+  search: '#FF820A',
+} as const;
