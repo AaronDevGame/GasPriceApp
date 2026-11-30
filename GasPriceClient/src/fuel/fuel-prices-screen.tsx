@@ -416,12 +416,12 @@ export default function FuelPricesScreen() {
           <View style={[styles.priceBar, wide && styles.widePriceBar]}>
             <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
               <View style={styles.areaHeading}>
-                <ThemedText accessibilityRole="header" type="smallBold" style={styles.summaryHeading}>Fuel prices</ThemedText>
+                <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
                 <View style={styles.areaDetails}>
                   <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
                     {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
                   </ThemedText>
-                  {summary && <ThemedText type="small" numberOfLines={1} style={styles.summaryLabel}
+                  {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.summaryLabel}
                     accessibilityLabel={`${summary.label}, pesos per liter`}>
                     {summary.label} · pesos/L
                   </ThemedText>}
@@ -437,7 +437,7 @@ export default function FuelPricesScreen() {
                 {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
               </Pressable>}
             </View>
-            {summary && <View style={wide && styles.wideSummaryGrid}>
+            {summary && <View style={[styles.priceFrame, wide && styles.widePriceFrame]}>
               <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual}
                 reflectionOffset={reflectionOffset} />
             </View>}
@@ -595,18 +595,18 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  priceBar: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
+  priceBar: { gap: 8 },
   widePriceBar: { flexDirection: 'row' },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5 },
   wideLocationHeading: { flex: 1, minWidth: 0, paddingRight: 0 },
-  areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8,
-    backgroundColor: dispenserColors.plate, borderWidth: 1, borderColor: '#9D9D92', borderLeftWidth: 3, borderLeftColor: '#77796E' },
-  summaryHeading: { fontSize: 12, lineHeight: 16, color: dispenserColors.ink },
+  areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
+  areaLabel: { fontSize: 12, lineHeight: 16 },
   areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4, color: dispenserColors.ink },
+  areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
-  summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: '#4A4C46' },
-  wideSummaryGrid: { width: 405, minWidth: 0 },
+  summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
+  priceFrame: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
+  widePriceFrame: { width: 407, minWidth: 0 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
