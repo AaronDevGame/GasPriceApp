@@ -28,6 +28,10 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
+const levelButtonHeight = 44;
+const levelGroupPadding = 3;
+const compactLevelGroupPadding = 2;
+const levelGroupBorder = 1;
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -334,17 +338,30 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const theme = useTheme();
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
   const searchForeground = citySearchOpen ? colors.accent : theme.text;
+  const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
+    aria-expanded={citySearchOpen}
+    style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton, compactLevelButtons && styles.compactLevelButton,
+      compactLevelButtons && styles.compactCitySearchButton, (pressed || hovered) && styles.levelButtonHover,
+      citySearchOpen && styles.levelButtonSelected,
+      citySearchButton.disabled && styles.levelButtonDisabled]}>
+    <AppIcon name="search" color={searchForeground} />
+    {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
+      style={{ color: searchForeground }}>Search</ThemedText>}
+  </Pressable>;
   return <View style={styles.wrapper}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      <View style={styles.toolbarHeading}>
-        <ThemedText accessibilityRole="header" aria-level={2} style={styles.title}>Fuel map</ThemedText>
+      <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
+        <View style={styles.titleRow}>
+          <ThemedText accessibilityRole="header" aria-level={2} style={styles.title}>Fuel map</ThemedText>
+          {!wide && searchButton}
+        </View>
         {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
           onPress={centerOnMetroManila}>
           <ThemedText type="smallBold" style={styles.metroButtonText}>Center on Metro Manila</ThemedText>
         </Pressable>}
       </View>
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
-        <ScrollView id="map-level-tabs" horizontal style={wide && styles.wideLevelScroller}
+        <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide} style={wide && styles.wideLevelScroller}
           contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
           accessibilityLabel="Map geographic levels">
           {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
@@ -369,16 +386,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             </ThemedText>
           </Pressable>)}
         </ScrollView>
-        {citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
-          aria-expanded={citySearchOpen}
-          style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton,
-            compactLevelButtons && styles.compactLevelButton, (pressed || hovered) && styles.levelButtonHover,
-            citySearchOpen && styles.levelButtonSelected,
-            citySearchButton.disabled && styles.levelButtonDisabled]}>
-          <AppIcon name="search" color={searchForeground} />
-          {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
-            style={{ color: searchForeground }}>Search</ThemedText>}
-        </Pressable>}
+        {wide && searchButton}
       </View>
     </View>
     {children}
@@ -500,16 +508,20 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
 const styles = StyleSheet.create({
   toolbar: { gap: 9 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toolbarHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  toolbarHeading: { gap: 8 },
+  wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   toolbarControls: { flexDirection: 'row', alignItems: 'stretch', gap: 6, minWidth: 0 },
   wideToolbarControls: { flexShrink: 1 },
-  citySearchButton: { alignSelf: 'center', flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
+  citySearchButton: { minHeight: levelButtonHeight + 2 * (levelGroupPadding + levelGroupBorder),
+    flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
+  compactCitySearchButton: { minHeight: levelButtonHeight + 2 * (compactLevelGroupPadding + levelGroupBorder) },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
-  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 3,
-    backgroundColor: colors.inset, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
-  compactLevelButtons: { gap: 2, padding: 2 },
-  levelButton: { minHeight: 44, paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
+  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: levelGroupPadding,
+    backgroundColor: colors.inset, borderRadius: 12, borderWidth: levelGroupBorder, borderColor: colors.border },
+  compactLevelButtons: { gap: 2, padding: compactLevelGroupPadding },
+  levelButton: { minHeight: levelButtonHeight, paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
     borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   fillLevelButton: { flexGrow: 1 },
   compactLevelButton: { minWidth: 44, paddingHorizontal: 2 },
