@@ -75,7 +75,7 @@ export function FuelNewsHeadline({ items, inPriceBar = false }: { items: NewsIte
   }) : 0;
   return <View style={[styles.strip, inPriceBar && styles.priceCard]}>
     <View style={[styles.label, inPriceBar ? styles.priceLabel : compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
-      <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(item.article.status)}</ThemedText>
+      <ThemedText type="smallBold" style={[styles.labelText, inPriceBar && styles.lcdInk]}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${headline}. Published ${publicationDate}`} style={styles.link}
@@ -106,9 +106,9 @@ export function FuelNewsHeadline({ items, inPriceBar = false }: { items: NewsIte
     </Link>
     {count > 1 && <View style={styles.controls}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous headline" onPress={() => setIndex(current => (current + count - 1) % count)}
-        style={styles.control}><ThemedText style={styles.arrow}>‹</ThemedText></Pressable>
+        style={styles.control}><ThemedText style={[styles.arrow, inPriceBar && styles.lcdInk]}>‹</ThemedText></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Next headline" onPress={() => setIndex(current => (current + 1) % count)}
-        style={styles.control}><ThemedText style={styles.arrow}>›</ThemedText></Pressable>
+        style={styles.control}><ThemedText style={[styles.arrow, inPriceBar && styles.lcdInk]}>›</ThemedText></Pressable>
     </View>}
   </View>;
 }
@@ -119,12 +119,14 @@ const styles = StyleSheet.create({
   headlineViewport: { flex: 1, minWidth: 0, overflow: 'hidden' },
   headlineScroll: { flexGrow: 0 },
   headline: { color: '#F2F6FC', flexShrink: 1, minWidth: 0 },
-  priceHeadline: { lineHeight: 17, alignSelf: 'stretch' },
+  lcdInk: { color: '#293529', fontFamily: 'monospace' },
+  priceHeadline: { color: '#202D22', fontFamily: 'monospace', lineHeight: 17, alignSelf: 'stretch' },
   date: { color: '#8B8B8B', fontSize: 11 },
-  priceDate: { color: dispenserColors.plate, lineHeight: 14 },
+  priceDate: { fontFamily: 'monospace', color: '#394737', lineHeight: 14 },
   mobileDate: { maxWidth: '40%' },
   strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, paddingRight: 10, backgroundColor: '#182332' },
-  priceCard: { minHeight: 54, paddingRight: 0, borderWidth: 1, borderRadius: 5, borderColor: dispenserColors.trim, backgroundColor: dispenserColors.cabinet },
+  priceCard: { minHeight: 56, paddingRight: 0, borderWidth: 5, borderRadius: 5, borderColor: dispenserColors.cabinet, backgroundColor: '#C5D1B5',
+    boxShadow: 'inset 0 2px 4px #758269' },
   label: { backgroundColor: '#203650', justifyContent: 'center' },
   priceLabel: { backgroundColor: 'transparent', paddingHorizontal: 12, borderRightWidth: 1, borderRightColor: dispenserColors.trim },
   compactLabel: { alignItems: 'center', paddingHorizontal: 10 },

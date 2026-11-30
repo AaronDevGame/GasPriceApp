@@ -390,6 +390,8 @@ export default function FuelPricesScreen() {
     }
   };
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
+  const place = visibleSelection ? doeLocationLabel(visibleSelection) : null;
+  const areaTitle = place ?? (fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area');
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
@@ -418,18 +420,24 @@ export default function FuelPricesScreen() {
             <View style={wide && styles.wideLocationColumn}>
               {desktop && <FuelNewsHeadline items={news.items} inPriceBar />}
               <View style={[styles.locationHeading, wide && styles.wideLocationHeading, desktop && styles.desktopLocationCard]}>
-                <View style={styles.areaHeading}>
-                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={[styles.areaLabel, desktop && styles.desktopAreaDetail]}>Fuel area</ThemedText>
+                {desktop ? <View accessibilityRole="header" aria-level={2} accessibilityLabel={areaTitle} style={styles.keypad}>
+                  {place ? place.normalize().toLocaleUpperCase('en-PH').split(/[\s,]+/).filter(Boolean).map((word, index) =>
+                    <View key={index} aria-hidden style={styles.keyWord}>
+                      {Array.from(word).map((letter, position) =>
+                        <ThemedText key={position} style={styles.keycap}>{letter}</ThemedText>)}
+                    </View>) : <ThemedText style={styles.keypadStatus}>{areaTitle}</ThemedText>}
+                </View> : <View style={styles.areaHeading}>
+                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
                   <View style={styles.areaDetails}>
-                    <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle, desktop && styles.desktopAreaTitle]}>
-                      {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
+                    <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                      {areaTitle}
                     </ThemedText>
-                    {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.summaryLabel, desktop && styles.desktopAreaDetail]}
+                    {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.summaryLabel}
                       accessibilityLabel={`${summary.label}, pesos per liter`}>
                       {summary.label} · pesos/L
                     </ThemedText>}
                   </View>
-                </View>
+                </View>}
                 {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                   onPress={() => {
                     const layout = mapLayout.current;
@@ -604,14 +612,18 @@ const styles = StyleSheet.create({
   wideLocationColumn: { flex: 1, minWidth: 0, gap: 4 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5 },
   wideLocationHeading: { flex: 1, minWidth: 0, paddingRight: 0 },
-  desktopLocationCard: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5, paddingRight: 5 },
+  desktopLocationCard: { flexBasis: 'auto', alignItems: 'center', backgroundColor: dispenserColors.plate, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5, paddingRight: 5 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
   areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
-  desktopAreaTitle: { color: '#F2F6FC' },
-  desktopAreaDetail: { color: dispenserColors.plate },
+  keypad: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 5 },
+  keyWord: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  keycap: { minWidth: 24, textAlign: 'center', paddingHorizontal: 2, paddingVertical: 2, lineHeight: 23, fontSize: 17,
+    fontWeight: '700', color: '#FAF9F3', backgroundColor: dispenserColors.cabinet, borderRadius: 3, borderWidth: 1,
+    borderColor: dispenserColors.ink, borderTopColor: '#767772', borderBottomWidth: 3 },
+  keypadStatus: { color: dispenserColors.ink },
   summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
   priceFrame: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
   widePriceFrame: { width: 407, minWidth: 0 },
