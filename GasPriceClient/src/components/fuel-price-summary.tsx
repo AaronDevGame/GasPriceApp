@@ -56,7 +56,7 @@ function HistoryGrid({ prices }: { prices: GridPrices }) {
   </View>;
 }
 
-const lcdInk = '#122c4b';
+const lcdInk = '#0a203c';
 const cardGap = 6;
 const cardPadding = 6;
 const lcdPadding = 4;
@@ -69,23 +69,23 @@ const minimumInlineDigitSize = 16.5;
 // Segment order: top, upper right, lower right, bottom, lower left, upper left, middle.
 const digitSegments = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
 const segmentPositions = [
-  [0.10, 0, 0.34, 0.09], [0.44, 0.10, 0.09, 0.34], [0.44, 0.56, 0.09, 0.34],
-  [0.10, 0.91, 0.34, 0.09], [0.01, 0.56, 0.09, 0.34], [0.01, 0.10, 0.09, 0.34],
-  [0.10, 0.455, 0.34, 0.09],
+  [0.11, 0, 0.34, 0.14], [0.40, 0.16, 0.14, 0.25], [0.40, 0.59, 0.14, 0.25],
+  [0.11, 0.86, 0.34, 0.14], [0.02, 0.59, 0.14, 0.25], [0.02, 0.16, 0.14, 0.25],
+  [0.11, 0.43, 0.34, 0.14],
 ] as const;
 
 const LcdGlyph = memo(function LcdGlyph({ character, size }: { character: string; size: number }) {
   const segments = digitSegments[Number(character)];
   if (character === '.' || character === '-')
     return <View style={{ width: decimalAdvance * size, height: size }}>
-      <View style={[styles.segment, { width: size * 0.12, height: size * 0.1, left: size * 0.04 },
-        character === '.' ? { bottom: 0 } : { top: size * 0.45 }]} />
+      <View style={[styles.segment, { width: size * 0.15, height: size * 0.14, left: size * 0.04 },
+        character === '.' ? { bottom: 0 } : { top: size * 0.43 }]} />
     </View>;
   return <View style={{ width: size * digitAdvance, height: size }}>
     {character !== ' ' && segmentPositions.map(([left, top, width, height], index) =>
       <View key={index} style={[styles.segment, {
         left: left * size, top: top * size, width: width * size, height: height * size,
-        opacity: segments.includes(String(index)) ? 1 : 0.10,
+        opacity: segments.includes(String(index)) ? 1 : 0.04,
       }]} />)}
   </View>;
 });
@@ -237,8 +237,8 @@ const styles = StyleSheet.create({
   nozzle: { width: 16, height: 16 },
   barCaption: { color: colors.muted, fontSize: 12, lineHeight: 16 },
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4,
-    backgroundColor: '#a9c4f0', borderRadius: 5, borderWidth: 1, borderColor: '#7595c6', borderTopWidth: 2,
-    borderTopColor: '#5676a6', paddingHorizontal: lcdPadding, paddingVertical: 5 },
+    backgroundColor: '#c6ddff', borderRadius: 5, borderWidth: 1, borderColor: '#9ebce6', borderTopWidth: 2,
+    borderTopColor: '#6c8fbe', borderBottomColor: '#e5efff', paddingHorizontal: lcdPadding, paddingVertical: 5 },
   lcdRow: { flexDirection: 'row', alignItems: 'center' },
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },

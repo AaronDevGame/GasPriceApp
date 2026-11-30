@@ -9,6 +9,7 @@
 - Ask first-time website visitors for location through the browser.
 
 ### Fixed
+- Improve fuel readout legibility with thicker digits and a brighter LCD backlight.
 - Switch from **Allow location** to a muted **Location blocked** control with recovery instructions when the browser denies access.
 - Highlight **My city** in the default Manila view and let it recenter without requesting location access.
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.
