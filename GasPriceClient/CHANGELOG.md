@@ -19,7 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Fit the city price display flush into a dispenser cabinet with a matching location plate. Move city search beside Cities in the Fuel map toolbar.
+- Fit the city price display flush into a dispenser cabinet with a matching location plate. Move city search beside Cities in the Fuel map toolbar and match its button shape and icon color to the toolbar controls.
 - Stack city fuel prices under one worn white glass display with a left-hand fuel label rail and square octane decals.
 - Give the fuel LCDs neutral-white backlights with uneven fading and wear.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments. Prices count up after city selection.

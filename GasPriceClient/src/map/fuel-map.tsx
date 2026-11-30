@@ -7,6 +7,7 @@ import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
+import { useTheme } from '@/hooks/use-theme';
 import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
@@ -330,6 +331,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const compactLevelButtons = width < 520;
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
+  const theme = useTheme();
+  const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
+  const searchForeground = citySearchOpen ? colors.accent : theme.text;
   return <View style={styles.wrapper}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       <View style={styles.toolbarHeading}>
@@ -366,14 +370,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           </Pressable>)}
         </ScrollView>
         {citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
-          aria-expanded={citySearchButton.accessibilityState?.expanded}
+          aria-expanded={citySearchOpen}
           style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton,
             compactLevelButtons && styles.compactLevelButton, (pressed || hovered) && styles.levelButtonHover,
-            citySearchButton.accessibilityState?.expanded && styles.levelButtonSelected,
+            citySearchOpen && styles.levelButtonSelected,
             citySearchButton.disabled && styles.levelButtonDisabled]}>
-          <AppIcon name="search" color={citySearchButton.accessibilityState?.expanded ? colors.accent : colors.muted} />
+          <AppIcon name="search" color={searchForeground} />
           {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
-            style={citySearchButton.accessibilityState?.expanded && styles.levelButtonTextSelected}>Search</ThemedText>}
+            style={{ color: searchForeground }}>Search</ThemedText>}
         </Pressable>}
       </View>
     </View>
@@ -500,7 +504,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   toolbarControls: { flexDirection: 'row', alignItems: 'stretch', gap: 6, minWidth: 0 },
   wideToolbarControls: { flexShrink: 1 },
-  citySearchButton: { flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
+  citySearchButton: { alignSelf: 'center', flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 3,
     backgroundColor: colors.inset, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
