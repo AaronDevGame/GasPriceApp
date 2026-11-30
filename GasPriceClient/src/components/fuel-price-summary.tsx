@@ -17,7 +17,7 @@ function asOf(value: string) {
 const fuels = [
   { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', nozzle: fuelNozzles.diesel },
   { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', nozzle: fuelNozzles.gasoline },
-  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', nozzle: fuelNozzles.gasoline },
+  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', nozzle: fuelNozzles.gasoline95 },
 ] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
