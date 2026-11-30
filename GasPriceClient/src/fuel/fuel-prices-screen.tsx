@@ -438,14 +438,15 @@ export default function FuelPricesScreen() {
                     scroll.current?.scrollTo({ y: topHeight, animated: false });
                     setShowCities(true);
                   }}
-                  style={[styles.searchAction, !authenticated && styles.controlDimmed]}>
-                  {({ pressed, hovered }) => <>
-                    <View style={[styles.searchBezel, hovered && styles.searchBezelHover]}>
+                  style={({ hovered }) => [styles.searchAction, hovered && styles.searchActionHover,
+                    !authenticated && styles.controlDimmed]}>
+                  {({ pressed }) => <>
+                    <ThemedText type="smallBold" style={styles.searchLegend}>Search</ThemedText>
+                    <View style={styles.searchCollar}>
                       <View style={[styles.searchCap, (pressed || showCities) && styles.searchCapPressed]}>
-                        <AppIcon name="search" color={dispenserColors.ink} />
+                        <AppIcon name="search" color="#FFF0DB" />
                       </View>
                     </View>
-                    <ThemedText type="smallBold" style={styles.searchLegend}>Search</ThemedText>
                   </>}
                 </Pressable>
                 {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
@@ -453,9 +454,9 @@ export default function FuelPricesScreen() {
                     const layout = mapLayout.current;
                     if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
                   }}
-                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.searchBezelHover, pressed && styles.controlDimmed]}>
+                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.searchActionHover, pressed && styles.controlDimmed]}>
                   <AppIcon name="map" color={dispenserColors.plate} />
-                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.searchLegend}>Show on map</ThemedText>}
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
                 </Pressable>}
               </View>
             </View>
@@ -612,18 +613,20 @@ const styles = StyleSheet.create({
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   summaryLabel: { fontSize: 12, lineHeight: 16, color: '#4A4C46' },
   wideSummaryGrid: { width: 405, minWidth: 0 },
-  actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 6,
-    backgroundColor: '#292B29', borderWidth: 1, borderColor: '#4A4C46' },
-  searchAction: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  searchBezel: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#181918', borderWidth: 1, borderColor: '#77796E' },
-  searchBezelHover: { borderColor: dispenserColors.search },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  searchAction: { alignSelf: 'stretch', minWidth: 72, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 7, paddingTop: 5, paddingBottom: 7, gap: 4, backgroundColor: '#563B2B',
+    borderWidth: 1, borderColor: '#937661', borderBottomColor: '#29211D' },
+  searchActionHover: { borderColor: dispenserColors.search },
+  searchCollar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: dispenserColors.search, borderWidth: 2, borderTopColor: '#FFD09A',
+    borderLeftColor: '#FFB765', borderRightColor: '#D4670B', borderBottomColor: '#AB4B06' },
   searchCap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: dispenserColors.search, borderWidth: 1, borderTopColor: '#FFC284',
-    borderLeftColor: '#FFAE5E', borderRightColor: '#C45D08', borderBottomColor: '#A84F08' },
-  searchCapPressed: { transform: [{ scale: 0.91 }], borderTopColor: '#A84F08', borderBottomColor: '#FFC284' },
-  searchLegend: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
-  mapShortcut: { backgroundColor: '#363837', borderColor: '#77796E', paddingHorizontal: 4 },
+    backgroundColor: '#694535', borderWidth: 3, borderColor: '#201C19', borderTopColor: '#433128' },
+  searchCapPressed: { transform: [{ scale: 0.92 }], backgroundColor: '#493329', borderTopColor: '#201C19' },
+  searchLegend: { color: '#FFF0DB', fontSize: 10, lineHeight: 13, letterSpacing: 0.7, textTransform: 'uppercase' },
+  mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
+  mapShortcut: { backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
   controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
