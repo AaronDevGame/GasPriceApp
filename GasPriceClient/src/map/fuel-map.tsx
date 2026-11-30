@@ -28,6 +28,8 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
+const toolbarFrameBorder = 1;
+const levelGroupPadding = 3;
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -336,10 +338,15 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
   const searchForeground = citySearchOpen ? colors.accent : theme.text;
   // Allow for a scaled 20 px label, 6 px of padding and a 1 px border on each edge.
-  const levelButtonSize = { height: Math.max(44, Math.ceil(20 * fontScale) + 14) };
+  const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
+  const levelButtonSize = { height: levelButtonHeight };
+  const searchButtonSize = wide
+    ? { height: levelButtonHeight + 2 * (levelGroupPadding + toolbarFrameBorder) }
+    : levelButtonSize;
   const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
     aria-expanded={citySearchOpen}
-    style={({ pressed, hovered }) => [styles.levelButton, levelButtonSize, styles.citySearchButton, compactLevelButtons && styles.compactLevelButton,
+    style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton, searchButtonSize,
+      wide && styles.toolbarFrame, compactLevelButtons && styles.compactLevelButton,
       (pressed || hovered) && styles.levelButtonHover,
       citySearchOpen && styles.levelButtonSelected,
       citySearchButton.disabled && styles.levelButtonDisabled]}>
@@ -361,7 +368,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
         {citySearchOpen ? citySearchInput : <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide} style={wide && styles.wideLevelScroller}
-          contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+          contentContainerStyle={[styles.toolbarFrame, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
           accessibilityLabel="Map geographic levels">
           {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
             accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
@@ -516,8 +523,8 @@ const styles = StyleSheet.create({
   searchRow: { width: '100%' },
   citySearchButton: { flexDirection: 'row', gap: 6, borderColor: '#66809A', backgroundColor: colors.inset },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
-  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 3,
-    backgroundColor: colors.inset, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
+  toolbarFrame: { backgroundColor: colors.inset, borderRadius: 12, borderWidth: toolbarFrameBorder, borderColor: colors.border },
+  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: levelGroupPadding },
   compactLevelButtons: { gap: 2, padding: 2 },
   levelButton: { paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
     borderRadius: 8, justifyContent: 'center', alignItems: 'center' },

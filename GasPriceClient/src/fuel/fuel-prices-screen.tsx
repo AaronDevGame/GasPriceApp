@@ -617,7 +617,7 @@ const styles = StyleSheet.create({
   controlDimmed: { opacity: 0.65 },
   controlLabel: { fontSize: 12, color: colors.accent },
   cityList: { gap: 6, padding: 12 },
-  search: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 8, padding: 10,
+  search: { flex: 1, alignSelf: 'stretch', minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 8, padding: 10,
     borderColor: colors.border, backgroundColor: colors.inset },
   cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
   cityOptionActive: { backgroundColor: colors.raised },
