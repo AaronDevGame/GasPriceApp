@@ -6,8 +6,6 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { formatPrice, type Prices, type PricePoint, type DoeFuelPriceFeed } from '@/fuel/api';
-import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
-import { fuelNozzles } from '@/fuel/nozzles';
 
 function asOf(value: string) {
   return new Date(value).toLocaleDateString('en-PH', {
@@ -15,9 +13,9 @@ function asOf(value: string) {
   });
 }
 const fuels = [
-  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', nozzle: fuelNozzles.diesel },
-  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', nozzle: fuelNozzles.gasoline },
-  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', nozzle: fuelNozzles.gasoline95 },
+  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', backgroundColor: '#594415', borderColor: '#856928' },
+  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', backgroundColor: '#1B4B36', borderColor: '#327052' },
+  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', backgroundColor: '#552A2D', borderColor: '#804044' },
 ] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
@@ -168,14 +166,11 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
   const fraction = animate ? progress : 1;
 
   return <>
-    {cards.map(({ key, label, shortLabel, nozzle, range, low, high, lowText, highText }) => {
+    {cards.map(({ key, label, shortLabel, backgroundColor, borderColor, range, low, high, lowText, highText }) => {
       const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
-      return <View key={key} style={[styles.price, styles.barPrice]} accessible
+      return <View key={key} style={[styles.price, styles.barPrice, { backgroundColor, borderColor }]} accessible
         accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}>
-        <View aria-hidden style={styles.barLabel}>
-          <Image source={nozzle} style={styles.nozzle} accessible={false} />
-          <ThemedText type="smallBold" style={styles.barCaption}>{shortLabel}</ThemedText>
-        </View>
+        <ThemedText aria-hidden type="smallBold" style={styles.barCaption}>{shortLabel}</ThemedText>
         <View aria-hidden style={styles.lcd}>
           <Image source={lcdBacklights[key]} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
           {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> : stacked && high !== null ? [
@@ -224,11 +219,9 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
   barPrices: { flexDirection: 'row', gap: cardGap },
-  barPrice: { backgroundColor: colors.inset, borderColor: colors.border, borderWidth: 1,
+  barPrice: { borderWidth: 1,
     borderRadius: 12, paddingHorizontal: cardPadding, paddingVertical: 8, gap: 5 },
-  barLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  nozzle: { width: 16, height: 16 },
-  barCaption: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  barCaption: { color: '#F5F5F5', fontSize: 12, lineHeight: 16 },
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
     backgroundColor: '#e5e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
     borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },
