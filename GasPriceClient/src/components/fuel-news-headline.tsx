@@ -2,14 +2,12 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
+import { dispenserColors } from '@/fuel/fuel-price-colors';
 import { newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 
-export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
-  const { width, fontScale } = useWindowDimensions();
-  const desktop = Platform.OS === 'web' && width >= 900;
-  // Match the desktop navigation's side padding and content width.
-  const headerInset = desktop ? Math.max(28, (width - 1160) / 2) : 10;
-  const labelWidth = headerInset + 14 + Math.ceil(86 * Math.max(1, fontScale));
+export function FuelNewsHeadline({ items, inPriceBar = false }: { items: NewsItem[]; inPriceBar?: boolean }) {
+  const { fontScale } = useWindowDimensions();
+  const labelWidth = 24 + Math.ceil(86 * Math.max(1, fontScale));
   const [index, setIndex] = useState(0);
   const [reading, setReading] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -24,7 +22,7 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   const title = item?.article.title ?? '';
   const statusPrefix = status === 'forecast' ? /^\s*forecast\s*:\s*/i : /^\s*confirmed\s*:\s*/i;
   const headline = status === 'general' ? title : title.replace(statusPrefix, '') || title;
-  const scrollHeadline = !desktop && !reduceMotion;
+  const scrollHeadline = !inPriceBar && !reduceMotion;
   const overflow = scrollHeadline && viewportWidth > 0 && measuredHeadline.text === headline
     ? Math.max(0, measuredHeadline.width - viewportWidth)
     : 0;
@@ -61,29 +59,29 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   }, [headline, loopDuration, overflow, scrollProgress]);
 
   useEffect(() => {
-    if (!desktop || reduceMotion || count < 2) { slide.setValue(0); return; }
+    if (!inPriceBar || reduceMotion || count < 2) { slide.setValue(0); return; }
     slide.setValue(-20);
     const animation = Animated.timing(slide, { toValue: 0, duration: 280, useNativeDriver: Platform.OS !== 'web' });
     animation.start();
     return () => animation.stop();
-  }, [item?.id, desktop, reduceMotion, count, slide]);
+  }, [item?.id, inPriceBar, reduceMotion, count, slide]);
 
   if (!item) return null;
-  const compactForecast = !desktop && status === 'forecast';
+  const compactForecast = !inPriceBar && status === 'forecast';
   const publicationDate = newsDate(item.publishedAtUtc);
   const scrollOffset = overflow > 0 ? scrollProgress.interpolate({
     inputRange: [0, startPause / loopDuration, (startPause + scrollDuration) / loopDuration, 1],
     outputRange: [0, 0, -overflow, -overflow],
   }) : 0;
-  return <View style={[styles.strip, { paddingRight: headerInset }]}>
-    <View style={[styles.label, compactForecast ? styles.compactLabel : { width: labelWidth, paddingLeft: headerInset, paddingRight: 14 }]}>
+  return <View style={[styles.strip, inPriceBar && styles.priceCard]}>
+    <View style={[styles.label, inPriceBar ? styles.priceLabel : compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
       <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${headline}. Published ${publicationDate}`} style={styles.link}
         onHoverIn={() => setReading(true)} onHoverOut={() => setReading(false)}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-        <Animated.View style={[styles.headlineRow, !desktop && styles.mobileHeadlineRow, { transform: [{ translateX: slide }] }]}>
+        <Animated.View style={[inPriceBar ? styles.priceHeadlineRow : styles.headlineRow, { transform: [{ translateX: slide }] }]}>
           {scrollHeadline ? (
             <View style={styles.headlineViewport} onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}>
               <ScrollView
@@ -100,9 +98,9 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
               </ScrollView>
             </View>
           ) : (
-            <ThemedText numberOfLines={1} type="smallBold" style={styles.headline}>{headline}</ThemedText>
+            <ThemedText numberOfLines={inPriceBar ? 2 : 1} type="smallBold" style={[styles.headline, inPriceBar && styles.priceHeadline]}>{headline}</ThemedText>
           )}
-          <ThemedText numberOfLines={1} type="small" style={[styles.date, !desktop && styles.mobileDate]}>{publicationDate}</ThemedText>
+          <ThemedText numberOfLines={1} type="small" style={[styles.date, inPriceBar ? styles.priceDate : styles.mobileDate]}>{publicationDate}</ThemedText>
         </Animated.View>
       </Pressable>
     </Link>
@@ -116,16 +114,21 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
 }
 
 const styles = StyleSheet.create({
-  headlineRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  mobileHeadlineRow: { alignItems: 'center' },
+  headlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  priceHeadlineRow: { alignItems: 'flex-start' },
   headlineViewport: { flex: 1, minWidth: 0, overflow: 'hidden' },
   headlineScroll: { flexGrow: 0 },
   headline: { color: '#F2F6FC', flexShrink: 1, minWidth: 0 },
+  priceHeadline: { lineHeight: 17, alignSelf: 'stretch' },
   date: { color: '#8B8B8B', fontSize: 11 },
+  priceDate: { color: dispenserColors.plate, lineHeight: 14 },
   mobileDate: { maxWidth: '40%' },
-  strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, backgroundColor: '#182332' },
+  strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, paddingRight: 10, backgroundColor: '#182332' },
+  priceCard: { minHeight: 54, paddingRight: 0, borderWidth: 1, borderRadius: 5, borderColor: dispenserColors.trim, backgroundColor: dispenserColors.cabinet },
   label: { backgroundColor: '#203650', justifyContent: 'center' },
+  priceLabel: { backgroundColor: 'transparent', paddingHorizontal: 12, borderRightWidth: 1, borderRightColor: dispenserColors.trim },
   compactLabel: { alignItems: 'center', paddingHorizontal: 10 },
+  regularLabel: { paddingLeft: 10, paddingRight: 14 },
   labelText: { color: '#9BC7FF', fontSize: 11, letterSpacing: 1 },
   link: { flex: 1, minWidth: 0, justifyContent: 'center', marginHorizontal: 10, overflow: 'hidden', paddingVertical: 2 },
   controls: { flexDirection: 'row' },

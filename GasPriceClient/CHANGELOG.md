@@ -19,7 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Separate the borderless Fuel area heading from the framed fuel price display.
+- Stack the news and city cards beside the fuel price display on desktop web, using the same charcoal finish as the display frame.
 - Show the city and fuel price details on one line in the price header across screen sizes.
 - Fit the city price display flush into a dispenser cabinet with a matching location plate. Place city search beside the map controls on desktop and beside the Fuel map heading on mobile. Opening search replaces the heading and geographic controls with the search field. Match Search to the geographic navigation frame on desktop and to the Cities button on mobile.
 - Stack city fuel prices under one worn white glass display with a left-hand fuel label rail and square octane decals.
