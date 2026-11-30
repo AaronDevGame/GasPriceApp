@@ -417,8 +417,8 @@ export default function FuelPricesScreen() {
             <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" style={styles.summaryHeading}>Fuel prices</ThemedText>
-                <View style={wide ? styles.wideAreaDetails : styles.areaDetails}>
-                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide ? styles.wideAreaTitle : styles.compactAreaTitle]}>
+                <View style={styles.areaDetails}>
+                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
                     {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
                   </ThemedText>
                   {summary && <ThemedText type="small" numberOfLines={1} style={styles.summaryLabel}
@@ -603,9 +603,7 @@ const styles = StyleSheet.create({
     backgroundColor: dispenserColors.plate, borderWidth: 1, borderColor: '#9D9D92', borderLeftWidth: 3, borderLeftColor: '#77796E' },
   summaryHeading: { fontSize: 12, lineHeight: 16, color: dispenserColors.ink },
   areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  wideAreaDetails: { gap: 3 },
-  areaTitle: { fontSize: 21, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4, color: dispenserColors.ink },
-  compactAreaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20 },
+  areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4, color: dispenserColors.ink },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: '#4A4C46' },
   wideSummaryGrid: { width: 405, minWidth: 0 },
