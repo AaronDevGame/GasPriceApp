@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -56,41 +57,51 @@ function HistoryGrid({ prices }: { prices: GridPrices }) {
   </View>;
 }
 
-const lcdInk = '#0a203c';
+const lcdInk = '#1d280e';
+const lcdFontFamily = 'GasUpLCD';
+const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
+const lcdBacklight = require('../../assets/images/fuel-lcd-backlight.png');
 const cardGap = 6;
 const cardPadding = 6;
 const lcdPadding = 4;
-// Leave a little room for differences between platform monospace fonts.
-const characterAdvance = 0.64;
-const currencyAdvance = 0.60;
 const dashAdvance = 0.92;
 const countDuration = 900;
 const minimumInlineDigitSize = 16.5;
 
 function LcdSymbol({ symbol, size }: { symbol: string; size: number }) {
   return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, {
-    width: size * (symbol === '₱' ? currencyAdvance : dashAdvance),
-    fontSize: size * 0.75, lineHeight: size + 4,
+    width: size * dashAdvance, fontSize: size * 0.75, lineHeight: size + 4,
   }]}>{symbol}</ThemedText>;
 }
 
-function LcdNumber({ value, target, size }: { value: number; target: string; size: number }) {
-  return <ThemedText type="code" allowFontScaling={false} style={[styles.lcdNumber, {
-    width: target.length * characterAdvance * size, fontSize: size, lineHeight: size + 4,
-  }]}>{value.toFixed(2)}</ThemedText>;
+function numberAdvance(amount: string, fontLoaded: boolean) {
+  if (!amount) return 0;
+  // The custom font reserves 530 units for digits and 220 for the decimal point.
+  return fontLoaded ? (amount.length - 1) * 0.53 + 0.22 : amount.length * 0.64;
+}
+
+function LcdNumber({ value, target, size, fontLoaded }: {
+  value: number; target: string; size: number; fontLoaded: boolean;
+}) {
+  return <ThemedText type="code" allowFontScaling={false} style={[styles.lcdNumber,
+    fontLoaded && styles.lcdSegmentFont,
+    { width: Math.ceil(numberAdvance(target, fontLoaded) * size), fontSize: size, lineHeight: size + 4 },
+  ]}>{value.toFixed(2)}</ThemedText>;
 }
 
 function DispenserGrid({ prices, areaKey, animate }: { prices: GridPrices; areaKey?: string; animate: boolean }) {
   const [width, setWidth] = useState(0);
+  const [fontLoaded] = useFonts(lcdFonts);
   return <View style={styles.barPrices} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} />
+    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded} />
   </View>;
 }
 
-function DispenserCards({ prices, animate, width }: {
+function DispenserCards({ prices, animate, width, fontLoaded }: {
   prices: GridPrices;
   animate: boolean;
   width: number;
+  fontLoaded: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   const initialReduceMotion = useReducedMotion();
@@ -136,43 +147,39 @@ function DispenserCards({ prices, animate, width }: {
   }, [animate, hasPrices, initialReduceMotion]);
 
   const rowWidth = Math.max(...cards.map(({ lowText, highText }) =>
-    currencyAdvance + lowText.length * characterAdvance +
-    (highText ? dashAdvance + highText.length * characterAdvance : 0)));
-  const singleWidth = currencyAdvance + Math.max(...cards.map(({ lowText, highText }) =>
-    Math.max(lowText.length, highText.length))) * characterAdvance;
+    numberAdvance(lowText, fontLoaded) + (highText ? dashAdvance + numberAdvance(highText, fontLoaded) : 0)));
+  const singleWidth = Math.max(...cards.flatMap(({ lowText, highText }) =>
+    [numberAdvance(lowText, fontLoaded), numberAdvance(highText, fontLoaded)]));
   const innerWidth = (width - 2 * cardGap) / 3 - 2 * (cardPadding + lcdPadding + 2);
   const scale = Math.max(1, fontScale);
   const stacked = cards.some(({ high }) => high !== null) && innerWidth < rowWidth * minimumInlineDigitSize * scale;
   const digitSize = width > 0
-    ? Math.max(1, Math.min((stacked ? 22 : 26) * scale, innerWidth / (stacked ? singleWidth : rowWidth)))
+    ? Math.max(1, Math.min((stacked ? 24 : 30) * scale, innerWidth / Math.max(1, stacked ? singleWidth : rowWidth)))
     : 18;
   const fraction = animate ? progress : 1;
 
   return <>
     {cards.map(({ key, label, shortLabel, nozzle, range, low, high, lowText, highText }) => {
-      const price = range ? formatPrice(range) : 'Not available';
+      const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
       return <View key={key} style={[styles.price, styles.barPrice]} accessible
-        accessibilityLabel={`${label}, ${price}${low === null ? '' : ' per liter'}`}>
+        accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}>
         <View aria-hidden style={styles.barLabel}>
           <Image source={nozzle} style={styles.nozzle} accessible={false} />
           <ThemedText type="smallBold" style={styles.barCaption}>{shortLabel}</ThemedText>
         </View>
         <View aria-hidden style={styles.lcd}>
+          <Image source={lcdBacklight} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
           {low === null ? <LcdSymbol symbol="—" size={digitSize} /> : stacked && high !== null ? [
             { caption: 'Low', value: low, target: lowText },
             { caption: 'High', value: high, target: highText },
           ].map(({ caption, value, target }) => <View key={caption} style={styles.lcdEndpoint}>
             <ThemedText style={styles.lcdLabel}>{caption}</ThemedText>
-            <View style={styles.lcdRow}>
-              <LcdSymbol symbol="₱" size={digitSize} />
-              <LcdNumber value={value * fraction} target={target} size={digitSize} />
-            </View>
+            <LcdNumber value={value * fraction} target={target} size={digitSize} fontLoaded={fontLoaded} />
           </View>) : <View style={styles.lcdRow}>
-            <LcdSymbol symbol="₱" size={digitSize} />
-            <LcdNumber value={low * fraction} target={lowText} size={digitSize} />
+            <LcdNumber value={low * fraction} target={lowText} size={digitSize} fontLoaded={fontLoaded} />
             {high !== null && <>
               <LcdSymbol symbol="–" size={digitSize} />
-              <LcdNumber value={high * fraction} target={highText} size={digitSize} />
+              <LcdNumber value={high * fraction} target={highText} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>}
         </View>
@@ -213,13 +220,14 @@ const styles = StyleSheet.create({
   barLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   nozzle: { width: 16, height: 16 },
   barCaption: { color: colors.muted, fontSize: 12, lineHeight: 16 },
-  lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4,
-    backgroundColor: '#c6ddff', borderRadius: 5, borderWidth: 1, borderColor: '#9ebce6', borderTopWidth: 2,
-    borderTopColor: '#6c8fbe', borderBottomColor: '#e5efff', paddingHorizontal: lcdPadding, paddingVertical: 5 },
+  lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
+    backgroundColor: '#a3bb48', borderRadius: 5, borderWidth: 1, borderColor: '#64762e', borderTopWidth: 2,
+    borderTopColor: '#3b491c', borderBottomColor: '#abb95e', paddingHorizontal: lcdPadding, paddingVertical: 5 },
   lcdRow: { flexDirection: 'row', alignItems: 'center' },
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },
   lcdNumber: { color: lcdInk, fontWeight: '700', textAlign: 'right' },
+  lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400' },
   lcdLabel: { color: lcdInk, fontSize: 10, lineHeight: 14, fontWeight: '600' },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
   amount: { fontSize: 24, lineHeight: 32, fontWeight: '700', flexGrow: 1, fontVariant: ['tabular-nums'] },

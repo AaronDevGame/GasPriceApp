@@ -18,7 +18,7 @@ function compile(name, overrides = {}) {
     cancelAnimationFrame: frame => { frame.cancelled = true; },
     require: spec => {
       if (spec in overrides) return overrides[spec];
-      if (spec.endsWith('.svg') || spec.endsWith('.png')) return spec;
+      if (spec.endsWith('.svg') || spec.endsWith('.png') || spec.endsWith('.ttf')) return spec;
       const target = spec.startsWith('@/') ? spec.slice(2) : path.posix.join(path.posix.dirname(name), spec);
       if (spec.endsWith('.json')) return require(path.join(root, target));
       return compile(target);
@@ -100,6 +100,7 @@ function harness(options = {}) {
       withRepeat: animation => animation, withSequence: (...animations) => animations,
     },
     react, 'expo-router': { useIsFocused: () => true }, 'expo-image': { Image: 'Image' },
+    'expo-font': { useFonts: () => [true] },
     './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './driving-route': { routingConfigured: false },

@@ -1,0 +1,94 @@
+"""Regenerate the fuel LCD font and texture with FontTools and Pillow."""
+
+from math import exp, sin
+from pathlib import Path
+from random import Random
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from PIL import Image
+
+
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+PATTERNS = ("012345", "12", "01346", "01236", "1256", "02356", "023456", "012", "0123456", "012356")
+
+
+def horizontal(y):
+    return [(45, y + 38), (80, y), (405, y), (440, y + 38), (405, y + 76), (80, y + 76)]
+
+
+def vertical(x, bottom, top):
+    return [(x, bottom), (x + 38, bottom + 36), (x + 38, top - 36),
+            (x, top), (x - 38, top - 36), (x - 38, bottom + 36)]
+
+
+def generate_font():
+    # Clockwise around the digit, followed by the middle segment.
+    segments = (
+        horizontal(716), vertical(447, 409, 741), vertical(447, 51, 383),
+        horizontal(0), vertical(38, 51, 383), vertical(38, 409, 741), horizontal(358),
+    )
+    glyphs = {".notdef": TTGlyphPen(None).glyph()}
+    metrics = {".notdef": (530, 0)}
+    cmap = {}
+
+    def add_glyph(character, name, advance, outlines):
+        pen = TTGlyphPen(None)
+        for outline in outlines:
+            pen.moveTo(outline[0])
+            for point in outline[1:]:
+                pen.lineTo(point)
+            pen.closePath()
+        glyphs[name] = pen.glyph()
+        metrics[name] = (advance, min(x for outline in outlines for x, _ in outline))
+        cmap[ord(character)] = name
+
+    for digit, pattern in enumerate(PATTERNS):
+        add_glyph(str(digit), f"digit{digit}", 530, [segments[int(index)] for index in pattern])
+    add_glyph(".", "period", 220, [[(40, 0), (120, 0), (120, 76), (40, 76)]])
+    add_glyph("-", "hyphen", 530, [horizontal(358)])
+
+    font = FontBuilder(1000, isTTF=True)
+    font.setupGlyphOrder(list(glyphs))
+    font.setupCharacterMap(cmap)
+    font.setupGlyf(glyphs)
+    font.setupHorizontalMetrics(metrics)
+    font.setupHorizontalHeader(ascent=850, descent=-150)
+    font.setupNameTable({
+        "familyName": "GasUp LCD",
+        "styleName": "Regular",
+        "uniqueFontIdentifier": "GasUpLCD-Regular-1.0",
+        "fullName": "GasUp LCD Regular",
+        "psName": "GasUpLCD-Regular",
+        "version": "Version 1.0",
+    })
+    font.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
+    font.setupPost(isFixedPitch=0)
+    # Keep the generated file byte-for-byte stable.
+    font.font.recalcTimestamp = False
+    font.font["head"].created = font.font["head"].modified = 3857932800
+    output = ASSETS / "fonts" / "gasup-lcd.ttf"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    font.save(output)
+
+
+def generate_texture():
+    width, height = 288, 120
+    random = Random(3310)
+    pixels = []
+    for row in range(height):
+        for col in range(width):
+            x, y = col / (width - 1), row / (height - 1)
+            glow = exp(-((x - .43) / .65) ** 2 - ((y - .57) / .67) ** 2)
+            edge = exp(-x * 19) + exp(-(1 - x) * 19) + exp(-y * 18) + exp(-(1 - y) * 22)
+            mottling = sin(15 * x + 7 * y) + .65 * sin(29 * x - 16 * y) + .45 * sin(17 * x + 31 * y)
+            shade = 26 * glow - 11 * edge + 1.8 * mottling + random.gauss(0, 1.2)
+            pixels.append(tuple(round(base + shade) for base in (155, 178, 68)))
+    image = Image.new("RGB", (width, height))
+    image.putdata(pixels)
+    image.save(ASSETS / "images" / "fuel-lcd-backlight.png", optimize=True)
+
+
+if __name__ == "__main__":
+    generate_font()
+    generate_texture()

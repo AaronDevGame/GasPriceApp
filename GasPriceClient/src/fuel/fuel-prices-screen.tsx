@@ -420,7 +420,7 @@ export default function FuelPricesScreen() {
                 </ThemedText>
                 {summary && <ThemedText type="small" themeColor="textSecondary" style={styles.summaryLabel}
                   accessibilityLabel={`${summary.label}, pesos per liter`}>
-                  {summary.label} · ₱/L
+                  {summary.label} · pesos/L
                 </ThemedText>}
               </View>
               <View style={styles.actions}>
