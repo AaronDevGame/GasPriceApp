@@ -63,14 +63,14 @@ const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') 
 const lcdBacklight = require('../../assets/images/fuel-lcd-backlight.png');
 const cardGap = 6;
 const cardPadding = 6;
-const lcdPadding = 4;
-const dashAdvance = 0.92;
+const lcdPadding = 3;
+const dashAdvance = 0.82;
 const countDuration = 900;
 const minimumInlineDigitSize = 16.5;
 
-function LcdSymbol({ symbol, size }: { symbol: string; size: number }) {
-  return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, {
-    width: size * dashAdvance, fontSize: size * 0.75, lineHeight: size + 4,
+function LcdSymbol({ symbol, size, fontLoaded }: { symbol: string; size: number; fontLoaded: boolean }) {
+  return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, fontLoaded && styles.lcdSegmentFont, {
+    width: size * dashAdvance, fontSize: fontLoaded ? size : size * 0.75, lineHeight: size + 2,
   }]}>{symbol}</ThemedText>;
 }
 
@@ -85,7 +85,7 @@ function LcdNumber({ value, target, size, fontLoaded }: {
 }) {
   const numberStyle = [styles.lcdNumber,
     fontLoaded && styles.lcdSegmentFont,
-    { width: Math.ceil(numberAdvance(target, fontLoaded) * size), fontSize: size, lineHeight: size + 4 },
+    { width: Math.ceil(numberAdvance(target, fontLoaded) * size), fontSize: size, lineHeight: size + 2 },
   ];
   return <View>
     {fontLoaded && <ThemedText aria-hidden selectable={false} allowFontScaling={false}
@@ -159,7 +159,7 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
   const scale = Math.max(1, fontScale);
   const stacked = cards.some(({ high }) => high !== null) && innerWidth < rowWidth * minimumInlineDigitSize * scale;
   const digitSize = width > 0
-    ? Math.max(1, Math.min((stacked ? 24 : 30) * scale, innerWidth / Math.max(1, stacked ? singleWidth : rowWidth)))
+    ? Math.max(1, Math.min((stacked ? 27 : 34) * scale, innerWidth / Math.max(1, stacked ? singleWidth : rowWidth)))
     : 18;
   const fraction = animate ? progress : 1;
 
@@ -174,7 +174,7 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
         </View>
         <View aria-hidden style={styles.lcd}>
           <Image source={lcdBacklight} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
-          {low === null ? <LcdSymbol symbol="—" size={digitSize} /> : stacked && high !== null ? [
+          {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> : stacked && high !== null ? [
             { caption: 'Low', value: low, target: lowText },
             { caption: 'High', value: high, target: highText },
           ].map(({ caption, value, target }) => <View key={caption} style={styles.lcdEndpoint}>
@@ -183,7 +183,7 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
           </View>) : <View style={styles.lcdRow}>
             <LcdNumber value={low * fraction} target={lowText} size={digitSize} fontLoaded={fontLoaded} />
             {high !== null && <>
-              <LcdSymbol symbol="–" size={digitSize} />
+              <LcdSymbol symbol="–" size={digitSize} fontLoaded={fontLoaded} />
               <LcdNumber value={high * fraction} target={highText} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>}
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },
   lcdNumber: { color: lcdInk, fontWeight: '700', textAlign: 'right' },
-  lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400' },
+  lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400', includeFontPadding: false },
   lcdInactive: { position: 'absolute', top: 0, left: 0, opacity: 0.16 },
   lcdLabel: { color: lcdInk, fontSize: 10, lineHeight: 14, fontWeight: '600' },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },

@@ -14,19 +14,19 @@ PATTERNS = ("012345", "12", "01346", "01236", "1256", "02356", "023456", "012", 
 
 
 def horizontal(y):
-    return [(45, y + 38), (80, y), (405, y), (440, y + 38), (405, y + 76), (80, y + 76)]
+    return [(76, y + 44), (118, y), (412, y), (454, y + 44), (412, y + 88), (118, y + 88)]
 
 
 def vertical(x, bottom, top):
-    return [(x, bottom), (x + 38, bottom + 36), (x + 38, top - 36),
-            (x, top), (x - 38, top - 36), (x - 38, bottom + 36)]
+    return [(x, bottom), (x + 44, bottom + 44), (x + 44, top - 44),
+            (x, top), (x - 44, top - 44), (x - 44, bottom + 44)]
 
 
 def generate_font():
     # Clockwise around the digit, followed by the middle segment.
     segments = (
-        horizontal(716), vertical(447, 409, 741), vertical(447, 51, 383),
-        horizontal(0), vertical(38, 51, 383), vertical(38, 409, 741), horizontal(358),
+        horizontal(732), vertical(463, 422, 764), vertical(463, 56, 398),
+        horizontal(0), vertical(67, 56, 398), vertical(67, 422, 764), horizontal(366),
     )
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     metrics = {".notdef": (530, 0)}
@@ -45,24 +45,28 @@ def generate_font():
 
     for digit, pattern in enumerate(PATTERNS):
         add_glyph(str(digit), f"digit{digit}", 530, [segments[int(index)] for index in pattern])
-    add_glyph(".", "period", 220, [[(40, 0), (120, 0), (120, 76), (40, 76)]])
-    add_glyph("-", "hyphen", 530, [horizontal(358)])
+    add_glyph(".", "period", 220, [[(64, 0), (156, 0), (156, 88), (64, 88)]])
+    add_glyph("-", "hyphen", 530, [horizontal(366)])
+    for character, name, advance, length in (("–", "endash", 820, 440), ("—", "emdash", 820, 620)):
+        left, right = (advance - length) // 2, (advance + length) // 2
+        add_glyph(character, name, advance, [[(left, 366), (right, 366), (right, 454), (left, 454)]])
 
     font = FontBuilder(1000, isTTF=True)
     font.setupGlyphOrder(list(glyphs))
     font.setupCharacterMap(cmap)
     font.setupGlyf(glyphs)
     font.setupHorizontalMetrics(metrics)
-    font.setupHorizontalHeader(ascent=850, descent=-150)
+    # Place the 0–820 digit bounds symmetrically around the line's optical center.
+    font.setupHorizontalHeader(ascent=910, descent=-90)
     font.setupNameTable({
         "familyName": "GasUp LCD",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "GasUpLCD-Regular-1.0",
+        "uniqueFontIdentifier": "GasUpLCD-Regular-1.1",
         "fullName": "GasUp LCD Regular",
         "psName": "GasUpLCD-Regular",
-        "version": "Version 1.0",
+        "version": "Version 1.1",
     })
-    font.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
+    font.setupOS2(sTypoAscender=910, sTypoDescender=-90, usWinAscent=910, usWinDescent=90)
     font.setupPost(isFixedPitch=0)
     # Keep the generated file byte-for-byte stable.
     font.font.recalcTimestamp = False
