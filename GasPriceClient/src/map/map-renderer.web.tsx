@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
+import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
 import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
@@ -591,7 +592,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot, props.selected, level, props.locationControlWidth, props.userPoint]);
   return <View style={styles.fill}>
     <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level"
-      style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0 }} />
+      style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0, visibility: error ? 'hidden' : 'visible' }} />
     {(!key || error || !ready) && <View style={styles.message}>
       <Text style={styles.text}>{!key ? 'The map is not available in this build.' : error ? 'The map could not load. Check your connection and retry.' : 'Loading map…'}</Text>
       {key && error && <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retry}><Text style={styles.text}>Retry map</Text></Pressable>}
@@ -599,6 +600,10 @@ export default function MapRenderer(props: MapRendererProps) {
   </View>;
 }
 const styles = StyleSheet.create({
-  fill: { flex: 1 }, message: { position: 'absolute', top: 12, left: 12, right: 12, padding: 14, backgroundColor: '#243142', gap: 8 },
-  text: { color: '#EDF2F8', textAlign: 'center' }, retry: { alignSelf: 'center', padding: 10, backgroundColor: '#354B64', borderRadius: 8 },
+  fill: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  message: { position: 'absolute', maxWidth: '90%', padding: 14, gap: 8,
+    backgroundColor: colors.panel, borderColor: colors.border, borderWidth: 1, borderRadius: 12 },
+  text: { color: '#EDF2F8', textAlign: 'center' },
+  retry: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12,
+    backgroundColor: colors.raised, borderRadius: 8 },
 });

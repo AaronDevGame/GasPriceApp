@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
+import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { drivingRouteSummary, type DrivingRoute } from './driving-route';
 import { project } from './geometry';
@@ -142,9 +143,9 @@ const styles = StyleSheet.create({
   selectedPosition: { zIndex: 1 },
   tail: { position: 'absolute', width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4,
     borderTopColor: 'transparent', borderBottomColor: 'transparent' },
-  selectedCard: { borderColor: '#79AFFF', backgroundColor: '#152D49' },
+  selectedCard: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
   card: { flex: 1, borderWidth: 1, borderColor: '#8395AA', borderRadius: 7,
-    backgroundColor: '#1A2029', paddingHorizontal: 6, paddingVertical: 4 },
+    backgroundColor: colors.inset, paddingHorizontal: 6, paddingVertical: 4 },
   company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
@@ -153,23 +154,24 @@ const styles = StyleSheet.create({
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },
   amount: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   details: { position: 'absolute', bottom: 28, left: 12, right: 12, maxWidth: 290, zIndex: 15,
-    backgroundColor: '#1A2029', borderColor: '#8395AA', borderWidth: 1, borderRadius: 10 },
-  detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 10 },
-  detailsTitle: { color: '#F0F4FA', fontSize: 14, fontWeight: '700', flexShrink: 1 },
+    backgroundColor: colors.panel, borderColor: '#8395AA', borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    paddingLeft: 12, paddingRight: 6, backgroundColor: colors.raised },
+  detailsTitle: { color: '#F0F4FA', fontSize: 15, fontWeight: '700', flexShrink: 1 },
   detailsScroll: { maxHeight: 210 },
   // Leave room for scrollbars that overlay the scroll view on some platforms.
-  detailsContent: { paddingStart: 10, paddingEnd: 15, paddingBottom: 5, gap: 5 },
-  detailsStation: { gap: 2, paddingTop: 4, borderTopWidth: 1, borderColor: '#465568' },
-  action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  detailsContent: { paddingStart: 12, paddingEnd: 15, paddingBottom: 8, gap: 5 },
+  detailsStation: { gap: 3, paddingTop: 7, borderTopWidth: 1, borderColor: colors.border },
+  action: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   directionButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    minHeight: 38, borderRadius: 7, marginTop: 5, backgroundColor: '#9BC8FF', gap: 7 },
+    minHeight: 44, borderRadius: 8, marginTop: 5, backgroundColor: colors.accent, gap: 7 },
   loadingButton: { opacity: 0.65 },
   directionLabel: { color: '#102847', fontSize: 13, fontWeight: '700' },
   navigation: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, paddingVertical: 3 },
   provider: { flexDirection: 'row', alignItems: 'center', minHeight: 36, paddingHorizontal: 6,
-    gap: 3, borderRadius: 6, borderWidth: 1, borderColor: '#465568', backgroundColor: '#202D3D' },
+    gap: 4, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised },
   navigationError: { color: '#FFB6A9', fontSize: 11, paddingHorizontal: 10, paddingBottom: 5 },
-  link: { color: '#8FC2FF', fontWeight: '600', fontSize: 12 },
+  link: { color: colors.accent, fontWeight: '600', fontSize: 12 },
   trip: { color: '#F0F4FA', fontWeight: '600', fontSize: 13 },
   credits: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
 });

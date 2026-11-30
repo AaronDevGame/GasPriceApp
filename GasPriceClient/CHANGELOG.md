@@ -17,6 +17,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
 - Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
 - Animate the change amount on the gasoline and diesel summary cards with a 15-second pause between repeats.
 - Slide price decreases in from above and increases in from below as they fade in.

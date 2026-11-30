@@ -31,12 +31,12 @@ import type { CompanyPrice, Point } from '@/map/types';
 import { companyKey, estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
 import { companyFuelGrades as grades, companyPriceLabel, describeDoePriceChange } from '@/fuel/company-prices';
 import { nearestStationsByCompany, type StationPriceSource } from '@/map/station-prices';
+import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
 const cityResultLimit = 10;
-const citySearchColors = { selected: '#76B4FF', idle: '#9DA9BA' };
 const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
 const keepSearchOpen = { [outsidePressEvent]: (event: { stopPropagation(): void }) => event.stopPropagation() };
 type BrowseRequest = { promise: Promise<DoePriceBrowseFeed>; expiresAt: number };
@@ -121,7 +121,9 @@ export default function FuelPricesScreen() {
   const { session, loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
   const { fontScale, width } = useWindowDimensions();
-  const compactLocationActions = width < 400;
+  const wide = width >= 900;
+  const compactLocationActions = width < 480;
+  const gutters = wide ? styles.wideGutters : styles.gutters;
   const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
   const authenticated = identity !== null;
   const browseSession = useMemo(() => ({ identity }), [identity]);
@@ -403,25 +405,27 @@ export default function FuelPricesScreen() {
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           <MobileHeader style={styles.mobileHeader} />
           <FuelNewsHeadline items={news.items} />
-          {!authenticated && !authLoading && <View style={styles.content}>
+          {!authenticated && !authLoading && <View style={[styles.content, gutters]}>
             <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
         </View>
-        <ThemedView style={styles.stickyBar} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <ThemedView type="backgroundElement" style={[styles.card, styles.priceBar]}>
-            <View style={styles.locationHeading}>
+        <ThemedView style={[styles.stickyBar, gutters]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
+          <View style={[styles.panel, styles.priceBar, wide && styles.widePriceBar]}>
+            <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
               <View style={styles.areaHeading}>
-                <ThemedText accessibilityRole="header" numberOfLines={1} style={styles.areaTitle}>
-                  {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Local fuel prices' : 'Choose an area'}
+                <ThemedText accessibilityRole="header" type="smallBold" style={styles.summaryHeading}>Fuel prices</ThemedText>
+                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={2} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                  {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
                 </ThemedText>
                 {summary && <ThemedText type="small" themeColor="textSecondary" style={styles.summaryLabel}
                   accessibilityLabel={`${summary.label}, pesos per liter`}>
                   {summary.label} · ₱/L
                 </ThemedText>}
               </View>
-              <View style={[styles.actions, compactLocationActions && styles.compactActions]}>
+              <View style={styles.actions}>
                 <Pressable {...keepSearchOpen} accessibilityRole="button" accessibilityLabel="Choose city or province"
+                  aria-expanded={showCities}
                   accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
                   onPress={() => {
                     if (showCities) {
@@ -432,38 +436,36 @@ export default function FuelPricesScreen() {
                     scroll.current?.scrollTo({ y: topHeight, animated: false });
                     setShowCities(true);
                   }}
-                  style={({ pressed }) => [styles.iconButton, { opacity: pressed || !authenticated ? 0.6 : 1 }]}>
-                  <View style={[styles.iconFace, compactLocationActions && styles.compactIconFace,
-                    { backgroundColor: theme.background, borderColor: showCities ? citySearchColors.selected : theme.backgroundSelected }]}>
-                    <View style={compactLocationActions && styles.compactIcon}>
-                      <AppIcon name="search" color={showCities ? citySearchColors.selected : citySearchColors.idle} />
-                    </View>
-                  </View>
+                  style={({ pressed, hovered }) => [styles.control, (showCities || hovered) && styles.controlActive,
+                    (pressed || !authenticated) && styles.controlDimmed]}>
+                  <AppIcon name="search" color={showCities ? colors.accent : colors.muted} />
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.controlLabel}>Search</ThemedText>}
                 </Pressable>
                 {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                   onPress={() => {
                     const layout = mapLayout.current;
                     if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
                   }}
-                  style={({ pressed }) => [styles.mapShortcut, { opacity: pressed ? 0.6 : 1 }]}>
-                  <ThemedText type="smallBold" style={styles.accent}>Show on map</ThemedText>
+                  style={({ pressed, hovered }) => [styles.control, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+                  <AppIcon name="map" color={colors.accent} />
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.controlLabel}>Show on map</ThemedText>}
                 </Pressable>}
               </View>
             </View>
-            {summary && <PriceGrid prices={summary.prices} compactBar />}
-          </ThemedView>
+            {summary && <View style={wide && styles.wideSummaryGrid}><PriceGrid prices={summary.prices} compactBar /></View>}
+          </View>
         </ThemedView>
-        <View style={styles.content}>
-          {showCities && <ThemedView {...keepSearchOpen} type="backgroundElement" style={[styles.card, styles.cityList]}>
+        <View style={[styles.content, gutters]}>
+          {showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
             <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
               placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-              style={[styles.search, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]} />
+              style={[styles.search, { color: theme.text }]} />
             {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
               accessibilityRole="button" onPress={() => {
                 map.current?.clearSelection();
                 choose(location);
               }}
-              style={styles.cityOption}>
+              style={({ hovered, pressed }) => [styles.cityOption, (hovered || pressed) && styles.cityOptionActive]}>
               <ThemedText>{location.city || location.province}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
             </Pressable>)}
@@ -471,7 +473,7 @@ export default function FuelPricesScreen() {
             {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
             {areaDirectory?.locations && locations.length === 0 &&
               <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
-          </ThemedView>}
+          </View>}
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
@@ -490,9 +492,20 @@ export default function FuelPricesScreen() {
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
               initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           </View>
-          <View style={styles.comparison} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
-            <ThemedText style={styles.sectionTitle}>{!estimateLabel && report?.prices.length ? doeCoverageLabel(report) :
-              visibleSelection ? doeLocationLabel(visibleSelection) : 'Company prices'}</ThemedText>
+          <View style={[styles.panel, styles.comparison]} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
+            <View style={styles.comparisonControls}>
+              <View style={styles.comparisonTitle}>
+                <ThemedText accessibilityRole="header" aria-level={2} style={styles.sectionTitle}>Company prices</ThemedText>
+                {visibleSelection && <ThemedText type="small" themeColor="textSecondary">
+                  {!estimateLabel && report?.prices.length ? doeCoverageLabel(report) : doeLocationLabel(visibleSelection)}
+                </ThemedText>}
+              </View>
+              {!!tablePrices.length && <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}
+                style={({ pressed, hovered }) => [styles.control, (pressed || hovered) && styles.controlActive]}>
+                <ThemedText type="smallBold" style={styles.controlLabel}>Sort: {sortByPrice ?
+                  estimateLabel ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
+              </Pressable>}
+            </View>
             {!visibleSelection && <ThemedText themeColor="textSecondary">
               {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
                 authenticated ? 'Select an area to see company prices.' : 'Reconnect to see company prices.'}
@@ -507,32 +520,27 @@ export default function FuelPricesScreen() {
             {activeDetails && !activeDetails.error && !tablePrices.length &&
               <ThemedText themeColor="textSecondary">No recent DOE company prices are available for this area.</ThemedText>}
             {!!tablePrices.length && <>
-              <View style={styles.comparisonControls}>
-                <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}>
-                  <ThemedText type="smallBold" style={styles.accent}>Sort: {sortByPrice ?
-                    estimateLabel ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
-                </Pressable>
-                <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
-                  `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
-              </View>
+              <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
+                `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
               {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary">
                 Compared with the previous week’s DOE report · ◷ Previous price
               </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
-                <ThemedView type="backgroundElement" style={[styles.table, { minWidth: tableMinWidth }]}>
-                  <View style={styles.priceRow}>
+                <View style={[styles.table, { minWidth: tableMinWidth }]}>
+                  <View style={[styles.priceRow, styles.tableHeader]}>
                     <ThemedText type="smallBold" style={styles.company}>Company</ThemedText>
                     {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={styles.amount}>{grade.label}</ThemedText>)}
                   </View>
                   {rows.map(company => {
                     const station = stationsByCompany?.get(companyKey(company.name))?.station;
                     const Row = station ? Pressable : View;
-                    const rowStyle = [styles.priceRow, { borderTopWidth: 1, borderColor: theme.backgroundSelected }];
+                    const rowStyle = [styles.priceRow, styles.tableRow];
                     return <Row key={company.name} {...(station ? {
                       accessibilityRole: 'button' as const,
                       accessibilityHint: 'Zooms to the station and opens its price details.',
                       onPress: () => focusStation(station),
-                      style: ({ pressed }: { pressed: boolean }) => [rowStyle, pressed && { backgroundColor: theme.backgroundSelected }],
+                      style: ({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
+                        [rowStyle, (pressed || hovered) && styles.cityOptionActive],
                     } : { style: rowStyle })}>
                       <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink]}>{company.name}</ThemedText>
                       {grades.map(grade => {
@@ -563,7 +571,7 @@ export default function FuelPricesScreen() {
                       })}
                     </Row>;
                   })}
-                </ThemedView>
+                </View>
               </ScrollView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
             </>}
             {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
@@ -576,35 +584,45 @@ export default function FuelPricesScreen() {
 }
 
 const styles = StyleSheet.create({
-  locationHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   page: { flex: 1 }, scroll: { flexGrow: 1 },
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
-  stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: 8, paddingBottom: 4 },
-  content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 16, paddingHorizontal: scrollPadding, paddingTop: 6, paddingBottom: scrollPadding },
-  accent: { color: '#76B4FF' },
+  gutters: { paddingHorizontal: 12 }, wideGutters: { paddingHorizontal: 24 },
+  stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingTop: 10, paddingBottom: 5 },
+  content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  card: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, gap: 2 },
-  priceBar: { paddingBottom: 10 },
-  areaHeading: { flex: 1, minWidth: 0 },
-  areaTitle: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
-  summaryLabel: { fontSize: 12, lineHeight: 16 },
+  panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
+  priceBar: { padding: 12, gap: 10 },
+  widePriceBar: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 20 },
+  locationHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wideLocationHeading: { flex: 0.95, minWidth: 0, gap: 10 },
+  areaHeading: { flex: 1, minWidth: 0, gap: 3 },
+  summaryHeading: { fontSize: 13, lineHeight: 17, color: colors.accent },
+  areaTitle: { fontSize: 21, lineHeight: 25, fontWeight: '700', letterSpacing: -0.4 },
+  wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
+  summaryLabel: { fontSize: 12, lineHeight: 16, color: colors.muted },
+  wideSummaryGrid: { flex: 1, minWidth: 0 },
   actions: { flexDirection: 'row', gap: 6 },
-  compactActions: { gap: 0 },
-  mapShortcut: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  iconFace: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  compactIconFace: { width: 34, height: 34, borderRadius: 9 },
-  compactIcon: { transform: [{ scale: 0.75 }] },
-  cityList: { gap: 8, paddingVertical: 10 }, search: { borderWidth: 1, borderRadius: 10, padding: 12 },
-  cityOption: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#77777733' },
+  control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
+  controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
+  controlDimmed: { opacity: 0.65 },
+  controlLabel: { fontSize: 12, color: colors.accent },
+  cityList: { gap: 6, padding: 12 },
+  search: { minHeight: 44, borderWidth: 1, borderRadius: 10, padding: 10,
+    borderColor: colors.border, backgroundColor: colors.inset },
+  cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
+  cityOptionActive: { backgroundColor: colors.raised },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  comparison: { gap: 16 },
-  comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12, rowGap: 4 },
+  comparison: { padding: 12, gap: 12 },
+  comparisonTitle: { flexGrow: 1, flexShrink: 1, gap: 2 },
+  comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   tableContent: { flexGrow: 1 },
-  table: { flex: 1, borderRadius: 14, paddingHorizontal: 8 },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12 },
+  table: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.inset },
+  tableHeader: { backgroundColor: colors.raised },
+  tableRow: { borderTopWidth: 1, borderColor: colors.border },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 12, paddingHorizontal: 7 },
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  companyLink: { color: '#76B4FF', textDecorationLine: 'underline' },
+  companyLink: { color: colors.accent, textDecorationLine: 'underline' },
   priceCell: { flex: 1, minWidth: 0 },
   changeDetails: { justifyContent: 'center' },
   previousPrice: { ...StyleSheet.absoluteFill, justifyContent: 'center' },

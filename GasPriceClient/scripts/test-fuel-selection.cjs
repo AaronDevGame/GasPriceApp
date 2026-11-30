@@ -18,7 +18,7 @@ function compile(name, overrides = {}) {
     cancelAnimationFrame: frame => { frame.cancelled = true; },
     require: spec => {
       if (spec in overrides) return overrides[spec];
-      if (spec.endsWith('.svg')) return spec;
+      if (spec.endsWith('.svg') || spec.endsWith('.png')) return spec;
       const target = spec.startsWith('@/') ? spec.slice(2) : path.posix.join(path.posix.dirname(name), spec);
       if (spec.endsWith('.json')) return require(path.join(root, target));
       return compile(target);
@@ -28,6 +28,7 @@ function compile(name, overrides = {}) {
   return exports;
 }
 const selection = compile('fuel/selection');
+const { fuelPriceColors: colors } = compile('fuel/fuel-price-colors');
 const index = require('../../GasPriceBackend/Geography/ph-2026q3-v1/index.json');
 const manila = { city: 'Manila', province: 'Metro Manila' };
 const cebu = { city: 'Cebu City', province: 'Cebu' };
@@ -98,7 +99,7 @@ function harness(options = {}) {
       withDelay: (delay, animation) => ({ delay, animation }), withTiming: value => value,
       withRepeat: animation => animation, withSequence: (...animations) => animations,
     },
-    react, 'expo-router': { useIsFocused: () => true },
+    react, 'expo-router': { useIsFocused: () => true }, 'expo-image': { Image: 'Image' },
     './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './driving-route': { routingConfigured: false },
@@ -143,7 +144,7 @@ function harness(options = {}) {
 (async () => {
   const reload = harness({ initialLocationPending: true });
   const summary = screen => screen.nodes().find(n => n.type === 'PriceGrid');
-  const areaHeading = screen => screen.nodes().find(n => n.props?.accessibilityRole === 'header').props.children;
+  const areaHeading = screen => screen.nodes().find(n => n.props?.['aria-level'] === 2).props.children;
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
   const dismissed = harness({ locationPermission: 'dismissed' });
@@ -156,7 +157,7 @@ function harness(options = {}) {
   reload.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila), priceKind: 'doe_reported' });
   await reload.settle();
   assert.equal(browserCalls(reload).length, 0, 'Startup does not fetch the DOE browse feed');
-  assert.equal(areaHeading(reload), 'Local fuel prices');
+  assert.equal(areaHeading(reload), 'Finding your area…');
   assert(hasText(reload, 'Updating local prices…'));
   assert(!hasText(reload, 'Loading company prices…'));
   assert.equal(summary(reload), undefined, 'Manila stays hidden while waiting for location');
@@ -363,10 +364,10 @@ function harness(options = {}) {
   const searchMenu = () => h.nodes().find(n => n.props?.children?.[0] === searchInput() && searchInput());
   const searchResults = () => searchMenu().props.children[1];
   const searchIcon = () => h.nodes().find(n => n.props?.name === 'search');
-  assert.equal(searchIcon().props.color, '#9DA9BA');
+  assert.equal(searchIcon().props.color, colors.muted);
   searchButton().props.onPress(); await h.settle();
   assert.equal(browserCalls(h).at(-1), 'default', 'Area search loads its directory on demand');
-  assert.equal(searchIcon().props.color, '#76B4FF');
+  assert.equal(searchIcon().props.color, colors.accent);
   assert.equal(searchResults().length, 10);
   const resultName = index => searchResults()[index].props.children[0].props.children;
   assert.equal(resultName(0), 'Cebu City', 'The selected city appears first');
@@ -378,7 +379,7 @@ function harness(options = {}) {
   assert(stopped, 'Pointer presses inside the search menu stay inside');
   h.nodes()[0].props.onPointerDown(); await h.settle();
   assert.equal(searchInput(), undefined, 'Pressing outside closes the search');
-  assert.equal(searchIcon().props.color, '#9DA9BA');
+  assert.equal(searchIcon().props.color, colors.muted);
   searchButton().props.onPress(); await h.settle();
   assert.equal(searchInput().props.value, '', 'Reopening starts with a fresh query');
   h.button('Cebu City').props.onPress(); await h.settle();
@@ -410,11 +411,12 @@ function harness(options = {}) {
   await mapHarness.settle();
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;
+  const myCityIcon = () => locationButton().props.children[0].props.children.props;
   const myLocationIcon = (label = 'My location') => locationButton(label).props.children[0].props.children[1].props;
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
   assert.equal(locationButton().props.accessibilityState.selected, true, 'My city is active on the default view');
-  assert.equal(locationButton().props.children[0].props.color, '#76B4FF');
+  assert.equal(myCityIcon().color, colors.accent);
   assert.equal(locationButton('Allow location').props.disabled, true, 'Location needs a request handler');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
   assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
@@ -423,7 +425,7 @@ function harness(options = {}) {
   mapProps.locationPermission = 'dismissed';
   mapHarness.render(); await mapHarness.settle();
   const idleLocation = locationButton();
-  assert.equal(idleLocation.props.children[0].props.name, 'map');
+  assert.equal(myCityIcon().name, 'map');
   assert.equal(idleLocation.props.disabled, false, 'My city is available after dismissing location');
   idleLocation.props.onPress();
   await mapHarness.settle();
@@ -431,7 +433,7 @@ function harness(options = {}) {
   const allowLocation = () => locationButton('Allow location').props;
   assert.equal(allowLocation().accessibilityState.disabled, false);
   assert.equal(myLocationIcon('Allow location').name, 'location-pin');
-  assert.equal(myLocationIcon('Allow location').color, '#9DA9BA');
+  assert.equal(myLocationIcon('Allow location').color, colors.muted);
   const controls = mapHarness.nodes().find(n => n.props?.children?.[0]?.props?.accessibilityLabel === 'My city');
   const controlsWidth = 208;
   controls.props.onLayout({ nativeEvent: { layout: { width: controlsWidth } } });
@@ -450,12 +452,12 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   const blockedLocation = locationButton();
   assert.equal(blockedLocation.props.accessibilityState.selected, true, 'Denied permission keeps Manila active');
-  assert.equal(blockedLocation.props.children[0].props.name, 'map');
+  assert.equal(myCityIcon().name, 'map');
   assert.equal(locationButton('Allow location'), undefined, 'A browser denial hides the retry action');
   const settingsButton = () => locationButton('Location blocked').props;
   assert.equal(settingsButton().disabled, false);
   assert.equal(settingsButton().accessibilityState.expanded, false);
-  assert.equal(settingsButton().children[1].props.style[1].color, '#9DA9BA', 'The blocked label is muted');
+  assert.equal(settingsButton().children[1].props.style.findLast(style => style?.color).color, colors.muted, 'The blocked label is muted');
   settingsButton().onPress(); await mapHarness.settle();
   assert.equal(locationAttempts, 1, 'Settings help never requests another popup');
   assert.equal(settingsButton().accessibilityState.expanded, true);
@@ -554,15 +556,15 @@ function harness(options = {}) {
   assert.deepEqual([...renderer().zoomFocus.center], [...compile('map/geometry').boundsCenter(index.cities.find(city => city.id === bacoor).bbox)]);
   assert.equal(renderer().selected, bacoor, 'Selecting another city overrides the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, false, 'Selecting another city mutes My city');
-  assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
+  assert.equal(myCityIcon().color, colors.muted);
   locationButton().props.onPress(); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Returning to the same GPS location restores the detected city highlight');
   assert.equal(locationButton().props.accessibilityState.selected, true, 'Recentering restores the active My city button');
-  assert.equal(locationButton().props.children[0].props.color, '#76B4FF');
-  const selectedColor = locationButton().props.children[0].props.color;
+  assert.equal(myCityIcon().color, colors.accent);
+  const selectedColor = myCityIcon().color;
   assert.equal(myLocation().disabled, false, 'A usable fix enables My location');
   assert.equal(renderer().locationControlWidth, controlsWidth, 'Both controls reserve the same space before and after a fix');
-  assert.equal(myLocationIcon().color, '#9DA9BA');
+  assert.equal(myLocationIcon().color, colors.muted);
   assert(!mapHarness.nodes().some(node => node.type === 'LocationPulse'));
   myLocation().onPress(); await mapHarness.settle();
   const preciseFocus = camera();
@@ -574,7 +576,7 @@ function harness(options = {}) {
   assert.equal(myLocation().accessibilityState.selected, true);
   assert.equal(mapHarness.nodes().find(node => node.type === 'LocationPulse')?.props.active, true);
   assert.equal(myLocationIcon().color, selectedColor, 'Both controls share the selected blue');
-  assert.equal(locationButton().props.children[0].props.color, '#9DA9BA');
+  assert.equal(myCityIcon().color, colors.muted);
   assert(renderer().stationPricing, 'The highlighted city supports station cards');
   mapProps.location = null;
   mapProps.userLocation = null;

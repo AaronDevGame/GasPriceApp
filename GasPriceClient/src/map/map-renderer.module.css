@@ -108,7 +108,7 @@
   padding: 4px 6px;
   border: 1px solid #8395aa;
   border-radius: 7px;
-  background: #1a2029;
+  background: #111b26;
   color: #f0f4fa;
   font: 11px/14px system-ui, sans-serif;
   text-align: left;
@@ -154,6 +154,6 @@ button.stationCard {
 
 .stationCardSelected {
   z-index: 1;
-  border-color: #79afff;
-  background: #152d49;
+  border-color: #9bcbff;
+  background: #203b56;
 }

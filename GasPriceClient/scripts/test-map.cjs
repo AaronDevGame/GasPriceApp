@@ -87,7 +87,6 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === '@/auth/foreground') return { isAppForeground: () => visible,
       subscribeToAppVisibility: fn => { visibility.add(fn); return () => visibility.delete(fn); } };
     if (spec === '@/components/app-icon') return { AppIcon: 'AppIcon' };
-    if (spec === '@/hooks/use-theme') return { useTheme: () => ({ backgroundElement: '#222' }) };
     if (spec === '@/components/themed-text') return { ThemedText: 'Text' };
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
@@ -95,6 +94,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
     if (spec === '@/fuel/location') return { requestLocation };
+    if (spec === '@/fuel/fuel-price-colors') return compile('fuel/fuel-price-colors.ts');
     if (spec === '@/fuel/selection') return compile('fuel/selection.ts');
     return h.load(spec.replace('@/map/', '').replace('./', ''));
   }
