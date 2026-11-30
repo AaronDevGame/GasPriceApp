@@ -82,7 +82,6 @@ function harness(options = {}) {
   const equal = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const memo = (fn, deps) => { const i = cursor++; if (!cells[i] || !equal(cells[i].deps, deps)) cells[i] = { deps, value: fn() }; return cells[i].value; };
   const react = {
-    memo: component => component,
     useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = options.snapshot && initial?.index === null && 'viewport' in initial ? options.snapshot : typeof initial === 'function' ? initial() : initial;
       return [cells[i], value => { const next = typeof value === 'function' ? value(cells[i]) : value; if (!Object.is(next, cells[i])) { cells[i] = next; dirty = true; } }]; },
     useMemo: memo, useImperativeHandle: (ref, create) => { if (ref) ref.current = create(); },

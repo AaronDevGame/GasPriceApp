@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -60,47 +60,24 @@ const lcdInk = '#0a203c';
 const cardGap = 6;
 const cardPadding = 6;
 const lcdPadding = 4;
-const digitAdvance = 0.57;
-const decimalAdvance = 0.23;
-const symbolAdvance = 0.67;
+// Leave a little room for differences between platform monospace fonts.
+const characterAdvance = 0.64;
+const currencyAdvance = 0.60;
+const dashAdvance = 0.92;
 const countDuration = 900;
 const minimumInlineDigitSize = 16.5;
 
-// Segment order: top, upper right, lower right, bottom, lower left, upper left, middle.
-const digitSegments = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'];
-const segmentPositions = [
-  [0.11, 0, 0.34, 0.14], [0.40, 0.16, 0.14, 0.25], [0.40, 0.59, 0.14, 0.25],
-  [0.11, 0.86, 0.34, 0.14], [0.02, 0.59, 0.14, 0.25], [0.02, 0.16, 0.14, 0.25],
-  [0.11, 0.43, 0.34, 0.14],
-] as const;
-
-const LcdGlyph = memo(function LcdGlyph({ character, size }: { character: string; size: number }) {
-  const segments = digitSegments[Number(character)];
-  if (character === '.' || character === '-')
-    return <View style={{ width: decimalAdvance * size, height: size }}>
-      <View style={[styles.segment, { width: size * 0.15, height: size * 0.14, left: size * 0.04 },
-        character === '.' ? { bottom: 0 } : { top: size * 0.43 }]} />
-    </View>;
-  return <View style={{ width: size * digitAdvance, height: size }}>
-    {character !== ' ' && segmentPositions.map(([left, top, width, height], index) =>
-      <View key={index} style={[styles.segment, {
-        left: left * size, top: top * size, width: width * size, height: height * size,
-        opacity: segments.includes(String(index)) ? 1 : 0.04,
-      }]} />)}
-  </View>;
-});
-
 function LcdSymbol({ symbol, size }: { symbol: string; size: number }) {
   return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, {
-    width: size * symbolAdvance, fontSize: size * 0.67, lineHeight: size + 2,
+    width: size * (symbol === '₱' ? currencyAdvance : dashAdvance),
+    fontSize: size * 0.75, lineHeight: size + 4,
   }]}>{symbol}</ThemedText>;
 }
 
 function LcdNumber({ value, target, size }: { value: number; target: string; size: number }) {
-  const amount = value.toFixed(2).padStart(target.length, ' ');
-  return <View style={styles.lcdRow}>
-    {[...amount].map((character, index) => <LcdGlyph key={index} character={character} size={size} />)}
-  </View>;
+  return <ThemedText type="code" allowFontScaling={false} style={[styles.lcdNumber, {
+    width: target.length * characterAdvance * size, fontSize: size, lineHeight: size + 4,
+  }]}>{value.toFixed(2)}</ThemedText>;
 }
 
 function DispenserGrid({ prices, areaKey, animate }: { prices: GridPrices; areaKey?: string; animate: boolean }) {
@@ -158,16 +135,16 @@ function DispenserCards({ prices, animate, width }: {
     };
   }, [animate, hasPrices, initialReduceMotion]);
 
-  const textWidth = (text: string) => (text.length - 1) * digitAdvance + decimalAdvance;
   const rowWidth = Math.max(...cards.map(({ lowText, highText }) =>
-    (lowText ? symbolAdvance + textWidth(lowText) : 0) + (highText ? symbolAdvance + textWidth(highText) : 0)));
-  const singleWidth = symbolAdvance + Math.max(...cards.flatMap(({ lowText, highText }) =>
-    [textWidth(lowText), textWidth(highText)]));
+    currencyAdvance + lowText.length * characterAdvance +
+    (highText ? dashAdvance + highText.length * characterAdvance : 0)));
+  const singleWidth = currencyAdvance + Math.max(...cards.map(({ lowText, highText }) =>
+    Math.max(lowText.length, highText.length))) * characterAdvance;
   const innerWidth = (width - 2 * cardGap) / 3 - 2 * (cardPadding + lcdPadding + 2);
   const scale = Math.max(1, fontScale);
   const stacked = cards.some(({ high }) => high !== null) && innerWidth < rowWidth * minimumInlineDigitSize * scale;
   const digitSize = width > 0
-    ? Math.max(1, Math.min((stacked ? 20 : 26) * scale, innerWidth / (stacked ? singleWidth : Math.max(1, rowWidth))))
+    ? Math.max(1, Math.min((stacked ? 22 : 26) * scale, innerWidth / (stacked ? singleWidth : rowWidth)))
     : 18;
   const fraction = animate ? progress : 1;
 
@@ -242,8 +219,8 @@ const styles = StyleSheet.create({
   lcdRow: { flexDirection: 'row', alignItems: 'center' },
   lcdEndpoint: { alignItems: 'center', gap: 2 },
   lcdSymbol: { color: lcdInk, fontWeight: '700', textAlign: 'center' },
+  lcdNumber: { color: lcdInk, fontWeight: '700', textAlign: 'right' },
   lcdLabel: { color: lcdInk, fontSize: 10, lineHeight: 14, fontWeight: '600' },
-  segment: { position: 'absolute', borderRadius: 1, backgroundColor: lcdInk },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
   amount: { fontSize: 24, lineHeight: 32, fontWeight: '700', flexGrow: 1, fontVariant: ['tabular-nums'] },
   card: { padding: 20, borderRadius: 14, gap: 12 }, history: { gap: 12 }, toggle: { minHeight: 44, justifyContent: 'center' },

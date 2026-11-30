@@ -9,7 +9,6 @@
 - Ask first-time website visitors for location through the browser.
 
 ### Fixed
-- Improve fuel readout legibility with thicker digits and a brighter LCD backlight.
 - Switch from **Allow location** to a muted **Location blocked** control with recovery instructions when the browser denies access.
 - Highlight **My city** in the default Manila view and let it recenter without requesting location access.
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.
@@ -18,7 +17,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Show city fuel prices on blue seven-segment displays that count up when a city is selected and stack ranges on narrow screens.
+- Show city fuel prices in bold, fixed-width numerals on blue LCD-style displays. Prices count up after city selection, and ranges stack when space is tight.
 - Show the official GasUp wordmark in the website header at all screen sizes.
 - Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
 - Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
