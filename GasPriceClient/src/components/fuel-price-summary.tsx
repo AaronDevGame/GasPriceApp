@@ -60,7 +60,11 @@ function HistoryGrid({ prices }: { prices: GridPrices }) {
 const lcdInk = '#1d280e';
 const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
-const lcdBacklight = require('../../assets/images/fuel-lcd-backlight.png');
+const lcdBacklights = {
+  diesel: require('../../assets/images/fuel-lcd-backlight.png'),
+  gasoline91: require('../../assets/images/fuel-lcd-backlight-worn.png'),
+  gasoline95: require('../../assets/images/fuel-lcd-backlight-cracked.png'),
+};
 const cardGap = 6;
 const cardPadding = 6;
 const lcdPadding = 3;
@@ -173,7 +177,7 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
           <ThemedText type="smallBold" style={styles.barCaption}>{shortLabel}</ThemedText>
         </View>
         <View aria-hidden style={styles.lcd}>
-          <Image source={lcdBacklight} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
+          <Image source={lcdBacklights[key]} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
           {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> : stacked && high !== null ? [
             { caption: 'Low', value: low, target: lowText },
             { caption: 'High', value: high, target: highText },

@@ -1,4 +1,4 @@
-"""Regenerate the fuel LCD font and texture with FontTools and Pillow."""
+"""Regenerate the fuel LCD font and textures with FontTools and Pillow."""
 
 from math import exp, sin
 from pathlib import Path
@@ -6,7 +6,7 @@ from random import Random
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -76,7 +76,7 @@ def generate_font():
     font.save(output)
 
 
-def generate_texture():
+def backlight(base, worn=False):
     width, height = 288, 120
     random = Random(3310)
     pixels = []
@@ -87,12 +87,49 @@ def generate_texture():
             edge = exp(-x * 19) + exp(-(1 - x) * 19) + exp(-y * 18) + exp(-(1 - y) * 22)
             mottling = sin(15 * x + 7 * y) + .65 * sin(29 * x - 16 * y) + .45 * sin(17 * x + 31 * y)
             shade = 26 * glow - 11 * edge + 1.8 * mottling + random.gauss(0, 1.2)
-            pixels.append(tuple(round(base + shade) for base in (155, 178, 68)))
+            if worn:
+                # A broad dim spot with an uneven edge and a smaller stain in the top corner.
+                dim_spot = exp(-((x - .55 - .04 * sin(y * 11)) / .32) ** 2 - ((y - .48) / .53) ** 2)
+                corner = exp(-((x - .09) / .18) ** 2 - ((y - .09) / .28) ** 2)
+                shade -= (38 + 5 * mottling) * dim_spot + 10 * corner
+            pixels.append(tuple(round(channel + shade) for channel in base))
     image = Image.new("RGB", (width, height))
     image.putdata(pixels)
-    image.save(ASSETS / "images" / "fuel-lcd-backlight.png", optimize=True)
+    return image
+
+
+def cracked_glass(image):
+    # Draw fine fractures at twice the texture resolution, then soften their edges.
+    width, height = image.width * 2, image.height * 2
+    glass = image.resize((width, height), Image.Resampling.BICUBIC)
+    draw = ImageDraw.Draw(glass, "RGBA")
+    fractures = (
+        (3, ((.941, 0), (.93, .125), (.902, .225), (.914, .342), (.89, .46),
+             (.925, .608), (.941, .762), (.978, .88), (1, .969))),
+        (2, ((.93, .125), (.865, .202), (.814, .186), (.774, .23), (.728, .156), (.677, .135), (.627, 0))),
+        (2, ((.914, .342), (.954, .327), (.978, .373), (1, .372))),
+        (1, ((.89, .46), (.846, .491), (.823, .571), (.76, .594))),
+        (1, ((.941, .762), (.901, .83), (.888, .935), (.854, 1))),
+        (1, ((.865, .202), (.842, .095), (.827, .073), (.804, 0))),
+    )
+    for stroke, path in fractures:
+        points = [(round(x * width), round(y * height)) for x, y in path]
+        # The lighter lip beside the dark fracture catches light through the glass.
+        draw.line([(x + 2, y - 1) for x, y in points], fill=(241, 249, 175, 190), width=stroke + 1)
+        draw.line(points, fill=(42, 52, 17, 156), width=stroke)
+    return glass.resize(image.size, Image.Resampling.LANCZOS)
+
+
+def generate_textures():
+    textures = {
+        "fuel-lcd-backlight.png": backlight((184, 209, 89)),
+        "fuel-lcd-backlight-worn.png": backlight((181, 204, 83), worn=True),
+        "fuel-lcd-backlight-cracked.png": cracked_glass(backlight((155, 178, 68))),
+    }
+    for name, image in textures.items():
+        image.save(ASSETS / "images" / name, optimize=True)
 
 
 if __name__ == "__main__":
     generate_font()
-    generate_texture()
+    generate_textures()

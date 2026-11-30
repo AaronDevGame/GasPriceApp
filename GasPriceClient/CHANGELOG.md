@@ -18,6 +18,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Give the three fuel LCDs distinct backlights, with a brighter Diesel display, worn patches on RON 91, and cracked glass on RON 95.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments on textured green LCD displays. Prices count up after city selection, and ranges stack when space is tight.
 - Show the official GasUp wordmark in the website header at all screen sizes.
 - Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
