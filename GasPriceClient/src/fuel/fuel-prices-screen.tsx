@@ -417,48 +417,23 @@ export default function FuelPricesScreen() {
             <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" style={styles.summaryHeading}>Fuel prices</ThemedText>
-                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={2} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
                   {visibleSelection ? doeLocationLabel(visibleSelection) : fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area'}
                 </ThemedText>
-                {summary && <ThemedText type="small" style={styles.summaryLabel}
+                {summary && <ThemedText type="small" numberOfLines={1} style={styles.summaryLabel}
                   accessibilityLabel={`${summary.label}, pesos per liter`}>
                   {summary.label} · pesos/L
                 </ThemedText>}
               </View>
-              <View style={styles.actions}>
-                <Pressable {...keepSearchOpen} accessibilityRole="button" accessibilityLabel="Choose city or province"
-                  aria-expanded={showCities}
-                  accessibilityState={{ expanded: showCities, disabled: !authenticated }} disabled={!authenticated}
-                  onPress={() => {
-                    if (showCities) {
-                      closeCitySearch();
-                      return;
-                    }
-                    if (areaDirectory?.error) setDirectory(undefined);
-                    scroll.current?.scrollTo({ y: topHeight, animated: false });
-                    setShowCities(true);
-                  }}
-                  style={({ hovered }) => [styles.searchAction, hovered && styles.searchActionHover,
-                    !authenticated && styles.controlDimmed]}>
-                  {({ pressed }) => <>
-                    <ThemedText type="smallBold" style={styles.searchLegend}>Search</ThemedText>
-                    <View style={styles.searchCollar}>
-                      <View style={[styles.searchCap, (pressed || showCities) && styles.searchCapPressed]}>
-                        <AppIcon name="search" color="#FFF0DB" />
-                      </View>
-                    </View>
-                  </>}
-                </Pressable>
-                {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                  onPress={() => {
-                    const layout = mapLayout.current;
-                    if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
-                  }}
-                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.searchActionHover, pressed && styles.controlDimmed]}>
-                  <AppIcon name="map" color={dispenserColors.plate} />
-                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-                </Pressable>}
-              </View>
+              {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+                onPress={() => {
+                  const layout = mapLayout.current;
+                  if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
+                }}
+                style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+                <AppIcon name="map" color={dispenserColors.plate} />
+                {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+              </Pressable>}
             </View>
             {summary && <View style={wide && styles.wideSummaryGrid}>
               <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual}
@@ -467,24 +442,6 @@ export default function FuelPricesScreen() {
           </View>
         </ThemedView>
         <View style={[styles.content, gutters]}>
-          {showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
-            <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
-              placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-              style={[styles.search, { color: theme.text }]} />
-            {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
-              accessibilityRole="button" onPress={() => {
-                map.current?.clearSelection();
-                choose(location);
-              }}
-              style={({ hovered, pressed }) => [styles.cityOption, (hovered || pressed) && styles.cityOptionActive]}>
-              <ThemedText>{location.city || location.province}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
-            </Pressable>)}
-            {!areaDirectory && <ThemedText type="small" themeColor="textSecondary">Loading locations…</ThemedText>}
-            {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
-            {areaDirectory?.locations && locations.length === 0 &&
-              <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
-          </View>}
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
@@ -501,7 +458,40 @@ export default function FuelPricesScreen() {
               locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
               onReturnToLocation={() => setSelection(null)}
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
+              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing}
+              citySearchButton={{
+                ...keepSearchOpen,
+                accessibilityLabel: 'Choose city or province',
+                accessibilityState: { expanded: showCities, disabled: !authenticated },
+                disabled: !authenticated,
+                onPress: () => {
+                  if (showCities) {
+                    closeCitySearch();
+                    return;
+                  }
+                  if (areaDirectory?.error) setDirectory(undefined);
+                  setShowCities(true);
+                },
+              }}>
+              {showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
+                <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
+                  placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
+                  style={[styles.search, { color: theme.text }]} />
+                {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
+                  accessibilityRole="button" onPress={() => {
+                    map.current?.clearSelection();
+                    choose(location);
+                  }}
+                  style={({ hovered, pressed }) => [styles.cityOption, (hovered || pressed) && styles.cityOptionActive]}>
+                  <ThemedText>{location.city || location.province}</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
+                </Pressable>)}
+                {!areaDirectory && <ThemedText type="small" themeColor="textSecondary">Loading locations…</ThemedText>}
+                {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
+                {areaDirectory?.locations && locations.length === 0 &&
+                  <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
+              </View>}
+            </FuelMap>
           </View>
           <View style={[styles.panel, styles.comparison]} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <View style={styles.comparisonControls}>
@@ -613,20 +603,8 @@ const styles = StyleSheet.create({
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   summaryLabel: { fontSize: 12, lineHeight: 16, color: '#4A4C46' },
   wideSummaryGrid: { width: 405, minWidth: 0 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  searchAction: { alignSelf: 'stretch', minWidth: 72, alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 7, paddingTop: 5, paddingBottom: 7, gap: 4, backgroundColor: '#563B2B',
-    borderWidth: 1, borderColor: '#937661', borderBottomColor: '#29211D' },
-  searchActionHover: { borderColor: dispenserColors.search },
-  searchCollar: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: dispenserColors.search, borderWidth: 2, borderTopColor: '#FFD09A',
-    borderLeftColor: '#FFB765', borderRightColor: '#D4670B', borderBottomColor: '#AB4B06' },
-  searchCap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#694535', borderWidth: 3, borderColor: '#201C19', borderTopColor: '#433128' },
-  searchCapPressed: { transform: [{ scale: 0.92 }], backgroundColor: '#493329', borderTopColor: '#201C19' },
-  searchLegend: { color: '#FFF0DB', fontSize: 10, lineHeight: 13, letterSpacing: 0.7, textTransform: 'uppercase' },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
-  mapShortcut: { backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
+  mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
   controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },

@@ -360,14 +360,14 @@ function harness(options = {}) {
   const searchLocations = [manila, { city: 'North Cebu', province: 'Cebu' },
     ...Array.from({ length: 12 }, (_, i) => ({ city: `Area ${i}`, province: 'Cebu' })), cebu];
   h.setResponse(async location => ({ locations: searchLocations, selected: { ...location, prices: [reportedPrice] } }));
-  const searchButton = () => h.nodes().find(n => n.props?.accessibilityLabel === 'Choose city or province');
+  const searchButton = () => map(h).citySearchButton;
   const searchInput = () => h.nodes().find(n => n.type === 'TextInput');
   const searchMenu = () => h.nodes().find(n => n.props?.children?.[0] === searchInput() && searchInput());
   const searchResults = () => searchMenu().props.children[1];
-  assert.equal(searchButton().props.accessibilityState.expanded, false);
-  searchButton().props.onPress(); await h.settle();
+  assert.equal(searchButton().accessibilityState.expanded, false);
+  searchButton().onPress(); await h.settle();
   assert.equal(browserCalls(h).at(-1), 'default', 'Area search loads its directory on demand');
-  assert.equal(searchButton().props.accessibilityState.expanded, true);
+  assert.equal(searchButton().accessibilityState.expanded, true);
   assert.equal(searchResults().length, 10);
   const resultName = index => searchResults()[index].props.children[0].props.children;
   assert.equal(resultName(0), 'Cebu City', 'The selected city appears first');
@@ -379,8 +379,8 @@ function harness(options = {}) {
   assert(stopped, 'Pointer presses inside the search menu stay inside');
   h.nodes()[0].props.onPointerDown(); await h.settle();
   assert.equal(searchInput(), undefined, 'Pressing outside closes the search');
-  assert.equal(searchButton().props.accessibilityState.expanded, false);
-  searchButton().props.onPress(); await h.settle();
+  assert.equal(searchButton().accessibilityState.expanded, false);
+  searchButton().onPress(); await h.settle();
   assert.equal(searchInput().props.value, '', 'Reopening starts with a fresh query');
   h.button('Cebu City').props.onPress(); await h.settle();
   assert.equal(map(h).location.city, 'Cebu City', 'Search selection can center the map');

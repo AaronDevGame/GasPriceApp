@@ -13,5 +13,4 @@ export const dispenserColors = {
   trim: '#5F605D',
   plate: '#D4D2C9',
   ink: '#242622',
-  search: '#FF820A',
 } as const;

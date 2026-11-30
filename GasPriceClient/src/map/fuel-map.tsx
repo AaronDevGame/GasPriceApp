@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
@@ -34,12 +34,14 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource, citySearchButton, children }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   stationPriceSource?: StationPriceSource;
+  citySearchButton?: PressableProps;
+  children?: ReactNode;
   onReturnToLocation?(): void;
   onRequestLocation?(): void;
   locationPermission?: LocationPermission;
@@ -337,32 +339,45 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" style={styles.metroButtonText}>Center on Metro Manila</ThemedText>
         </Pressable>}
       </View>
-      <ScrollView id="map-level-tabs" horizontal style={wide && styles.wideLevelScroller}
-        contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
-        accessibilityLabel="Map geographic levels">
-        {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
-          accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
-          aria-pressed={!!snapshot.viewport && level === item.level}
-          accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
-          disabled={!snapshot.index || !snapshot.viewport}
-          onPress={() => {
-            if (!snapshot.index || !snapshot.viewport) return;
-            openStation(null);
-            setZoomCommand({ location: locationFocus, focus: {
-              zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
-              ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
-            } });
-          }}
-          style={({ hovered, pressed }) => [styles.levelButton, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
-            (hovered || pressed) && styles.levelButtonHover, !!snapshot.viewport && level === item.level && styles.levelButtonSelected,
-            !snapshot.viewport && styles.levelButtonDisabled]}>
-          <ThemedText type="smallBold" numberOfLines={1}
-            style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
-            {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
-          </ThemedText>
-        </Pressable>)}
-      </ScrollView>
+      <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
+        <ScrollView id="map-level-tabs" horizontal style={wide && styles.wideLevelScroller}
+          contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+          accessibilityLabel="Map geographic levels">
+          {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
+            accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
+            aria-pressed={!!snapshot.viewport && level === item.level}
+            accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
+            disabled={!snapshot.index || !snapshot.viewport}
+            onPress={() => {
+              if (!snapshot.index || !snapshot.viewport) return;
+              openStation(null);
+              setZoomCommand({ location: locationFocus, focus: {
+                zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
+                ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
+              } });
+            }}
+            style={({ hovered, pressed }) => [styles.levelButton, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
+              (hovered || pressed) && styles.levelButtonHover, !!snapshot.viewport && level === item.level && styles.levelButtonSelected,
+              !snapshot.viewport && styles.levelButtonDisabled]}>
+            <ThemedText type="smallBold" numberOfLines={1}
+              style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
+              {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
+            </ThemedText>
+          </Pressable>)}
+        </ScrollView>
+        {citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
+          aria-expanded={citySearchButton.accessibilityState?.expanded}
+          style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton,
+            compactLevelButtons && styles.compactLevelButton, (pressed || hovered) && styles.levelButtonHover,
+            citySearchButton.accessibilityState?.expanded && styles.levelButtonSelected,
+            citySearchButton.disabled && styles.levelButtonDisabled]}>
+          <AppIcon name="search" color={citySearchButton.accessibilityState?.expanded ? colors.accent : colors.muted} />
+          {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
+            style={citySearchButton.accessibilityState?.expanded && styles.levelButtonTextSelected}>Search</ThemedText>}
+        </Pressable>}
+      </View>
     </View>
+    {children}
     {showMapCredits && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCredits }}
       onPress={() => setShowCredits(value => !value)}>
       <ThemedText type="small" themeColor="textSecondary">Map credits {showCredits ? '↑' : '↓'}</ThemedText>
@@ -483,6 +498,9 @@ const styles = StyleSheet.create({
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toolbarHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  toolbarControls: { flexDirection: 'row', alignItems: 'stretch', gap: 6, minWidth: 0 },
+  wideToolbarControls: { flexShrink: 1 },
+  citySearchButton: { flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 3,
     backgroundColor: colors.inset, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
