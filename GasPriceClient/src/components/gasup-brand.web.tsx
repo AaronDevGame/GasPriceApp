@@ -17,7 +17,7 @@ export function GasUpBrand() {
 
 const styles = StyleSheet.create({
   brandLink: { flexShrink: 0, alignSelf: 'center' },
-  brand: { backgroundColor: '#F1F5FA', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  brand: { paddingHorizontal: 8, paddingVertical: 4 },
   wordmark: { width: 108, aspectRatio: 2004 / 660 },
   country: { marginLeft: 2, fontSize: 9, lineHeight: 12, letterSpacing: 2, color: '#123456' },
 });

@@ -6,6 +6,7 @@ import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
+import { WebHeaderBackground } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -47,8 +48,8 @@ export default function TabLayout() {
             const emitted = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
-            <AppIcon name={item.icon} color={selected ? '#76B4FF' : theme.textSecondary} />
-            <ThemedText type="smallBold" style={[styles.navLabel, selected ? styles.activeText : styles.inactiveText]}>{item.title}</ThemedText>
+            <AppIcon name={item.icon} color={selected ? styles.activeText.color : styles.navLabel.color} />
+            <ThemedText type="smallBold" style={[styles.navLabel, selected && styles.activeText]}>{item.title}</ThemedText>
           </DesktopNavLink>
         </Link>;
       })}</View>
@@ -63,9 +64,9 @@ export default function TabLayout() {
   </View></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
-  nav: { backgroundColor: '#363636', borderBottomWidth: 1, borderColor: '#2B3441', alignItems: 'center', paddingHorizontal: 28 },
+  nav: { backgroundColor: WebHeaderBackground, borderBottomWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', paddingHorizontal: 28 },
   navInner: { width: '100%', maxWidth: 1160, minHeight: 84, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', paddingVertical: 10 },
   links: { flexDirection: 'row', gap: 4 }, navLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10 },
-  navLabel: { fontSize: 11, lineHeight: 16 },
-  navLinkActive: { backgroundColor: '#21334B' }, activeText: { color: '#76B4FF' }, inactiveText: { color: '#9DA9BA' },
+  navLabel: { fontSize: 11, lineHeight: 16, color: '#465A70' },
+  navLinkActive: { backgroundColor: '#D9E6F3' }, activeText: { color: '#123456' },
 });
