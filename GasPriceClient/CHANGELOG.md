@@ -20,7 +20,7 @@
 
 ### Changed
 - Show the city and fuel price details on one line in the mobile price header.
-- Fit the city price display flush into a dispenser cabinet with a matching location plate. Place city search beside the map controls on desktop and beside the Fuel map heading on mobile. Opening search replaces the heading and geographic controls with the search field.
+- Fit the city price display flush into a dispenser cabinet with a matching location plate. Place city search beside the map controls on desktop and beside the Fuel map heading on mobile. Opening search replaces the heading and geographic controls with the search field. Search and Cities share the same button height and corner radius.
 - Stack city fuel prices under one worn white glass display with a left-hand fuel label rail and square octane decals.
 - Give the fuel LCDs neutral-white backlights with uneven fading and wear.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments. Prices count up after city selection.

@@ -327,7 +327,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const wide = width >= 900;
   const compactLevelButtons = width < 520;
   const narrow = width < 360;
@@ -335,9 +335,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const theme = useTheme();
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
   const searchForeground = citySearchOpen ? colors.accent : theme.text;
+  // Allow for a scaled 20 px label, 6 px of padding and a 1 px border on each edge.
+  const levelButtonSize = { height: Math.max(44, Math.ceil(20 * fontScale) + 14) };
   const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
     aria-expanded={citySearchOpen}
-    style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton, compactLevelButtons && styles.compactLevelButton,
+    style={({ pressed, hovered }) => [styles.levelButton, levelButtonSize, styles.citySearchButton, compactLevelButtons && styles.compactLevelButton,
       (pressed || hovered) && styles.levelButtonHover,
       citySearchOpen && styles.levelButtonSelected,
       citySearchButton.disabled && styles.levelButtonDisabled]}>
@@ -374,7 +376,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
                 ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
               } });
             }}
-            style={({ hovered, pressed }) => [styles.levelButton, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
+            style={({ hovered, pressed }) => [styles.levelButton, levelButtonSize, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
               (hovered || pressed) && styles.levelButtonHover, !!snapshot.viewport && level === item.level && styles.levelButtonSelected,
               !snapshot.viewport && styles.levelButtonDisabled]}>
             <ThemedText type="smallBold" numberOfLines={1}
@@ -512,12 +514,12 @@ const styles = StyleSheet.create({
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   wideToolbarControls: { flexShrink: 1 },
   searchRow: { width: '100%' },
-  citySearchButton: { flexDirection: 'row', gap: 6, borderColor: colors.border, backgroundColor: colors.inset },
+  citySearchButton: { flexDirection: 'row', gap: 6, borderColor: '#66809A', backgroundColor: colors.inset },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 3,
     backgroundColor: colors.inset, borderRadius: 12, borderWidth: 1, borderColor: colors.border },
   compactLevelButtons: { gap: 2, padding: 2 },
-  levelButton: { minHeight: 44, paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
+  levelButton: { paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
     borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   fillLevelButton: { flexGrow: 1 },
   compactLevelButton: { minWidth: 44, paddingHorizontal: 2 },
