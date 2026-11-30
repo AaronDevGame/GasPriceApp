@@ -23,7 +23,7 @@
 - Stack city fuel prices under one worn white glass display with a left-hand fuel label rail and square octane decals.
 - Give the fuel LCDs neutral-white backlights with uneven fading and wear.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments. Prices count up after city selection.
-- Show the official GasUp wordmark in the website header at all screen sizes.
+- Show the deep-navy GasUp wordmark on a light background in the website header at all screen sizes.
 - Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
 - Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
 - Animate the change amount on the gasoline and diesel summary cards with a 15-second pause between repeats.
