@@ -452,7 +452,9 @@ export default function FuelPricesScreen() {
                 </Pressable>}
               </View>
             </View>
-            {summary && <View style={wide && styles.wideSummaryGrid}><PriceGrid prices={summary.prices} compactBar /></View>}
+            {summary && <View style={wide && styles.wideSummaryGrid}>
+              <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual} />
+            </View>}
           </View>
         </ThemedView>
         <View style={[styles.content, gutters]}>

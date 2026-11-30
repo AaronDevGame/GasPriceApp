@@ -17,6 +17,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Show city fuel prices on blue seven-segment displays that count up when a city is selected and stack ranges on narrow screens.
 - Show the official GasUp wordmark in the website header at all screen sizes.
 - Refresh the Fuel Prices summary, company comparison, map controls, and station details with a shared design and layouts for mobile and desktop.
 - Point unselected station cards at their map pins, bounce the selected pin while details are open, and use a more compact details panel with fuel icons and navigation buttons.
