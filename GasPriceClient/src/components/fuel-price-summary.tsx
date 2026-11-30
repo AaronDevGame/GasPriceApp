@@ -13,9 +13,9 @@ function asOf(value: string) {
   });
 }
 const fuels = [
-  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', backgroundColor: '#FFD12C', borderColor: '#FFE478' },
-  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', backgroundColor: '#2DBE68', borderColor: '#60DC8E' },
-  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', backgroundColor: '#F44343', borderColor: '#FF7676' },
+  { key: 'diesel', label: 'Diesel', shortLabel: 'Diesel', plateColor: '#CDA941', captionColor: '#211C0E' },
+  { key: 'gasoline91', label: 'Gasoline 91', shortLabel: 'RON 91', plateColor: '#2D674D', captionColor: '#F3F1E9' },
+  { key: 'gasoline95', label: 'Gasoline 95', shortLabel: 'RON 95', plateColor: '#A33C38', captionColor: '#F3F1E9' },
 ] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
@@ -202,11 +202,12 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
   const fraction = animate ? progress : 1;
 
   return <>
-    {cards.map(({ key, label, shortLabel, backgroundColor, borderColor, range, low, high, lowText, highText }) => {
+    {cards.map(({ key, label, shortLabel, plateColor, captionColor, range, low, high, lowText, highText }) => {
       const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
-      return <View key={key} style={[styles.price, styles.barPrice, { backgroundColor, borderColor }]} accessible
+      return <View key={key} style={[styles.price, styles.barPrice]} accessible
         accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}>
-        <ThemedText aria-hidden type="smallBold" style={styles.barCaption}>{shortLabel}</ThemedText>
+        <ThemedText aria-hidden type="smallBold"
+          style={[styles.barCaption, { backgroundColor: plateColor, color: captionColor }]}>{shortLabel}</ThemedText>
         <View aria-hidden style={styles.lcd}>
           <Image source={lcdBacklights[key]} contentFit="fill" accessible={false} style={StyleSheet.absoluteFill} />
           {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> : stacked && high !== null ? [
@@ -256,11 +257,12 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
   barPrices: { flexDirection: 'row', gap: cardGap },
-  barPrice: { borderWidth: 1,
-    borderRadius: 12, paddingHorizontal: cardPadding, paddingVertical: 8, gap: 5 },
-  barCaption: { color: '#151A20', fontSize: 12, lineHeight: 16 },
+  barPrice: { backgroundColor: '#292D30', borderColor: '#4B5257', borderTopColor: '#646B70', borderWidth: 1,
+    borderRadius: 5, paddingHorizontal: cardPadding, paddingVertical: 6, gap: 5 },
+  barCaption: { borderRadius: 1, paddingHorizontal: 6, paddingVertical: 2,
+    fontSize: 11, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase' },
   lcd: { flexGrow: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden',
-    backgroundColor: '#e5e5e5', borderRadius: 5, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
+    backgroundColor: '#e5e5e5', borderRadius: 3, borderWidth: 1, borderColor: '#919191', borderTopWidth: 2,
     borderTopColor: '#727272', borderBottomColor: '#cbcbcb', paddingHorizontal: lcdPadding, paddingVertical: 5 },
   lcdGlass: { ...StyleSheet.absoluteFill, overflow: 'hidden', pointerEvents: 'none' },
   lcdReflection: { position: 'absolute', width: '170%', height: '170%', left: '-35%', top: '-35%',
