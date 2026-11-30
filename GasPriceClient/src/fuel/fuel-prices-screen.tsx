@@ -472,11 +472,12 @@ export default function FuelPricesScreen() {
                   if (areaDirectory?.error) setDirectory(undefined);
                   setShowCities(true);
                 },
-              }}>
+              }}
+              citySearchInput={showCities && <TextInput {...keepSearchOpen}
+                autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
+                placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
+                style={[styles.search, { color: theme.text }]} />}>
               {showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
-                <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
-                  placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-                  style={[styles.search, { color: theme.text }]} />
                 {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
                   accessibilityRole="button" onPress={() => {
                     map.current?.clearSelection();
@@ -611,7 +612,7 @@ const styles = StyleSheet.create({
   controlDimmed: { opacity: 0.65 },
   controlLabel: { fontSize: 12, color: colors.accent },
   cityList: { gap: 6, padding: 12 },
-  search: { minHeight: 44, borderWidth: 1, borderRadius: 10, padding: 10,
+  search: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 8, padding: 10,
     borderColor: colors.border, backgroundColor: colors.inset },
   cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
   cityOptionActive: { backgroundColor: colors.raised },

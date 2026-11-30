@@ -361,9 +361,9 @@ function harness(options = {}) {
     ...Array.from({ length: 12 }, (_, i) => ({ city: `Area ${i}`, province: 'Cebu' })), cebu];
   h.setResponse(async location => ({ locations: searchLocations, selected: { ...location, prices: [reportedPrice] } }));
   const searchButton = () => map(h).citySearchButton;
-  const searchInput = () => h.nodes().find(n => n.type === 'TextInput');
-  const searchMenu = () => h.nodes().find(n => n.props?.children?.[0] === searchInput() && searchInput());
-  const searchResults = () => searchMenu().props.children[1];
+  const searchInput = () => map(h).citySearchInput;
+  const searchMenu = () => map(h).children;
+  const searchResults = () => searchMenu().props.children[0];
   assert.equal(searchButton().accessibilityState.expanded, false);
   searchButton().onPress(); await h.settle();
   assert.equal(browserCalls(h).at(-1), 'default', 'Area search loads its directory on demand');
@@ -375,10 +375,13 @@ function harness(options = {}) {
   assert.equal(resultName(0), 'Cebu City', 'City prefix matches come before province-only matches');
   assert.equal(resultName(1), 'North Cebu', 'City substring matches come before province-only matches');
   let stopped = false;
+  searchInput().props.onPointerDown({ stopPropagation: () => { stopped = true; } });
+  assert(stopped, 'Pointer presses inside the toolbar field keep search open');
+  stopped = false;
   searchMenu().props.onPointerDown({ stopPropagation: () => { stopped = true; } });
   assert(stopped, 'Pointer presses inside the search menu stay inside');
   h.nodes()[0].props.onPointerDown(); await h.settle();
-  assert.equal(searchInput(), undefined, 'Pressing outside closes the search');
+  assert(!searchInput(), 'Pressing outside closes the search');
   assert.equal(searchButton().accessibilityState.expanded, false);
   searchButton().onPress(); await h.settle();
   assert.equal(searchInput().props.value, '', 'Reopening starts with a fresh query');
