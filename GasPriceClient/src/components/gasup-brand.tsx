@@ -2,13 +2,17 @@ import { Link } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppIcon } from '@/components/app-icon';
+import { GasUpBetaBadge } from '@/components/gasup-beta-badge';
 import { ThemedText } from '@/components/themed-text';
 
 export function GasUpBrand() {
-  return <Link href="/" style={styles.brandLink} accessibilityLabel="GasUp home">
+  return <Link href="/" style={styles.brandLink} accessibilityLabel="GasUp Beta home">
     <View style={styles.brand}>
       <View style={styles.brandIcon}><AppIcon name="fuel" color="#76B4FF" /></View>
-      <ThemedText style={styles.brandName}>GasUp</ThemedText>
+      <View>
+        <ThemedText style={styles.brandName}>GasUp</ThemedText>
+        <GasUpBetaBadge />
+      </View>
     </View>
   </Link>;
 }
