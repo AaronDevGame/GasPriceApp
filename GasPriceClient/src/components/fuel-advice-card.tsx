@@ -47,6 +47,9 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
   const weeklySummary = weeklyAdjustments && summarizeWeeklyAdjustments(weeklyAdjustments.adjustments, fuelType);
   const sourceEvidence = [...(advice?.evidence ?? []), ...(advice?.currentAdjustments ?? [])];
   const evidence = advice?.evidence[0];
+  const adjustmentCompanies = currentContext?.companies ?? [...new Set(
+    (advice?.evidence ?? []).flatMap(row => row.oilCompany ? [row.oilCompany] : []),
+  )].sort((a, b) => a.localeCompare(b));
   const sources = [...new Set(sourceEvidence.flatMap(e => e.sourceUrls))]
     .filter(url => { try { return new URL(url).protocol === 'https:'; } catch { return false; } });
   const newsId = sourceEvidence.find(e => e.newsId && newsIdPattern.test(e.newsId))?.newsId;
@@ -80,9 +83,9 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
       <View style={styles.recommendation} accessibilityLiveRegion="polite">
         {currentContext ? <View style={[styles.currentContext, { borderColor: theme.advicePositive }]}>
           <ThemedText type="smallBold" style={{ color: theme.advicePositive }}>{currentContext.change}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">{currentContext.companies.length
-            ? `Confirmed for ${companyCount(currentContext.companies.length)}.`
-            : 'Based on the latest confirmed nationwide adjustment.'}</ThemedText>
+          {currentContext.companies.length === 0 && <ThemedText type="small" themeColor="textSecondary">
+            Based on the latest confirmed nationwide adjustment.
+          </ThemedText>}
           <ThemedText type="small" themeColor="textSecondary">Effective {weekDate(currentContext.evidence.effectiveDatePhilippines)}</ThemedText>
         </View> : showRecommendation && <>
           {currentDecrease && <ThemedText type="smallBold" style={{ color: theme.advicePositive }}>{currentDecrease}</ThemedText>}
@@ -92,6 +95,9 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
             Effective: {adviceTime(evidence)}{evidence.isEffectiveTimeDefaulted ? '\n6:00 AM PHT default used' : ''}
           </ThemedText>}
         </>}
+        {adjustmentCompanies.length > 0 && <ThemedText type="small" themeColor="textSecondary">
+          Confirmed for {adjustmentCompanies.join(', ')}
+        </ThemedText>}
         {priceDetails}
         {forecast && <>
           {(currentContext || showRecommendation) && <ThemedText accessibilityRole="header" type="smallBold"
