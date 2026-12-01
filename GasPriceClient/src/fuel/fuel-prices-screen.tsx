@@ -423,7 +423,7 @@ export default function FuelPricesScreen() {
                       Philippine pump prices · {headlineDate.format(news.now)}
                     </ThemedText>
                     <ThemedText accessibilityRole="header" aria-level={1} style={[styles.heroTitle, desktop && styles.desktopHeroTitle]}>
-                      Find fuel fast. Make your money last.
+                      Find fuel. Save money
                     </ThemedText>
                     <ThemedText style={styles.heroDescription}>
                       See confirmed fuel price changes and estimated prices per liter in your area.
