@@ -21,6 +21,7 @@
 ### Changed
 - Keep fuel news and the fuel area in one panel, with the fuel area and dashboard prices staying pinned as the news scrolls away.
 - Animate the fuel area's top corners when it pins to the top of the screen.
+- Round the fuel news panel's bottom corners as it scrolls off the screen.
 - Keep all three fuel prices in one mobile row and fit the cream displays closely around the digits.
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
 - Use a translucent pill for website navigation and a solid orange fill for the selected tab.
