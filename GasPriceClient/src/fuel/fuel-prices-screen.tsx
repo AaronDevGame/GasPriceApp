@@ -440,10 +440,15 @@ export default function FuelPricesScreen() {
             <ThemedText accessibilityRole="alert" style={web && styles.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
+          {news.items.length > 0 && <View style={[styles.dashboardWidth, gutters]}>
+            <View style={[styles.priceGroup, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+              <FuelNewsHeadline items={news.items} />
+            </View>
+          </View>}
         </View>
-        <ThemedView style={[styles.stickyBar, gutters, web && styles.webBackground]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
+        <View style={[styles.dashboardWidth, styles.stickyBar, gutters, { backgroundColor: web ? WebHeaderBackground : theme.background }]}
+          onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <View style={[styles.priceGroup, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-            <FuelNewsHeadline items={news.items} />
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
@@ -468,9 +473,11 @@ export default function FuelPricesScreen() {
               </Pressable>}
             </View>
           </View>
-        </ThemedView>
+          {summary && <View style={styles.stickyPrices}>
+            <DashboardFuelCards key={reportKey} prices={summary.prices} wide={wide} animate={!!manual} />
+          </View>}
+        </View>
         <View style={[styles.content, gutters]}>
-          {summary && <DashboardFuelCards key={reportKey} prices={summary.prices} wide={wide} animate={!!manual} />}
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{fuel.locationNote}</ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && styles.webText}>{fuel.error}</ThemedText>}
@@ -638,11 +645,13 @@ const styles = StyleSheet.create({
   heroDescription: { color: WebHeaderMutedText, fontFamily: Fonts.sans },
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   gutters: { paddingHorizontal: 12 }, wideGutters: { paddingHorizontal: 24 },
-  stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingTop: 10, paddingBottom: 5 },
+  dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
+  stickyBar: { paddingTop: 10, paddingBottom: 7 },
+  stickyPrices: { marginTop: 12 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  priceGroup: { gap: 10, padding: 10, borderWidth: 1, borderRadius: 18 },
+  priceGroup: { padding: 10, borderWidth: 1, borderRadius: 18 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
