@@ -122,7 +122,9 @@ function harness(options = {}) {
     '@/hooks/use-foreground-refresh': { useForegroundRefresh: fn => { foreground = fn; } },
     '@/map/fuel-map': { __esModule: true, default: 'FuelMap' },
   };
-  for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action', 'fuel-news-headline', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
+  for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
+    'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
+  overrides['@/constants/theme'] = { Fonts: {} };
   overrides['@/components/fuel-price-summary'] = { ...compile('components/fuel-price-summary', overrides),
     PriceGrid: 'PriceGrid', RecentPriceUpdates: 'RecentPriceUpdates' };
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;

@@ -66,7 +66,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
       style={[styles.amount, compact && { fontSize: amountSize, lineHeight: amountSize + 4 }]}>{displayAmount}</ThemedText>}
     <View style={styles.priceCaption}>
       {area && <AppIcon name="map-pin" color={theme.textSecondary} />}
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.priceLabel, narrow && styles.narrowCaption]}>{priceLabel}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.priceLabel, !compact && styles.desktopPriceLabel, narrow && styles.narrowCaption]}>{priceLabel}</ThemedText>
     </View>
   </View>;
   return <Pressable accessibilityRole="button"
@@ -78,7 +78,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     <View style={styles.noticeTop}>
       <View style={styles.noticeMain}>
         <View style={[styles.fuelHeading, compact ? styles.compactFuelHeading : styles.desktopFuelHeading]}>
-          <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain"
+          <Image source={fuelNozzles[fuel]} style={[styles.nozzle, !compact && styles.desktopNozzle]} contentFit="contain"
             tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
           <View style={[styles.fuelText, compact && styles.compactFuelText]}>
             <ThemedText type="smallBold" style={headingStyle}>{label}</ThemedText>
@@ -89,11 +89,11 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
         </View>
         {!compact && priceView}
       </View>
-      <ThemedText themeColor="textSecondary">›</ThemedText>
+      <ThemedText themeColor="textSecondary" style={!compact && styles.desktopChevron}>›</ThemedText>
     </View>
     {compact && priceView}
     <View style={styles.noticeRow}>
-      <ThemedText type="small" themeColor="textSecondary" style={[compact && styles.compactStatus, narrow && styles.narrowText]}>{notice}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[compact ? styles.compactStatus : styles.desktopStatus, narrow && styles.narrowText]}>{notice}</ThemedText>
     </View>
   </Pressable>;
 }
@@ -181,9 +181,10 @@ export function FuelAdviceNotices({ compact = false, active = true }: { compact?
 const styles = StyleSheet.create({
   notices: { flexDirection: 'row', flexGrow: 1, flexShrink: 1, gap: 10 },
   compactNotices: { gap: 8 },
-  desktopNotices: { flexBasis: 340 },
-  notice: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 8, gap: 3 },
-  compactNotice: { paddingHorizontal: 8 },
+  desktopNotices: { gap: 16 },
+  notice: { flex: 1, minWidth: 0, justifyContent: 'space-between', borderWidth: 1, borderRadius: 20,
+    paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  compactNotice: { paddingHorizontal: 8, paddingVertical: 8, justifyContent: 'flex-start', borderRadius: 13, gap: 3 },
   noticeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   noticeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
   noticeMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -193,15 +194,19 @@ const styles = StyleSheet.create({
   fuelText: { flexShrink: 1, alignItems: 'flex-start' },
   compactFuelText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
   nozzle: { width: 18, height: 18, flexShrink: 0 },
-  headingText: { fontSize: 13 },
+  desktopNozzle: { width: 22, height: 22 },
+  headingText: { fontSize: 19, lineHeight: 24 },
   compactHeadingText: { fontSize: 12, lineHeight: 18 },
   compactStatus: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
+  desktopStatus: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  desktopChevron: { fontSize: 24, lineHeight: 24, fontWeight: '700' },
   narrowText: { fontSize: 11, lineHeight: 15 },
   narrowCaption: { fontSize: 10, lineHeight: 14 },
   desktopPrice: { flex: 1, minWidth: 0 },
-  amount: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  amount: { fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'] },
   priceCaption: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   priceLabel: { flexShrink: 1, fontSize: 11, lineHeight: 15 },
+  desktopPriceLabel: { fontSize: 14, lineHeight: 19 },
   priceDetails: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 4 },
   overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.65)', padding: 16 },
   panel: { width: '100%', maxWidth: 960, maxHeight: '100%', flexShrink: 1, borderRadius: 20, overflow: 'hidden' },

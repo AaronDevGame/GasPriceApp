@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Add a light web homepage headline with a transparent news ticker, larger fuel cards on desktop, and a background behind the desktop navigation links.
 - Stack the news and city cards beside the fuel price display on desktop web, with headlines on a recessed LCD and city details on a warm off-white plate.
 - Show the city and fuel price details on one line in the price header across screen sizes.
 - Fit the city price display flush into a dispenser cabinet with a matching location plate. Place city search beside the map controls on desktop and beside the Fuel map heading on mobile. Opening search replaces the heading and geographic controls with the search field. Match Search to the geographic navigation frame on desktop and to the Cities button on mobile.

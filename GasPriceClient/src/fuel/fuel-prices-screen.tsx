@@ -1,4 +1,6 @@
 import { AppIcon } from '@/components/app-icon';
+import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
+import { GasUpBrand } from '@/components/gasup-brand';
 import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
@@ -20,6 +22,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { doeSummaryPrices, PriceGrid, RecentPriceUpdates } from '@/components/fuel-price-summary';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
+import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -34,6 +37,9 @@ import { nearestStationsByCompany, type StationPriceSource } from '@/map/station
 import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
+const headlineDate = new Intl.DateTimeFormat('en-PH', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
+});
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const browseCacheMs = 5 * 60 * 1000;
 const cityResultLimit = 10;
@@ -121,8 +127,9 @@ export default function FuelPricesScreen() {
   const { session, loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
   const { fontScale, width } = useWindowDimensions();
+  const web = Platform.OS === 'web';
   const wide = width >= 900;
-  const desktop = Platform.OS === 'web' && wide;
+  const desktop = web && wide;
   const compactLocationActions = width < 480;
   const gutters = wide ? styles.wideGutters : styles.gutters;
   const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
@@ -408,8 +415,27 @@ export default function FuelPricesScreen() {
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
-          <MobileHeader style={styles.mobileHeader} />
-          {!desktop && <FuelNewsHeadline items={news.items} />}
+          {web ? <View style={styles.hero}>
+            <View style={[styles.heroContent, desktop && styles.desktopHeroContent]}>
+              {!desktop && <View style={styles.heroBrand}><GasUpBrand /></View>}
+              <View style={styles.heroCopy}>
+                <ThemedText type="smallBold" style={styles.heroDate}>
+                  Philippine pump prices · {headlineDate.format(news.now)}
+                </ThemedText>
+                <ThemedText accessibilityRole="header" aria-level={1} style={[styles.heroTitle, desktop && styles.desktopHeroTitle]}>
+                  What you’ll pay at the pump today.
+                </ThemedText>
+                <ThemedText style={styles.heroDescription}>
+                  Confirmed price changes from the oil companies, with estimated pump ranges for your area, in pesos per liter.
+                </ThemedText>
+              </View>
+              <FuelNewsHeadline items={news.items} />
+              <FuelAdviceNotices compact={!desktop} active={focused} />
+            </View>
+          </View> : <>
+            <MobileHeader style={styles.mobileHeader} />
+            <FuelNewsHeadline items={news.items} />
+          </>}
           {!authenticated && !authLoading && <View style={[styles.content, gutters]}>
             <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
@@ -418,7 +444,6 @@ export default function FuelPricesScreen() {
         <ThemedView style={[styles.stickyBar, gutters]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <View style={[styles.priceBar, wide && styles.widePriceBar]}>
             <View style={wide && styles.wideLocationColumn}>
-              {desktop && <FuelNewsHeadline items={news.items} inPriceBar />}
               <View style={[styles.locationHeading, wide && styles.wideLocationHeading, desktop && styles.desktopLocationCard]}>
                 <View style={styles.areaHeading}>
                   <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={[styles.areaLabel, desktop && styles.desktopAreaDetail]}>Fuel area</ThemedText>
@@ -595,6 +620,15 @@ export default function FuelPricesScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 }, scroll: { flexGrow: 1 },
+  hero: { backgroundColor: WebHeaderBackground, alignItems: 'center' },
+  heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
+  desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
+  heroBrand: { alignSelf: 'flex-start' },
+  heroCopy: { width: '100%', maxWidth: 650, gap: 12 },
+  heroDate: { color: WebHeaderAccent, textTransform: 'uppercase', fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.6 },
+  heroTitle: { color: WebHeaderText, fontFamily: Fonts.sans, fontSize: 37, lineHeight: 40, fontWeight: '800', letterSpacing: -1.4 },
+  desktopHeroTitle: { fontSize: 56, lineHeight: 56, letterSpacing: -2.5 },
+  heroDescription: { color: WebHeaderMutedText, fontFamily: Fonts.sans },
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   gutters: { paddingHorizontal: 12 }, wideGutters: { paddingHorizontal: 24 },
   stickyBar: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingTop: 10, paddingBottom: 5 },

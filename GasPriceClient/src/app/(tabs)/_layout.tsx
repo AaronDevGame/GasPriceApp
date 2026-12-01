@@ -1,11 +1,10 @@
 import { Link, Tabs } from 'expo-router';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
 
-import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
-
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
+import { WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -36,8 +35,7 @@ export default function TabLayout() {
     tabBarItemStyle: { paddingTop: 8 },
   }} tabBar={desktop ? ({ state, navigation }) => <View style={styles.nav}>
     <View style={styles.navInner}>
-      <GasUpBrand />
-      <FuelAdviceNotices active={state.routes[state.index].name === 'index'} />
+      <View style={styles.brand}><GasUpBrand /></View>
       <View style={styles.links}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
         const selected = state.routes[state.index].name === item.name;
@@ -47,7 +45,6 @@ export default function TabLayout() {
             const emitted = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
-            <AppIcon name={item.icon} color={selected ? styles.activeText.color : styles.navLabel.color} />
             <ThemedText type="smallBold" style={[styles.navLabel, selected && styles.activeText]}>{item.title}</ThemedText>
           </DesktopNavLink>
         </Link>;
@@ -63,13 +60,14 @@ export default function TabLayout() {
   </View></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
-  nav: { alignItems: 'center', paddingHorizontal: 28, paddingVertical: 12 },
+  nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
   navInner: {
-    width: '100%', maxWidth: 1160, minHeight: 84, flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, paddingVertical: 10, paddingHorizontal: 12,
-    backgroundColor: 'rgba(242, 245, 249, 0.88)', borderRadius: 16,
+    width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 24, paddingVertical: 12,
   },
-  links: { flexDirection: 'row', gap: 4 }, navLink: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10 },
-  navLabel: { fontSize: 11, lineHeight: 16, color: '#465A70' },
-  navLinkActive: { backgroundColor: '#D9E6F3' }, activeText: { color: '#123456' },
+  brand: { position: 'absolute', left: 24 },
+  links: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: '#DFE6EE' },
+  navLink: { justifyContent: 'center', minHeight: 40, paddingHorizontal: 12, borderRadius: 10 },
+  navLabel: { fontSize: 13, lineHeight: 18, color: WebHeaderMutedText },
+  navLinkActive: { backgroundColor: '#F7F9FC' }, activeText: { color: WebHeaderText },
 });
