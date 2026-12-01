@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type Pressa
 
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
+import { AppFooter } from '@/components/app-footer';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
 import { WebHeaderBackground } from '@/constants/theme';
@@ -18,41 +19,50 @@ const destinations = [
 function DesktopNavLink({ selected, ...props }: Omit<PressableProps, 'style'> & { selected: boolean }) {
   // Keep the style callback inside Pressable: Link's asChild slot merges styles as objects.
   return <Pressable {...props}
-    style={({ hovered, pressed }) => [pill.item, (selected || hovered || pressed) && pill.webItemActive]} />;
+    style={({ hovered, pressed }) => [pill.item, styles.tab, (selected || hovered || pressed) && styles.tabActive]} />;
 }
 
 export default function TabLayout() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === 'web' && width >= 900;
+  const activeTint = '#76B4FF';
   return <HeaderPricesProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
+    {desktop && <View style={styles.header}>
+      <View style={styles.headerInner}><View><GasUpBrand /></View></View>
+    </View>}
     <Tabs screenOptions={{
     headerShown: false,
-    tabBarPosition: desktop ? 'top' : 'bottom',
-    tabBarActiveTintColor: '#76B4FF',
+    tabBarActiveTintColor: activeTint,
     tabBarInactiveTintColor: theme.textSecondary,
     tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.backgroundSelected, height: Platform.OS === 'web' ? 76 : undefined },
     tabBarLabelStyle: { fontSize: width < 380 ? 10 : 11, fontWeight: '600', marginBottom: 6 },
     tabBarItemStyle: { paddingTop: 8 },
-  }} tabBar={desktop ? ({ state, navigation }) => <View style={styles.nav}>
-    <View style={styles.navInner}>
-      <View style={styles.brand}><GasUpBrand /></View>
-      <View style={[pill.frame, pill.webFrame, pill.items]}>{destinations.map(item => {
+  }} tabBar={desktop ? ({ state, navigation }) => {
+    const current = state.routes[state.index].name;
+    const lightBackground = current === 'index';
+    return <View style={[styles.dock, { backgroundColor: lightBackground ? WebHeaderBackground : theme.background }]}>
+      <View role="navigation" accessibilityLabel="Main navigation" style={[
+        pill.frame, pill.items, styles.capsule,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+      ]}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
-        const selected = state.routes[state.index].name === item.name;
+        const selected = current === item.name;
+        const color = selected ? activeTint : theme.textSecondary;
         return <Link key={item.name} href={item.href} asChild>
-          <DesktopNavLink selected={selected} accessibilityRole="link" accessibilityState={{ selected }} onPress={event => {
+          <DesktopNavLink selected={selected} accessibilityRole="link" aria-current={selected ? 'page' : undefined} onPress={event => {
             if (!route) return;
             const emitted = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
-            <ThemedText type="smallBold" style={pill.webLabel}>{item.title}</ThemedText>
-            {selected && <View style={[pill.indicator, pill.webIndicator]} />}
+            <AppIcon name={item.icon} color={color} />
+            <ThemedText type="smallBold" style={[styles.tabLabel, { color }]}>{item.title}</ThemedText>
           </DesktopNavLink>
         </Link>;
       })}</View>
-    </View>
-  </View> : undefined}>
+      <AppFooter compact lightBackground={lightBackground} />
+    </View>;
+  } : undefined}>
     <Tabs.Screen name="fuel-prices" options={{ href: null }} />
     {destinations.map(item => <Tabs.Screen key={item.name} name={item.name} options={{
       title: item.title, tabBarAccessibilityLabel: item.title,
@@ -62,10 +72,14 @@ export default function TabLayout() {
   </View></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
-  nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
-  navInner: {
-    width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
+  header: { alignItems: 'center', backgroundColor: WebHeaderBackground },
+  headerInner: {
+    width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'flex-start', justifyContent: 'center',
     paddingHorizontal: 24, paddingVertical: 12,
   },
-  brand: { position: 'absolute', left: 24 },
+  dock: { alignItems: 'center', paddingTop: 8, gap: 4 },
+  capsule: { width: 408, padding: 4, boxShadow: '0px 3px 10px rgba(16, 20, 25, 0.22)' },
+  tab: { flex: 1, minHeight: 52, paddingHorizontal: 8, gap: 2 },
+  tabActive: { backgroundColor: 'rgba(255, 255, 255, 0.06)' },
+  tabLabel: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
 });

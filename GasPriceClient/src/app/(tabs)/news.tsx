@@ -14,6 +14,7 @@ import { getNewsPage, type NewsItem } from '@/news/api';
 
 export default function NewsScreen() {
   const { width } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width >= 900;
   const [items, setItems] = useState<NewsItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +51,7 @@ export default function NewsScreen() {
         onRefresh={() => load(undefined, true)} refreshEnabled={!loading}>
         <View style={styles.content}>
           <MobileHeader />
-          {Platform.OS === 'web' && width >= 900 && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
+          {desktop && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
           <ThemedText type="title" style={styles.title}>News</ThemedText>
           <ThemedText themeColor="textSecondary">Fuel announcements, forecasts, and the context behind price changes.</ThemedText>
           <NewsAlerts />
@@ -61,7 +62,7 @@ export default function NewsScreen() {
           {items.map(item => <FuelNewsCard key={item.id} item={item} />)}
           {cursor && <Button title="Load older news" onPress={() => void load(cursor)} disabled={loading} />}
         </View>
-        <AppFooter />
+        {!desktop && <AppFooter />}
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;
