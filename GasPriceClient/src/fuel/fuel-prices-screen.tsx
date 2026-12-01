@@ -426,7 +426,7 @@ export default function FuelPricesScreen() {
                       Find fuel fast. Make your money last.
                     </ThemedText>
                     <ThemedText style={styles.heroDescription}>
-                      Confirmed price changes from the oil companies, with estimated pump ranges for your area, in pesos per liter.
+                      See confirmed fuel price changes and estimated prices per liter in your area.
                     </ThemedText>
                   </View>
                 </View>
