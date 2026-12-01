@@ -75,7 +75,6 @@ export default function WeeklyChangesScreen() {
   const { session, loading: authLoading, error: authError } = useAuth();
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === 'web' && width >= 900;
   const focused = useIsFocused();
   const now = useNewsClock();
   const [feed, setFeed] = useState<FuelAdjustmentFeed | null>(null);
@@ -219,7 +218,7 @@ export default function WeeklyChangesScreen() {
         <View style={styles.content}>
           <MobileHeader />
           <View style={styles.header}>
-            {desktop && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
+            {Platform.OS === 'web' && width >= 900 && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
             <ThemedText type="title" style={styles.title}>Weekly Changes</ThemedText>
             <ThemedText themeColor="textSecondary">Announced fuel price increases and decreases by oil company, in pesos per liter.</ThemedText>
           </View>
@@ -262,7 +261,7 @@ export default function WeeklyChangesScreen() {
             ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'
             : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
         </View>
-        {!desktop && <AppFooter />}
+        <AppFooter />
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;

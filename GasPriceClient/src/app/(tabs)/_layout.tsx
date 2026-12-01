@@ -3,10 +3,9 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type Pressa
 
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
-import { AppFooter } from '@/components/app-footer';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderBackground } from '@/constants/theme';
+import { WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -16,53 +15,49 @@ const destinations = [
   { name: 'weekly-changes', href: '/weekly-changes', title: 'Weekly Changes', icon: 'changes' },
 ] as const;
 
-function DesktopNavLink({ selected, ...props }: Omit<PressableProps, 'style'> & { selected: boolean }) {
+function WebNavLink({ selected, compact, ...props }: Omit<PressableProps, 'style'> & { selected: boolean; compact: boolean }) {
   // Keep the style callback inside Pressable: Link's asChild slot merges styles as objects.
   return <Pressable {...props}
-    style={({ hovered, pressed }) => [pill.item, styles.tab, (selected || hovered || pressed) && styles.tabActive]} />;
+    style={({ hovered, pressed }) => [pill.item, compact && styles.mobileTab, (selected || hovered || pressed) && pill.webItemActive]} />;
 }
 
 export default function TabLayout() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === 'web' && width >= 900;
-  const activeTint = '#76B4FF';
+  const web = Platform.OS === 'web';
+  const desktop = web && width >= 900;
   return <HeaderPricesProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
-    {desktop && <View style={styles.header}>
-      <View style={styles.headerInner}><View><GasUpBrand /></View></View>
-    </View>}
     <Tabs screenOptions={{
     headerShown: false,
-    tabBarActiveTintColor: activeTint,
+    tabBarPosition: desktop ? 'top' : 'bottom',
+    tabBarActiveTintColor: '#76B4FF',
     tabBarInactiveTintColor: theme.textSecondary,
-    tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.backgroundSelected, height: Platform.OS === 'web' ? 76 : undefined },
+    tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.backgroundSelected },
     tabBarLabelStyle: { fontSize: width < 380 ? 10 : 11, fontWeight: '600', marginBottom: 6 },
     tabBarItemStyle: { paddingTop: 8 },
-  }} tabBar={desktop ? ({ state, navigation }) => {
-    const current = state.routes[state.index].name;
-    const lightBackground = current === 'index';
-    return <View style={[styles.dock, { backgroundColor: lightBackground ? WebHeaderBackground : theme.background }]}>
+  }} tabBar={web ? ({ state, navigation, insets }) => <View style={styles.nav}>
+    <View style={desktop ? styles.navInner : [styles.mobileNavInner, { paddingBottom: Math.max(8, insets.bottom) }]}>
+      {desktop && <View style={styles.brand}><GasUpBrand /></View>}
       <View role="navigation" accessibilityLabel="Main navigation" style={[
-        pill.frame, pill.items, styles.capsule,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+        pill.frame, pill.webFrame, pill.items, !desktop && styles.mobileCapsule,
       ]}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
-        const selected = current === item.name;
-        const color = selected ? activeTint : theme.textSecondary;
+        const selected = state.routes[state.index].name === item.name;
+        const color = selected ? WebHeaderAccent : WebHeaderMutedText;
         return <Link key={item.name} href={item.href} asChild>
-          <DesktopNavLink selected={selected} accessibilityRole="link" aria-current={selected ? 'page' : undefined} onPress={event => {
+          <WebNavLink compact={!desktop} selected={selected} accessibilityRole="link" aria-current={selected ? 'page' : undefined} onPress={event => {
             if (!route) return;
             const emitted = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
-            <AppIcon name={item.icon} color={color} />
-            <ThemedText type="smallBold" style={[styles.tabLabel, { color }]}>{item.title}</ThemedText>
-          </DesktopNavLink>
+            {!desktop && <AppIcon name={item.icon} color={color} />}
+            <ThemedText type="smallBold" style={desktop ? pill.webLabel : [styles.mobileLabel, { color }]}>{item.title}</ThemedText>
+            {desktop && selected && <View style={[pill.indicator, pill.webIndicator]} />}
+          </WebNavLink>
         </Link>;
       })}</View>
-      <AppFooter compact lightBackground={lightBackground} />
-    </View>;
-  } : undefined}>
+    </View>
+  </View> : undefined}>
     <Tabs.Screen name="fuel-prices" options={{ href: null }} />
     {destinations.map(item => <Tabs.Screen key={item.name} name={item.name} options={{
       title: item.title, tabBarAccessibilityLabel: item.title,
@@ -72,14 +67,14 @@ export default function TabLayout() {
   </View></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
-  header: { alignItems: 'center', backgroundColor: WebHeaderBackground },
-  headerInner: {
-    width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'flex-start', justifyContent: 'center',
+  nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
+  navInner: {
+    width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 24, paddingVertical: 12,
   },
-  dock: { alignItems: 'center', paddingTop: 8, gap: 4 },
-  capsule: { width: 408, padding: 4, boxShadow: '0px 3px 10px rgba(16, 20, 25, 0.22)' },
-  tab: { flex: 1, minHeight: 52, paddingHorizontal: 8, gap: 2 },
-  tabActive: { backgroundColor: 'rgba(255, 255, 255, 0.06)' },
-  tabLabel: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  brand: { position: 'absolute', left: 24 },
+  mobileNavInner: { width: '100%', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6 },
+  mobileCapsule: { width: '100%', maxWidth: 408, padding: 4 },
+  mobileTab: { flex: 1, minHeight: 52, paddingHorizontal: 2, gap: 2 },
+  mobileLabel: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
 });
