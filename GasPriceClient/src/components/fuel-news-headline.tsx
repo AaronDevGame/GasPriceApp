@@ -2,11 +2,11 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts } from '@/constants/theme';
 import { newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 
 export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
-  const inHero = Platform.OS === 'web';
+  const web = Platform.OS === 'web';
   const { fontScale } = useWindowDimensions();
   const labelWidth = 24 + Math.ceil(86 * Math.max(1, fontScale));
   const [index, setIndex] = useState(0);
@@ -23,7 +23,7 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   const title = item?.article.title ?? '';
   const statusPrefix = status === 'forecast' ? /^\s*forecast\s*:\s*/i : /^\s*confirmed\s*:\s*/i;
   const headline = status === 'general' ? title : title.replace(statusPrefix, '') || title;
-  const scrollHeadline = !inHero && !reduceMotion;
+  const scrollHeadline = !web && !reduceMotion;
   const overflow = scrollHeadline && viewportWidth > 0 && measuredHeadline.text === headline
     ? Math.max(0, measuredHeadline.width - viewportWidth)
     : 0;
@@ -60,12 +60,12 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   }, [headline, loopDuration, overflow, scrollProgress]);
 
   useEffect(() => {
-    if (!inHero || reduceMotion || count < 2) { slide.setValue(0); return; }
+    if (!web || reduceMotion || count < 2) { slide.setValue(0); return; }
     slide.setValue(-20);
     const animation = Animated.timing(slide, { toValue: 0, duration: 280, useNativeDriver: Platform.OS !== 'web' });
     animation.start();
     return () => animation.stop();
-  }, [item?.id, inHero, reduceMotion, count, slide]);
+  }, [item?.id, web, reduceMotion, count, slide]);
 
   if (!item) return null;
   const compactForecast = status === 'forecast';
@@ -74,15 +74,15 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
     inputRange: [0, startPause / loopDuration, (startPause + scrollDuration) / loopDuration, 1],
     outputRange: [0, 0, -overflow, -overflow],
   }) : 0;
-  return <View style={[styles.strip, inHero && styles.heroStrip]}>
-    <View style={[styles.label, inHero ? styles.heroLabel : compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
-      <ThemedText type="smallBold" style={[styles.labelText, inHero && styles.heroLabelText]}>{newsStatusLabel(item.article.status)}</ThemedText>
+  return <View style={styles.strip}>
+    <View style={[styles.label, web || compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
+      <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${headline}. Published ${publicationDate}`} style={styles.link}
         onHoverIn={() => setReading(true)} onHoverOut={() => setReading(false)}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-        <Animated.View style={[inHero ? styles.heroHeadlineRow : styles.headlineRow, { transform: [{ translateX: slide }] }]}>
+        <Animated.View style={[web ? styles.webHeadlineRow : styles.headlineRow, { transform: [{ translateX: slide }] }]}>
           {scrollHeadline ? (
             <View style={styles.headlineViewport} onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}>
               <ScrollView
@@ -99,42 +99,41 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
               </ScrollView>
             </View>
           ) : (
-            <ThemedText numberOfLines={inHero ? 2 : 1} type="smallBold" style={[styles.headline, inHero && styles.heroHeadline]}>{headline}</ThemedText>
+            <ThemedText numberOfLines={web ? 2 : 1} type="smallBold" style={[styles.headline, web && styles.webHeadline]}>{headline}</ThemedText>
           )}
-          <ThemedText numberOfLines={1} type="small" style={[styles.date, inHero ? styles.heroDate : styles.mobileDate]}>{publicationDate}</ThemedText>
+          <ThemedText numberOfLines={1} type="small" style={[styles.date, web ? styles.webDate : styles.mobileDate]}>{publicationDate}</ThemedText>
         </Animated.View>
       </Pressable>
     </Link>
     {count > 1 && <View style={styles.controls}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous headline" onPress={() => setIndex(current => (current + count - 1) % count)}
-        style={styles.control}><ThemedText style={[styles.arrow, inHero && styles.heroArrow]}>‹</ThemedText></Pressable>
+        style={styles.control}><ThemedText style={styles.arrow}>‹</ThemedText></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Next headline" onPress={() => setIndex(current => (current + 1) % count)}
-        style={styles.control}><ThemedText style={[styles.arrow, inHero && styles.heroArrow]}>›</ThemedText></Pressable>
+        style={styles.control}><ThemedText style={styles.arrow}>›</ThemedText></Pressable>
     </View>}
   </View>;
 }
 
+const stripText = '#24170E';
+
 const styles = StyleSheet.create({
   headlineRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  heroHeadlineRow: { alignItems: 'flex-start' },
+  webHeadlineRow: { alignItems: 'flex-start' },
   headlineViewport: { flex: 1, minWidth: 0, overflow: 'hidden' },
   headlineScroll: { flexGrow: 0 },
-  headline: { color: '#F2F6FC', flexShrink: 1, minWidth: 0 },
-  heroHeadline: { color: WebHeaderText, alignSelf: 'stretch' },
-  date: { color: '#8B8B8B', fontSize: 11 },
-  heroDate: { color: WebHeaderMutedText, lineHeight: 16 },
+  headline: { color: stripText, flexShrink: 1, minWidth: 0 },
+  webHeadline: { alignSelf: 'stretch', fontFamily: Fonts.mono },
+  date: { color: stripText, fontSize: 11 },
+  webDate: { fontFamily: Fonts.mono, lineHeight: 16 },
   mobileDate: { maxWidth: '40%' },
-  strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, paddingRight: 10, backgroundColor: '#182332' },
-  heroStrip: { paddingRight: 0, borderTopWidth: 1, borderColor: '#CDD7E3', backgroundColor: 'transparent' },
-  label: { backgroundColor: '#203650', justifyContent: 'center' },
-  heroLabel: { backgroundColor: 'transparent' },
-  heroLabelText: { color: WebHeaderAccent },
+  strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, borderRadius: 10,
+    backgroundColor: '#FF8A3D', overflow: 'hidden' },
+  label: { justifyContent: 'center', borderRightWidth: 1, borderColor: 'rgba(36, 23, 14, 0.24)' },
   compactLabel: { alignItems: 'center', paddingHorizontal: 10 },
   regularLabel: { paddingLeft: 10, paddingRight: 14 },
-  labelText: { color: '#9BC7FF', fontSize: 11, letterSpacing: 1 },
-  link: { flex: 1, minWidth: 0, justifyContent: 'center', marginHorizontal: 10, overflow: 'hidden', paddingVertical: 2 },
+  labelText: { color: stripText, fontSize: 11, letterSpacing: 1 },
+  link: { flex: 1, minWidth: 0, justifyContent: 'center', marginHorizontal: 10, overflow: 'hidden', paddingVertical: 6 },
   controls: { flexDirection: 'row' },
   control: { width: 36, justifyContent: 'center', alignItems: 'center' },
-  arrow: { fontSize: 24, color: '#9BC7FF' },
-  heroArrow: { color: WebHeaderText },
+  arrow: { fontSize: 24, color: stripText },
 });

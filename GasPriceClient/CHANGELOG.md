@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.
 - Stack the Gasoline 91 and Diesel advice cards beside the homepage headline on desktop web.
 - Use the header’s light background throughout the Fuel Prices homepage and remove the separate city details panel.
 - Add a light web homepage headline with a transparent news ticker, larger fuel cards on desktop, and a background behind the desktop navigation links.
