@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native';
 
@@ -11,8 +12,10 @@ import classes from './refreshable-scroll-view.module.css';
 export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = true, lightBackground = false, children, ref, ...props }: RefreshableScrollViewProps) {
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
+  const focused = useIsFocused();
   const scroll = useRef<ScrollView>(null);
   const scrollbar = useRef<HTMLInputElement>(null);
+  const showScrollbar = desktop && focused && props.showsVerticalScrollIndicator !== false;
   useImperativeHandle(ref, () => scroll.current!, []);
   const [pull, setPull] = useState({ distance: 0, pulling: false });
   const [busy, setBusy] = useState(false);
@@ -41,6 +44,7 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
       control.hidden = max <= 0;
       control.max = String(Math.max(0, max));
       control.value = String(node.scrollTop);
+      control.style.setProperty('--scrollbar-thumb-length', `${100 * node.clientHeight / Math.max(1, node.scrollHeight)}%`);
     };
 
     const observer = new ResizeObserver(syncScrollbar);
@@ -52,7 +56,7 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
       observer.disconnect();
       node.removeEventListener('scroll', syncScrollbar);
     };
-  }, [desktop, props.showsVerticalScrollIndicator]);
+  }, [showScrollbar]);
   // Pull gestures and foreground refreshes share the same top indicator.
   const pulling = !desktop && pull.pulling && !active;
   const offset = desktop ? 0 : active ? refreshHoldDistance : pull.distance;
@@ -72,7 +76,7 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
       <ScrollView {...props} ref={scroll}
         showsVerticalScrollIndicator={desktop ? false : props.showsVerticalScrollIndicator}>{children}</ScrollView>
     </div>
-    {desktop && props.showsVerticalScrollIndicator !== false &&
+    {showScrollbar &&
       <input ref={scrollbar} className={classes.scrollbar} type="range" min={0} step={1}
         aria-label="Vertical page scroll" aria-orientation="vertical" hidden onInput={event => {
           const node = scroll.current?.getScrollableNode();

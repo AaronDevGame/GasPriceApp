@@ -17,16 +17,62 @@
 }
 
 .scrollbar {
-  position: absolute;
+  --scrollbar-track: #ebeff4;
+  --scrollbar-thumb: #526380;
+  position: fixed;
   z-index: 1;
-  inset: 4px 3px 4px auto;
+  inset: 0 0 0 auto;
   writing-mode: vertical-lr;
   direction: ltr;
-  inline-size: calc(100% - 8px);
-  block-size: 14px;
+  inline-size: 100%;
+  block-size: 12px;
   margin: 0;
-  accent-color: #76b4ff;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: var(--scrollbar-track);
   cursor: pointer;
+}
+
+.scrollbar::-webkit-slider-thumb {
+  appearance: none;
+  height: clamp(24px, var(--scrollbar-thumb-length), 100%);
+  width: 8px;
+  border-radius: 4px;
+  background: var(--scrollbar-thumb);
+}
+
+.scrollbar::-moz-range-track {
+  background: transparent;
+}
+
+.scrollbar::-moz-range-thumb {
+  height: clamp(24px, var(--scrollbar-thumb-length), 100%);
+  width: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--scrollbar-thumb);
+}
+
+.scrollbar:focus-visible {
+  outline: 2px solid var(--scrollbar-thumb);
+  outline-offset: -2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .scrollbar {
+    --scrollbar-track: #1a2029;
+    --scrollbar-thumb: #a4afbf;
+  }
+}
+
+@media (forced-colors: active) {
+  .scrollbar {
+    --scrollbar-track: Canvas;
+    --scrollbar-thumb: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 .indicator {

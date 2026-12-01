@@ -14,7 +14,7 @@
 - Switch from **Allow location** to a muted **Location blocked** control with recovery instructions when the browser denies access.
 - Highlight **My city** in the default Manila view and let it recenter without requesting location access.
 - Keep fuel prices clear of the scrollbar in the map’s station details popup.
-- Restore the desktop website’s right-hand scrollbar as an overlay above tab content.
+- Extend the desktop website’s scrollbar to the full viewport height and match its colors to the browser theme.
 - Wait for the startup location check before showing the Manila fallback, and keep the detected city visible during refresh.
 - Center the icons and labels inside the My city and My location map buttons.
 
