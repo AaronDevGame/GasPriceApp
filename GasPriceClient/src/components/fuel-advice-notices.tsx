@@ -98,15 +98,15 @@ function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClos
   const price = fuel === 'kerosene' ? null : headerPrice(prices, fuel, companyRollbacks(advice.advice).length > 0);
   const { session } = useAuth();
   const authenticated = session?.state === 'authenticated';
-  const [week, setWeek] = useState<FuelAdjustmentWeek | null>();
+  const [weeks, setWeeks] = useState<FuelAdjustmentWeek[]>();
   const [weekUnavailable, setWeekUnavailable] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
   useEffect(() => {
     if (!authenticated) return;
     let active = true;
-    void getFuelAdjustments(1).then(feed => {
+    void getFuelAdjustments(3).then(feed => {
       if (active) {
-        setWeek(feed.groups[0] ?? null);
+        setWeeks(feed.groups);
         setWeekUnavailable(false);
       }
     }, () => { if (active) setWeekUnavailable(true); });
@@ -133,8 +133,9 @@ function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClos
       </View>
       <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
         <FuelAdviceCard {...advice} reload={reload} fuelType={fuel} onFuelChange={setFuel}
-          weeklyAdjustments={authenticated ? week ?? null : null}
-          weeklyAdjustmentsLoading={authenticated && week === undefined && !weekUnavailable}
+          weeklyAdjustments={authenticated ? weeks?.[0] ?? null : null}
+          adjustmentHistory={authenticated ? weeks : undefined}
+          weeklyAdjustmentsLoading={authenticated && weeks === undefined && !weekUnavailable}
           weeklyAdjustmentsUnavailable={!authenticated || weekUnavailable}
           onCompare={fuel === 'kerosene' ? undefined : compare}
           onNavigate={onClose}

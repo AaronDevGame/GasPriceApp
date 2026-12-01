@@ -90,6 +90,33 @@ function harness() {
     { ...shell, maxChangePerLiter: -1.6 }] }).length, 0);
   assert.equal(api.companyRollbacks(fixture({ evidence: [shell] }))[0].effective, false);
 }
+{
+  const { api } = harness();
+  const row = (id, oilCompany, date, gasoline, diesel = null) => ({
+    id, oilCompany, effectiveDatePhilippines: date, effectiveAtUtc: null,
+    gasolineChangePerLiter: gasoline, dieselChangePerLiter: diesel,
+  });
+  const previous = { weekStart: '2026-11-24', weekEnd: '2026-11-30', adjustments: [
+    row(1, 'Shell Pilipinas', '2026-11-24', -3, -2.6),
+    row(2, 'Total', '2026-11-25', -2),
+    row(3, 'Caltex', '2026-11-24', -3),
+    row(4, 'Petron', '2026-11-24', 1),
+  ] };
+  const current = { weekStart: '2026-12-01', weekEnd: '2026-12-07',
+    adjustments: [row(5, 'Caltex', '2026-12-01', -2.4)] };
+  const advice = fixture({ reason: 'rollback_effective', evaluatedAtUtc: '2026-12-01T06:00:00Z', evidence: [{
+    ...fixture().evidence[0], oilCompany: 'Shell', effectiveDatePhilippines: '2026-12-01',
+    effectiveAtUtc: '2026-11-30T22:00:00Z', validUntilUtc: '2026-12-07T00:00:00Z',
+  }] });
+  const brandKey = name => name.replace(' Pilipinas', '').toLowerCase();
+  const matches = weeks => Array.from(api.previousCompanyRollbacks(weeks, 'gasoline', advice, brandKey),
+    entry => [entry.oilCompany, entry.amount, entry.effectiveDatePhilippines]);
+  assert.deepEqual(matches([current, previous]), [['Total', -2, '2026-11-25']]);
+  assert.deepEqual(matches([previous]), [['Total', -2, '2026-11-25'], ['Caltex', -3, '2026-11-24']],
+    'The previous week is still available when the latest announcement is newer than the DOE feed');
+  assert.equal(api.previousCompanyRollbacks([current, previous], 'diesel',
+    { ...advice, evidence: [], reason: 'no_confirmed_adjustment' }, brandKey).length, 0);
+}
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 (async () => {
   const h = harness(), { api } = h;

@@ -3,10 +3,12 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/app-icon';
+import { stationBrand } from '@/components/station-brand';
 import { useTheme } from '@/hooks/use-theme';
 import { adviceCurrentDecrease, adviceCurrentDecreaseContext, adviceHeadline, adviceImpact, adviceTime, companyRollbacks, forecastLabel,
-  summarizeWeeklyAdjustments, weeklyAdjustmentLabel, type AdviceFuel, type FuelAdvice } from '@/fuel/advice';
+  previousCompanyRollbacks, summarizeWeeklyAdjustments, weeklyAdjustmentLabel, type AdviceFuel, type FuelAdvice } from '@/fuel/advice';
 import type { FuelAdjustmentWeek } from '@/fuel/api';
+import { companyKey } from '@/fuel/weekly-adjustment-estimate';
 import { changeLabel, newsDate, newsIdPattern } from '@/news/api';
 
 function weekDate(date: string) {
@@ -19,11 +21,12 @@ function companyCount(count: number) {
   return `${count} ${count === 1 ? 'company' : 'companies'}`;
 }
 
-export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFuelChange, weeklyAdjustments,
+export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFuelChange, weeklyAdjustments, adjustmentHistory,
   weeklyAdjustmentsLoading, weeklyAdjustmentsUnavailable, initiallyShowDetails = false, onNavigate, onCompare, priceDetails }: {
   advice: FuelAdvice | null; loading: boolean; error: boolean; reload: () => Promise<void>;
   fuelType: AdviceFuel; onFuelChange: (fuel: AdviceFuel) => void;
   weeklyAdjustments?: FuelAdjustmentWeek | null;
+  adjustmentHistory?: FuelAdjustmentWeek[];
   weeklyAdjustmentsLoading?: boolean; weeklyAdjustmentsUnavailable?: boolean;
   initiallyShowDetails?: boolean;
   onNavigate?: () => void;
@@ -35,6 +38,8 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
   const status = advice?.status ?? 'unknown';
   const forecast = advice?.forecast;
   const rollbacks = companyRollbacks(advice);
+  const previous = advice && adjustmentHistory ? previousCompanyRollbacks(adjustmentHistory, fuelType, advice,
+    name => companyKey(stationBrand(name).name)) : [];
   const accent = forecast || status === 'wait' ? theme.adviceWait
     : status === 'gas_now' ? theme.advicePositive : theme.textSecondary;
   const impact = advice ? adviceImpact(advice) : null;
@@ -131,6 +136,12 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
           </ThemedText>}
         </> : <ThemedText type="small" themeColor="textSecondary">{weeklyAdjustmentsLoading ? 'Loading weekly adjustments…'
           : weeklyAdjustmentsUnavailable ? 'Company adjustments unavailable' : 'No weekly adjustments to display yet'}</ThemedText>}
+      </View>}
+      {previous.length > 0 && <View style={[styles.companyList, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <ThemedText accessibilityRole="header" type="smallBold">Previous rollback</ThemedText>
+        {previous.map(row => <ThemedText key={row.id} type="small" themeColor="textSecondary">
+          {stationBrand(row.oilCompany).name} · {weeklyAdjustmentLabel(row.amount, row.amount)} · {weekDate(row.effectiveDatePhilippines)}
+        </ThemedText>)}
       </View>}
     </View>
 

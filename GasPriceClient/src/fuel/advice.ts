@@ -1,6 +1,6 @@
 import { ApiError, send } from '@/auth/http';
 import { companyKey } from './weekly-adjustment-estimate';
-import type { FuelAdjustment } from './api';
+import type { FuelAdjustment, FuelAdjustmentWeek } from './api';
 
 export type AdviceFuel = 'gasoline' | 'diesel' | 'kerosene';
 export type AdviceStatus = 'gas_now' | 'wait' | 'neutral' | 'unknown';
@@ -136,6 +136,47 @@ export function companyRollbacks(advice: FuelAdvice | null) {
         report.effectiveDatePhilippines !== row.effectiveDatePhilippines)) return [];
     return [{ company: oilCompany, amount: decreaseAmount(min, max),
       date: row.effectiveDatePhilippines, effective: current.length > 0 }];
+  });
+}
+
+export function previousCompanyRollbacks(weeks: FuelAdjustmentWeek[], fuel: AdviceFuel, advice: FuelAdvice,
+  brandKey: (name: string) => string) {
+  const now = Date.parse(advice.evaluatedAtUtc);
+  const latestCompanies = companyRollbacks(advice);
+  const nationwideDate = ['rollback_effective', 'rollback_upcoming'].includes(advice.reason)
+    ? advice.evidence.find(row => row.confirmationStatus === 'confirmed' && row.maxChangePerLiter < 0)?.effectiveDatePhilippines
+    : undefined;
+  const latestAnnouncement = [...latestCompanies.map(row => row.date), nationwideDate ?? ''].sort().at(-1) ?? '';
+  const reports = weeks.map(week => ({
+    ...week,
+    rollbacks: week.adjustments.flatMap(row => {
+      const amount = row[`${fuel}ChangePerLiter`];
+      const effective = Date.parse(row.effectiveAtUtc ?? `${row.effectiveDatePhilippines}T06:00:00+08:00`);
+      return amount !== null && Number.isFinite(amount) && amount < 0 && effective <= now ? [{ ...row, amount }] : [];
+    }),
+  }));
+  const latestReport = reports.find(week => week.rollbacks.length);
+  const latestDate = latestReport && latestReport.weekStart > latestAnnouncement
+    ? latestReport.weekStart : latestAnnouncement;
+  if (!latestDate) return [];
+  const currentWeek = reports.find(week => week.weekStart <= latestDate && latestDate <= week.weekEnd);
+  const currentCompanies = new Set([
+    ...latestCompanies.filter(row => currentWeek
+      ? currentWeek.weekStart <= row.date && row.date <= currentWeek.weekEnd
+      : row.date === latestDate).map(row => brandKey(row.company)),
+    ...(currentWeek?.adjustments ?? []).flatMap(row => {
+      const amount = row[`${fuel}ChangePerLiter`];
+      return amount !== null && Number.isFinite(amount) && amount < 0 ? [brandKey(row.oilCompany)] : [];
+    }),
+  ]);
+  const previous = reports.find(week => week.weekEnd < latestDate && week.rollbacks.length);
+  const seen = new Set<string>();
+  return (previous?.rollbacks ?? []).filter(row => {
+    const company = brandKey(row.oilCompany);
+    const key = JSON.stringify([company, row.effectiveDatePhilippines, row.amount]);
+    if (currentCompanies.has(company) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 
