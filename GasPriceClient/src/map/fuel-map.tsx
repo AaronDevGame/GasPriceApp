@@ -7,7 +7,6 @@ import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
-import { useTheme } from '@/hooks/use-theme';
 import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
@@ -28,8 +27,8 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
-const toolbarFrameBorder = 1;
-const levelGroupPadding = 3;
+const searchOrange = '#FF8A3D';
+const searchInk = '#572500';
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -331,24 +330,19 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
   const { width, fontScale } = useWindowDimensions();
   const wide = width >= 900;
-  const compactLevelButtons = width < 520;
+  const compactLevelButtons = width < 560;
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
-  const theme = useTheme();
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
-  const searchForeground = citySearchOpen ? colors.accent : theme.text;
-  // Allow for a scaled 20 px label, 6 px of padding and a 1 px border on each edge.
+  const searchForeground = compactLevelButtons ? searchOrange : searchInk;
+  // Leave room for a scaled label above the active level indicator.
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
-  const searchButtonSize = wide
-    ? { height: levelButtonHeight + 2 * (levelGroupPadding + toolbarFrameBorder) }
-    : levelButtonSize;
   const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
     aria-expanded={citySearchOpen}
-    style={({ pressed, hovered }) => [styles.levelButton, styles.citySearchButton, searchButtonSize,
-      wide && styles.toolbarFrame, compactLevelButtons && styles.compactLevelButton,
-      (pressed || hovered) && styles.levelButtonHover,
-      citySearchOpen && styles.levelButtonSelected,
+    style={({ pressed, hovered }) => [styles.citySearchButton, levelButtonSize,
+      compactLevelButtons && styles.compactCitySearchButton,
+      (pressed || hovered) && (compactLevelButtons ? styles.compactSearchHover : styles.searchHover),
       citySearchButton.disabled && styles.levelButtonDisabled]}>
     <AppIcon name="search" color={searchForeground} />
     {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
@@ -367,8 +361,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         </Pressable>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
-        {citySearchOpen ? citySearchInput : <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide} style={wide && styles.wideLevelScroller}
-          contentContainerStyle={[styles.toolbarFrame, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+        {citySearchOpen ? citySearchInput : <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
+          style={[styles.levelPill, wide && styles.wideLevelScroller]}
+          contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
           accessibilityLabel="Map geographic levels">
           {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
             accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
@@ -390,6 +385,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
               {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
             </ThemedText>
+            {!!snapshot.viewport && level === item.level && <View style={styles.levelIndicator} />}
           </Pressable>)}
         </ScrollView>}
         {(wide || citySearchOpen) && searchButton}
@@ -420,7 +416,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial}><ActivityIndicator /><ThemedText>{waitingForLocation && authenticated ? 'Finding your area…' : 'Loading Philippine map…'}</ThemedText></View>}
-      {showLocationControl && <View style={[styles.locationControls, compactLevelButtons && styles.compactLocationControls]}
+      {showLocationControl && <View style={styles.locationControls}
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
           accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
@@ -446,6 +442,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1}
             style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText]}>My city</ThemedText>
         </Pressable>
+        <View style={styles.locationDivider} />
         <Pressable accessibilityRole="button" accessibilityLabel={positionLabel}
           aria-expanded={blocked ? locationHelp === 'blocked' : undefined}
           accessibilityHint={blocked ? 'Show how to restore location access.' : canLocate ? 'Zoom in on your detected position.'
@@ -470,12 +467,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <ThemedText type="smallBold" numberOfLines={1}
             style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText, blocked && styles.locationButtonMuted]}>{positionLabel}</ThemedText>
         </Pressable>
+        <View style={styles.locationDivider} />
         <Pressable accessibilityRole="switch" accessibilityLabel="Traffic"
           accessibilityHint="Show current traffic on nearby roads."
           aria-checked={trafficEnabled}
           accessibilityState={{ checked: trafficEnabled, disabled: !hasViewport }} disabled={!hasViewport}
           onPress={() => setTrafficEnabled(value => !value)}
-          style={({ pressed }) => [styles.locationButton, compactLevelButtons && styles.compactLocationButton, styles.trafficButton, trafficEnabled && styles.trafficButtonActive,
+          style={({ pressed }) => [styles.locationButton, compactLevelButtons && styles.compactLocationButton, styles.trafficButton, trafficEnabled && styles.locationButtonActive,
             !hasViewport && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
           <ThemedText type="smallBold" numberOfLines={1}
             style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText, trafficEnabled && styles.levelButtonTextSelected]}>Traffic</ThemedText>
@@ -515,44 +513,50 @@ const styles = StyleSheet.create({
   toolbar: { gap: 9 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toolbarHeading: { gap: 8 },
-  wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-  wideToolbarControls: { flexShrink: 1 },
-  searchRow: { width: '100%' },
-  citySearchButton: { flexDirection: 'row', gap: 6, borderColor: '#66809A', backgroundColor: colors.inset },
+  toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
+  wideToolbarControls: { maxWidth: '76%' },
+  searchRow: { width: '100%', maxWidth: '100%' },
+  citySearchButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    minWidth: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: searchOrange },
+  compactCitySearchButton: { paddingHorizontal: 0, borderWidth: 1, borderColor: searchOrange, backgroundColor: 'rgba(255, 138, 61, 0.12)' },
+  searchHover: { backgroundColor: '#FFA365' },
+  compactSearchHover: { backgroundColor: 'rgba(255, 138, 61, 0.22)' },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
-  toolbarFrame: { backgroundColor: colors.inset, borderRadius: 12, borderWidth: toolbarFrameBorder, borderColor: colors.border },
-  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: levelGroupPadding },
-  compactLevelButtons: { gap: 2, padding: 2 },
-  levelButton: { paddingHorizontal: 13, paddingVertical: 6, borderWidth: 1, borderColor: 'transparent',
-    borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  levelPill: { backgroundColor: 'rgba(8, 15, 26, 0.34)', borderRadius: 999, borderWidth: 1,
+    borderColor: 'rgba(170, 186, 205, 0.25)', boxShadow: '0px 3px 10px rgba(0, 0, 0, 0.15)' },
+  levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 3, padding: 2 },
+  compactLevelButtons: { gap: 2 },
+  levelButton: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: 999, justifyContent: 'center', alignItems: 'center' },
   fillLevelButton: { flexGrow: 1 },
   compactLevelButton: { minWidth: 44, paddingHorizontal: 2 },
   compactLevelButtonText: { fontSize: 11, lineHeight: 16 },
   levelButtonHover: { backgroundColor: colors.raised },
-  levelButtonSelected: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
+  levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
+  levelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 10,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised },
   metroButtonText: { fontSize: 12 },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
-    maxWidth: '94%', flexDirection: 'row', gap: locationControl.gap, zIndex: 20 },
-  compactLocationControls: { gap: 4 },
-  locationButton: { minWidth: locationControl.height, height: locationControl.height, flexDirection: 'row', flexShrink: 1, gap: 6,
-    borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.inset },
+    maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
+    paddingHorizontal: 3, boxShadow: '0px 4px 14px rgba(10, 18, 30, 0.24)', zIndex: 20 },
+  locationDivider: { width: 1, height: 20, backgroundColor: 'rgba(170, 186, 205, 0.4)' },
+  locationButton: { minWidth: locationControl.height, height: locationControl.height - 2, flexDirection: 'row', flexShrink: 1, gap: 6,
+    borderRadius: 999, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   locationButtonText: { color: '#F0F4FA', flexShrink: 1, fontSize: 13 },
   compactLocationButton: { paddingHorizontal: 4, gap: 3 },
   compactLocationIcon: { width: 16, alignItems: 'center', flexShrink: 0, transform: [{ scale: 0.75 }] },
   compactLocationText: { fontSize: 11 },
   trafficButton: { flexShrink: 0 },
-  trafficButtonActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
   locationButtonMuted: { color: locationIconColors.idle },
   locationHelp: { position: 'absolute', top: locationControl.top + locationControl.height + locationControl.gap,
     left: locationControl.left, right: locationControl.left, maxWidth: 320, zIndex: 20,
     backgroundColor: colors.inset, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 10 },
-  locationButtonActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
+  locationButtonActive: { backgroundColor: 'rgba(155, 203, 255, 0.12)' },
   locationButtonDisabled: { opacity: 0.6 },
   locationButtonPressed: { backgroundColor: colors.raised },
   wrapper: { gap: 10, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },

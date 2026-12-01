@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.
 - Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.
 - Stack the Gasoline 91 and Diesel advice cards beside the homepage headline on desktop web.
 - Use the header’s light background throughout the Fuel Prices homepage and remove the separate city details panel.
