@@ -2,6 +2,7 @@ import { AppIcon } from '@/components/app-icon';
 import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { MobileHeader } from '@/components/mobile-header';
+import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -22,7 +23,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { DashboardFuelCards, doeSummaryPrices, RecentPriceUpdates } from '@/components/fuel-price-summary';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -144,6 +145,7 @@ export default function FuelPricesScreen() {
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
   const [reportRetry, setReportRetry] = useState(0);
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [showCities, setShowCities] = useState(false);
   const [sortByPrice, setSortByPrice] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -247,6 +249,7 @@ export default function FuelPricesScreen() {
   const closeCitySearch = useCallback(() => {
     setShowCities(false);
     setSearch('');
+    setSearchFocused(false);
   }, []);
   const choose = useCallback((location: DoePriceLocation, focus: DoePriceLocation | null = location, cityId?: string) => {
     setSelection({ location, focus, cityId, session: browseSession });
@@ -510,15 +513,10 @@ export default function FuelPricesScreen() {
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
               initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing}
               citySearchButton={{
-                ...keepSearchOpen,
                 accessibilityLabel: 'Choose city or province',
                 accessibilityState: { expanded: showCities, disabled: !authenticated },
                 disabled: !authenticated,
                 onPress: () => {
-                  if (showCities) {
-                    closeCitySearch();
-                    return;
-                  }
                   if (areaDirectory?.error) setDirectory(undefined);
                   setShowCities(true);
                 },
@@ -526,7 +524,12 @@ export default function FuelPricesScreen() {
               citySearchInput={showCities && <TextInput {...keepSearchOpen}
                 autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
                 placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-                style={[styles.search, { color: theme.text }]} />}>
+                underlineColorAndroid="transparent"
+                onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
+                onKeyPress={event => {
+                  if (event.nativeEvent.key === 'Escape') closeCitySearch();
+                }}
+                style={[styles.search, web && styles.webSearch, web && searchFocused && styles.webSearchFocused, { color: theme.text }]} />}>
               {showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
                 {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
                   accessibilityRole="button" onPress={() => {
@@ -682,8 +685,10 @@ const styles = StyleSheet.create({
   controlDimmed: { opacity: 0.65 },
   controlLabel: { fontSize: 12, color: colors.accent },
   cityList: { gap: 6, padding: 12 },
-  search: { flex: 1, alignSelf: 'stretch', minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: 8, padding: 10,
-    borderColor: colors.border, backgroundColor: colors.inset },
+  search: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: pill.frame.borderRadius,
+    paddingHorizontal: 16, paddingVertical: 10, borderColor: FuelAccent, backgroundColor: colors.inset },
+  webSearch: { outlineWidth: 0 },
+  webSearchFocused: { outlineStyle: 'solid', outlineOffset: 1, outlineWidth: 2, outlineColor: FuelAccent },
   cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
   cityOptionActive: { backgroundColor: colors.raised },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },

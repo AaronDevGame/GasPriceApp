@@ -338,7 +338,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
   const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
-    accessibilityLabel={citySearchOpen ? 'Close city or province search' : citySearchButton.accessibilityLabel}
     aria-expanded={citySearchOpen}
     style={({ pressed, hovered }) => [pill.item, styles.citySearchButton, levelButtonSize,
       (pressed || hovered) && (web ? pill.webItemActive : styles.levelButtonHover),
@@ -355,7 +354,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         </Pressable>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
-        {citySearchOpen ? <>{citySearchInput}{searchButton}</> : <View
+        {citySearchOpen ? citySearchInput : <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill]}>
           <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
             style={wide && styles.wideLevelScroller}
