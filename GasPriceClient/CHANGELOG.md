@@ -19,7 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
-- Let fuel news scroll away while the fuel area and dashboard prices stay pinned.
+- Keep fuel news and the fuel area in one panel, with the fuel area and dashboard prices staying pinned as the news scrolls away.
 - Keep all three fuel prices in one mobile row and fit the cream displays closely around the digits.
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
 - Match the desktop navigation tabs to the Fuel map’s translucent pill and orange selection underline.

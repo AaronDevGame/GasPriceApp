@@ -401,6 +401,8 @@ export default function FuelPricesScreen() {
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
+  const hasNews = news.items.length > 0;
+  const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} lightBackground={web} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
@@ -440,15 +442,16 @@ export default function FuelPricesScreen() {
             <ThemedText accessibilityRole="alert" style={web && styles.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
-          {news.items.length > 0 && <View style={[styles.dashboardWidth, gutters]}>
-            <View style={[styles.priceGroup, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+          {hasNews && <View style={[styles.dashboardWidth, styles.dashboardTopSpacing, gutters]}>
+            <View style={[styles.priceGroup, styles.newsPanel, priceGroupColors]}>
               <FuelNewsHeadline items={news.items} />
             </View>
           </View>}
         </View>
-        <View style={[styles.dashboardWidth, styles.stickyBar, gutters, { backgroundColor: web ? WebHeaderBackground : theme.background }]}
+        <View style={[styles.dashboardWidth, styles.stickyBar, !hasNews && styles.dashboardTopSpacing, gutters,
+          { backgroundColor: web ? WebHeaderBackground : theme.background }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <View style={[styles.priceGroup, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
+          <View style={[styles.priceGroup, hasNews && styles.joinedAreaPanel, priceGroupColors]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
@@ -646,12 +649,15 @@ const styles = StyleSheet.create({
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   gutters: { paddingHorizontal: 12 }, wideGutters: { paddingHorizontal: 24 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
-  stickyBar: { paddingTop: 10, paddingBottom: 7 },
+  dashboardTopSpacing: { paddingTop: 10 },
+  stickyBar: { paddingBottom: 7 },
   stickyPrices: { marginTop: 12 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
   priceGroup: { padding: 10, borderWidth: 1, borderRadius: 18 },
+  newsPanel: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 0 },
+  joinedAreaPanel: { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
