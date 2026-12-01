@@ -17,10 +17,10 @@
 }
 
 .scrollbar {
-  --scrollbar-track: #ebeff4;
+  --scrollbar-track: #d5dde7;
   --scrollbar-thumb: #526380;
   position: fixed;
-  z-index: 1;
+  z-index: 1000;
   inset: 0 0 0 auto;
   writing-mode: vertical-lr;
   direction: ltr;
@@ -62,8 +62,8 @@
 
 @media (prefers-color-scheme: dark) {
   .scrollbar {
-    --scrollbar-track: #1a2029;
-    --scrollbar-thumb: #a4afbf;
+    --scrollbar-track: #2b3441;
+    --scrollbar-thumb: #76b4ff;
   }
 }
 
