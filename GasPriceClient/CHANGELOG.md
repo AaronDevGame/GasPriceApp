@@ -20,8 +20,8 @@
 
 ### Changed
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
-- Use three whole-digit slots and two decimal places on the dashboard LCD, with faint inactive segments behind the prices and dash.
-- Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with red LCD digits.
+- Show two decimal places and faint inactive segments on the dashboard LCD, with whole-digit slots sized to each price.
+- Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with inline red LCD digits on cream displays.
 - Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.
 - Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.
 - Stack the Gasoline 91 and Diesel advice cards beside the homepage headline on desktop web.

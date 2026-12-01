@@ -52,9 +52,11 @@ const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
 const backlight = require('../../assets/images/fuel-lcd-backlight-worn.png');
 const cardGap = 12;
-const cardInset = 14;
+const cardInset = 12;
+const labelGap = 8;
 const glassInset = 7;
-const priceRed = '#FF6268';
+const priceRed = '#D00018';
+const separatorMask = '8';
 const countDuration = 900;
 
 function fieldAdvance(mask: string, fontLoaded: boolean) {
@@ -90,7 +92,9 @@ export function DashboardFuelCards({ prices, wide, animate }: {
     const range = prices[fuel.key];
     const low = range?.minPrice ?? range?.maxPrice ?? null;
     const high = range?.minPrice != null && range.maxPrice !== range.minPrice ? range.maxPrice : null;
-    return { ...fuel, range, low, high };
+    const lowMask = low?.toFixed(2).replace(/\d/g, '8') ?? separatorMask;
+    const highMask = high?.toFixed(2).replace(/\d/g, '8') ?? '';
+    return { ...fuel, range, low, high, lowMask, highMask };
   });
   const hasPrices = cards.some(({ low }) => low !== null);
 
@@ -126,36 +130,33 @@ export function DashboardFuelCards({ prices, wide, animate }: {
     };
   }, [animate, hasPrices, initialReduceMotion]);
 
-  const wholeDigits = Math.max(3, ...cards.flatMap(({ low, high }) =>
-    [low, high].map(value => value?.toFixed(2).split('.')[0].length ?? 0)));
-  const amountMask = `${'8'.repeat(wholeDigits)}.88`;
-  const amountAdvance = fieldAdvance(amountMask, fontLoaded);
-  const separatorMask = '8';
-  const rowWidth = cards.some(({ high }) => high !== null)
-    ? 2 * amountAdvance + fieldAdvance(separatorMask, fontLoaded)
-    : amountAdvance;
+  const rowWidth = Math.max(...cards.map(({ lowMask, highMask }) =>
+    fieldAdvance(lowMask, fontLoaded) +
+      (highMask ? fieldAdvance(separatorMask, fontLoaded) + fieldAdvance(highMask, fontLoaded) : 0)));
   const scale = Math.max(1, Math.min(fontScale, 1.6));
+  const labelWidth = 90 * scale;
   const cardWidth = wide ? (width - (fuels.length - 1) * cardGap) / fuels.length : width;
-  const displayWidth = cardWidth - 2 * (cardInset + glassInset + 2);
+  const displayWidth = cardWidth - labelWidth - labelGap - 2 * (cardInset + glassInset + 2);
   const digitSize = Math.max(1, Math.min(38 * scale, (displayWidth - 3) / rowWidth));
   const rowHeight = Math.ceil(Math.max(36 * scale, digitSize + 6));
   const fraction = animate ? progress : 1;
 
   return <View style={[styles.dashboardCards, wide && styles.dashboardCardRow]}
     onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    {cards.map(({ key, label, range, low, high }) => {
+    {cards.map(({ key, label, range, low, high, lowMask, highMask }) => {
       const price = low === null || !range ? 'Not available' : `${formatPrice(range)}, pesos per liter`;
       return <View key={key} accessible accessibilityLabel={`${label}, ${price}`}
         style={[styles.dashboardCard, wide && styles.dashboardCardColumn]}>
-        <ThemedText type="smallBold" style={styles.fuelType}>{label}</ThemedText>
+        <ThemedText type="smallBold" numberOfLines={1} allowFontScaling={false}
+          style={{ width: labelWidth, fontSize: 14 * scale, lineHeight: 20 * scale }}>{label}</ThemedText>
         <View aria-hidden style={[styles.lcd, { minHeight: rowHeight }]}>
           <Image source={backlight} contentFit="fill" accessible={false} style={styles.lcdTexture} />
           <View style={styles.digits}>
             {low === null ? <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} /> :
-              <LcdField text={(low * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />}
+              <LcdField text={(low * fraction).toFixed(2)} mask={lowMask} size={digitSize} fontLoaded={fontLoaded} />}
             {high !== null && <>
               <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} />
-              <LcdField text={(high * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />
+              <LcdField text={(high * fraction).toFixed(2)} mask={highMask} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>
         </View>
@@ -192,12 +193,11 @@ const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
   dashboardCards: { gap: cardGap },
   dashboardCardRow: { flexDirection: 'row' },
-  dashboardCard: { minWidth: 0, gap: 8, padding: cardInset, borderWidth: 1, borderRadius: 20,
+  dashboardCard: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: labelGap, padding: cardInset, borderWidth: 1, borderRadius: 20,
     backgroundColor: palette.backgroundElement, borderColor: palette.backgroundSelected },
   dashboardCardColumn: { flex: 1 },
-  fuelType: { fontSize: 16, lineHeight: 22 },
-  lcd: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden', backgroundColor: palette.background,
-    borderRadius: 8, borderColor: palette.backgroundSelected, borderWidth: 1, paddingHorizontal: glassInset },
+  lcd: { flex: 1, minWidth: 0, justifyContent: 'center', alignItems: 'flex-end', overflow: 'hidden', backgroundColor: '#FFF4E2',
+    borderRadius: 8, borderColor: '#E6D6C1', borderWidth: 1, paddingHorizontal: glassInset },
   lcdTexture: { ...StyleSheet.absoluteFill, opacity: 0.06 },
   digits: { flexDirection: 'row', alignItems: 'center' },
   lcdField: { color: priceRed, fontWeight: '700', textAlign: 'right' },
