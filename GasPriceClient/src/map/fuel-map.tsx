@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
+import { WebHeaderAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { MapController } from './controller';
 import { mapCache } from './cache';
@@ -334,7 +335,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
-  const searchForeground = compactLevelButtons ? searchOrange : searchInk;
+  const searchForeground = compactLevelButtons ? (web ? WebHeaderAccent : searchOrange) : searchInk;
   // Leave room for a scaled label above the active level indicator.
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
@@ -352,7 +353,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
         <View style={styles.titleRow}>
-          <ThemedText accessibilityRole="header" aria-level={2} style={styles.title}>Fuel map</ThemedText>
+          <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
           {!wide && searchButton}
         </View>
         {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
@@ -362,7 +363,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
         {citySearchOpen ? citySearchInput : <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
-          style={[styles.levelPill, wide && styles.wideLevelScroller]}
+          style={[styles.levelPill, web && styles.webLevelPill, wide && styles.wideLevelScroller]}
           contentContainerStyle={[styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
           accessibilityLabel="Map geographic levels">
           {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
@@ -379,13 +380,15 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               } });
             }}
             style={({ hovered, pressed }) => [styles.levelButton, levelButtonSize, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
-              (hovered || pressed) && styles.levelButtonHover, !!snapshot.viewport && level === item.level && styles.levelButtonSelected,
+              (hovered || pressed) && (web ? styles.webLevelButtonActive : styles.levelButtonHover),
+              !!snapshot.viewport && level === item.level && (web ? styles.webLevelButtonActive : styles.levelButtonSelected),
               !snapshot.viewport && styles.levelButtonDisabled]}>
             <ThemedText type="smallBold" numberOfLines={1}
-              style={[compactLevelButtons && styles.compactLevelButtonText, !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
+              style={[compactLevelButtons && styles.compactLevelButtonText, web && styles.webText,
+                !web && !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
               {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
             </ThemedText>
-            {!!snapshot.viewport && level === item.level && <View style={styles.levelIndicator} />}
+            {!!snapshot.viewport && level === item.level && <View style={[styles.levelIndicator, web && styles.webLevelIndicator]} />}
           </Pressable>)}
         </ScrollView>}
         {(wide || citySearchOpen) && searchButton}
@@ -405,8 +408,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       </Pressable>
       <ThemedText style={styles.attribution}>Location lookup uses Geoapify and OpenStreetMap contributors.</ThemedText>
     </View>}
-    {!authenticated && !authLoading && <ThemedText type="small">Tap Reconnect above to load city prices.</ThemedText>}
-    {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert">{snapshot.error}</ThemedText>
+    {!authenticated && !authLoading && <ThemedText type="small" style={web && styles.webText}>Tap Reconnect above to load city prices.</ThemedText>}
+    {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert" style={web && styles.webText}>{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
@@ -486,25 +489,25 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <StationPriceDetails key={stationDetails.id} station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
-    {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+    {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText} accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
     <View style={styles.footer}>
       <View style={styles.status} accessibilityLiveRegion="polite">
         {updatingMap && <View style={styles.loading}>
           <ActivityIndicator size="small" />
-          <ThemedText type="small">Updating map…</ThemedText>
+          <ThemedText type="small" style={web && styles.webText}>Updating map…</ThemedText>
         </View>}
-        {mapReady && (snapshot.viewport && noPrices ? <ThemedText type="small">
+        {mapReady && (snapshot.viewport && noPrices ? <ThemedText type="small" style={web && styles.webText}>
           No city reports in this view in the last 30 days.
-        </ThemedText> : <ThemedText type="small" themeColor="textSecondary">
+        </ThemedText> : <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>
           {levelNames[level]} · Zoom or choose a level
         </ThemedText>)}
       </View>
       {showStationCredit ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}>
-        <ThemedText style={styles.attribution}>Fuel stations © OpenStreetMap contributors · ODbL</ThemedText>
+        <ThemedText style={[styles.attribution, web && styles.webMutedText]}>Fuel stations © OpenStreetMap contributors · ODbL</ThemedText>
       </Pressable> : <Pressable accessibilityRole="button" onPress={() => setShowStationCredit(true)}>
-        <ThemedText style={styles.attribution}>Station credits</ThemedText>
+        <ThemedText style={[styles.attribution, web && styles.webMutedText]}>Station credits</ThemedText>
       </Pressable>}
     </View>
   </View>;
@@ -516,6 +519,8 @@ const styles = StyleSheet.create({
   wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  webText: { color: WebHeaderText },
+  webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   wideToolbarControls: { maxWidth: '76%' },
   searchRow: { width: '100%', maxWidth: '100%' },
@@ -527,6 +532,8 @@ const styles = StyleSheet.create({
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   levelPill: { backgroundColor: 'rgba(8, 15, 26, 0.34)', borderRadius: 999, borderWidth: 1,
     borderColor: 'rgba(170, 186, 205, 0.25)', boxShadow: '0px 3px 10px rgba(0, 0, 0, 0.15)' },
+  webLevelPill: { backgroundColor: 'rgba(255, 255, 255, 0.65)', borderColor: 'rgba(27, 52, 90, 0.16)',
+    boxShadow: '0px 3px 10px rgba(27, 52, 90, 0.10)' },
   levelButtons: { flexGrow: 1, flexDirection: 'row', gap: 3, padding: 2 },
   compactLevelButtons: { gap: 2 },
   levelButton: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: 999, justifyContent: 'center', alignItems: 'center' },
@@ -536,6 +543,8 @@ const styles = StyleSheet.create({
   levelButtonHover: { backgroundColor: colors.raised },
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
   levelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
+  webLevelButtonActive: { backgroundColor: 'rgba(27, 52, 90, 0.08)' },
+  webLevelIndicator: { backgroundColor: WebHeaderAccent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 10,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised },
@@ -559,7 +568,7 @@ const styles = StyleSheet.create({
   locationButtonActive: { backgroundColor: 'rgba(155, 203, 255, 0.12)' },
   locationButtonDisabled: { opacity: 0.6 },
   locationButtonPressed: { backgroundColor: colors.raised },
-  wrapper: { gap: 10, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
+  wrapper: { gap: 10 },
   canvas: { height: 500, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.inset },
   wideCanvas: { height: 550 },
   initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },

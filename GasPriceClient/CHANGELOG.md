@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Remove the fuel map’s outer panel so its navigation pills float against the page background.
 - Use three whole-digit slots and two decimal places on the dashboard LCD, with faint inactive segments behind the prices and dash.
 - Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with red LCD digits.
 - Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.

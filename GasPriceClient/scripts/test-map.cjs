@@ -88,6 +88,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
       subscribeToAppVisibility: fn => { visibility.add(fn); return () => visibility.delete(fn); } };
     if (spec === '@/components/app-icon') return { AppIcon: 'AppIcon' };
     if (spec === '@/components/themed-text') return { ThemedText: 'Text' };
+    if (spec === '@/constants/theme') return { WebHeaderAccent: '#AF410B', WebHeaderMutedText: '#526380', WebHeaderText: '#1B345A' };
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
