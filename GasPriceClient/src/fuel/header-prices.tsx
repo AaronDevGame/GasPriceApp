@@ -3,19 +3,16 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { mapCache, MapRequestFailure } from '@/map/cache';
-import type { City, CityPrices, Feature, GeographicIndex } from '@/map/types';
+import type { City, CityPrices, GeographicIndex } from '@/map/types';
 import { mapAreaForLocation } from './selection';
 import type { Area, DoePriceLocation, FeedItem } from './api';
 
 export type HeaderFuel = 'gasoline' | 'diesel';
 type CityReport = { city: City; report: CityPrices };
-type MapPrices = {
-  city: City | undefined; boundary: Feature | undefined;
-  local: CityReport | null; manila: CityReport | null; loading: boolean;
-};
+type MapPrices = { local: CityReport | null; manila: CityReport | null; loading: boolean };
 type PriceSnapshot = MapPrices & { area: Area | null; estimate: FeedItem | null };
 type Comparison = { fuel: HeaderFuel; location?: DoePriceLocation };
-const empty: PriceSnapshot = { city: undefined, boundary: undefined, local: null, manila: null, loading: false, area: null, estimate: null };
+const empty: PriceSnapshot = { local: null, manila: null, loading: false, area: null, estimate: null };
 
 const LocationContext = createContext<(area: Area | null, estimate?: FeedItem | null) => void>(() => {});
 const PricesContext = createContext(empty);
@@ -25,10 +22,6 @@ const ComparisonContext = createContext<{ comparison: Comparison | null; setComp
 export const useSetHeaderLocation = () => useContext(LocationContext);
 export const useHeaderPrices = () => useContext(PricesContext);
 export const useHeaderComparison = () => useContext(ComparisonContext);
-
-export function headerArea(area: Area | null) {
-  return area?.city || area?.province || area?.region || null;
-}
 
 export function headerPrice(snapshot: PriceSnapshot, fuel: HeaderFuel, reportedOnly = false) {
   const entry = snapshot.area ? snapshot.local : snapshot.manila;
@@ -90,11 +83,10 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
     const publish = () => {
       if (!mounted || !visible) return;
       const report = read(city);
-      const prices = { city, boundary: area && city ? mapCache.feature(city.id) : undefined, manila: area ? null : report, local: area ? report : null, loading: running };
+      const prices = { manila: area ? null : report, local: area ? report : null, loading: running };
       setSnapshot(previous => previous?.identity === identity && previous.area === area &&
         previous.prices.manila?.report === prices.manila?.report && previous.prices.local?.report === prices.local?.report &&
-        previous.prices.loading === prices.loading && previous.prices.city === prices.city &&
-        previous.prices.boundary === prices.boundary ? previous : { identity, area, prices });
+        previous.prices.loading === prices.loading ? previous : { identity, area, prices });
     };
     const schedule = () => {
       clearTimeout(timer);
@@ -118,14 +110,7 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
         city = area ? detectedCity(index, area) : index.cities.find(candidate => candidate.id === index.defaultCityId);
         cities = city ? [city] : [];
         publish();
-        const boundary = area && city && !mapCache.feature(city.id)
-          ? mapCache.loadBoundaries([city]).catch(() => { /* Local station coverage remains unconfirmed. */ })
-          : undefined;
-        try {
-          await mapCache.loadPrices(cities, refresh);
-        } finally {
-          await boundary;
-        }
+        await mapCache.loadPrices(cities, refresh);
         retryAt = 0;
       } catch (error) {
         retryAt = error instanceof MapRequestFailure ? error.retryAt : Date.now() + 60000;

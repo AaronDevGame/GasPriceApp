@@ -5,17 +5,13 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppIcon } from '@/components/app-icon';
 import { FuelAdviceCard } from '@/components/fuel-advice-card';
 import { stationBrand, StationLogo } from '@/components/station-brand';
 import { ThemedText } from '@/components/themed-text';
 import { adviceSummary, companyRollbacks, type AdviceFuel } from '@/fuel/advice';
 import { useFuelAdvice } from '@/fuel/use-fuel-advice';
 import { formatPrice, getFuelAdjustments, type FuelAdjustmentWeek } from '@/fuel/api';
-import { headerArea, headerPrice, useHeaderComparison, useHeaderPrices, type HeaderFuel } from '@/fuel/header-prices';
-import { companyKey } from '@/fuel/weekly-adjustment-estimate';
-import { cityStations } from '@/map/stations';
-import { stationCompanyLookup } from '@/map/station-prices';
+import { headerPrice, useHeaderComparison, useHeaderPrices, type HeaderFuel } from '@/fuel/header-prices';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { useAuth } from '@/auth/auth-provider';
 import { useTheme } from '@/hooks/use-theme';
@@ -24,38 +20,14 @@ import { reportDate } from '@/map/labels';
 function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onOpen: () => void; active: boolean; compact: boolean }) {
   const theme = useTheme();
   const { advice, loading, error } = useFuelAdvice(fuel, null, active);
-  const prices = useHeaderPrices();
-  const { city, boundary } = prices;
   const rollbacks = useMemo(() => companyRollbacks(advice), [advice]);
-  const brands = useMemo(() => {
-    const entries = rollbacks.map(rollback => stationBrand(rollback.company));
-    const local = new Set<string>();
-    if (city && boundary && entries.length) {
-      const names = new Map(entries.map(brand => [companyKey(brand.name), brand.name]));
-      if (names.has('TOTAL')) names.set('TOTALENERGIES', 'Total');
-      const match = stationCompanyLookup(names);
-      for (const station of cityStations(boundary, city.bbox)) {
-        const brand = match(station.name);
-        if (brand) local.add(brand);
-      }
-    }
-    return entries.map(brand => ({ ...brand, local: local.has(brand.name) }));
-  }, [city, boundary, rollbacks]);
   const reduceMotion = useReducedMotion();
   const rotationKey = JSON.stringify(rollbacks);
   const [slide, setSlide] = useState({ key: '', index: 0 });
   const index = slide.key === rotationKey ? slide.index : 0;
   const rollback = rollbacks[index];
-  const brand = brands[index];
-  const centered = !!brand && !brand.local;
-  const price = headerPrice(prices, fuel, !!rollback);
-  const area = price?.area ?? headerArea(prices.area);
-  const amount = price ? `${formatPrice(price.range)}/L` : null;
-  const priceLabel = price ? price.estimated ? `${price.area} estimate`
-    : `${price.area} · DOE${price.baselineDate ? ` ${reportDate(price.baselineDate)}` : ''}${price.outdated ? ' · Outdated' : ''}`
-    : [area, prices.loading ? 'Checking prices…' : 'Price unavailable'].filter(Boolean).join(' · ');
+  const brand = rollback ? stationBrand(rollback.company) : null;
   const [focused, setFocused] = useState(false);
-  const [priceWidth, setPriceWidth] = useState(0);
   const label = fuel === 'gasoline' ? 'Gasoline 91' : 'Diesel';
   const summary = adviceSummary(advice, loading, error);
   const changeColor = advice?.reason === 'forecast_only' ? theme.adviceWait
@@ -94,50 +66,24 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   }, [progress, rollbacks.length, rotates, rotationKey]);
   const notice = rollback ? `${rollback.effective ? 'Rollback since' : 'Effective'} ${reportDate(rollback.date)}`
     : advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
-  const narrow = compact && priceWidth > 0 && priceWidth < 118;
-  const headingStyle = compact ? [styles.compactHeadingText, narrow && styles.narrowText] : styles.headingText;
-  const displayAmount = compact ? amount?.replace('–₱', '–') : amount;
-  // Use the same tabular character allowance as the compact location summary.
-  const amountSize = compact && displayAmount && priceWidth > 0
-    ? Math.min(13, Math.floor(priceWidth / (displayAmount.length * 0.65)))
-    : 13;
-  const priceView = <View style={!compact && styles.desktopPrice}
-    onLayout={compact ? event => setPriceWidth(event.nativeEvent.layout.width) : undefined}>
-    {displayAmount && <ThemedText type="smallBold" numberOfLines={compact ? 1 : undefined} adjustsFontSizeToFit={compact}
-      style={[styles.amount, compact && { fontSize: amountSize, lineHeight: amountSize + 4 }]}>{displayAmount}</ThemedText>}
-    <View style={styles.priceCaption}>
-      {area && <AppIcon name="map-pin" color={theme.textSecondary} />}
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.priceLabel, !compact && styles.desktopPriceLabel, narrow && styles.narrowCaption]}>{priceLabel}</ThemedText>
-    </View>
-  </View>;
+  const headingStyle = compact ? styles.compactHeadingText : styles.headingText;
   return <Pressable accessibilityRole="button"
-    accessibilityLabel={[fuel === 'gasoline' ? 'Gasoline RON 91' : label, centered ? null : amount, centered ? null : priceLabel, brand?.name, change, notice].filter(Boolean).join('. ')}
+    accessibilityLabel={[fuel === 'gasoline' ? 'Gasoline RON 91' : label, brand?.name, change, notice].filter(Boolean).join('. ')}
     accessibilityHint="Opens Should I gas up with this fuel selected"
     onPress={onOpen} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ hovered, pressed }) => [styles.notice, compact && styles.compactNotice, { backgroundColor: theme.backgroundElement,
       borderColor: focused || hovered ? '#76B4FF' : theme.backgroundSelected }, pressed && { opacity: 0.75 }]}>
-    <View style={styles.noticeTop}>
-      <View style={styles.noticeMain}>
-        <View style={[styles.fuelHeading, compact ? styles.compactFuelHeading : styles.desktopFuelHeading,
-          centered && styles.centeredHeading]}>
-          <View style={styles.fuelTitle}>
-            <Image source={fuelNozzles[fuel]} style={[styles.nozzle, !compact && styles.desktopNozzle]} contentFit="contain"
-              tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
-            <ThemedText type="smallBold" style={headingStyle}>{label}</ThemedText>
-          </View>
-          {change && <Animated.View style={[styles.changeRow, rotates && changeAnimation]}>
-            {brand && <StationLogo {...brand} size={compact ? 18 : 24} />}
-            <ThemedText type="smallBold" style={[headingStyle, { color: rollback ? theme.advicePositive : changeColor }]}>{change}</ThemedText>
-          </Animated.View>}
-        </View>
-        {!compact && !centered && priceView}
-      </View>
-      <ThemedText themeColor="textSecondary" style={[!compact && styles.desktopChevron, centered && styles.centeredChevron]}>›</ThemedText>
+    <View style={styles.fuelTitle}>
+      <Image source={fuelNozzles[fuel]} style={[styles.nozzle, !compact && styles.desktopNozzle]} contentFit="contain"
+        tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
+      <ThemedText type="smallBold" style={[headingStyle, styles.centeredText]}>{label}</ThemedText>
     </View>
-    {compact && !centered && priceView}
-    <View style={[styles.noticeRow, centered && styles.centeredRow]}>
-      <ThemedText type="small" themeColor="textSecondary" style={[compact ? styles.compactStatus : styles.desktopStatus, narrow && styles.narrowText]}>{notice}</ThemedText>
-    </View>
+    {change && <Animated.View style={[styles.changeRow, rotates && changeAnimation]}>
+      {brand && <StationLogo {...brand} size={compact ? 18 : 24} />}
+      <ThemedText type="smallBold" style={[headingStyle, styles.centeredText, { color: rollback ? theme.advicePositive : changeColor }]}>{change}</ThemedText>
+    </Animated.View>}
+    <ThemedText type="small" themeColor="textSecondary" style={[compact ? styles.compactStatus : styles.desktopStatus, styles.centeredText]}>{notice}</ThemedText>
+    <ThemedText aria-hidden themeColor="textSecondary" style={[styles.chevron, compact && styles.compactChevron]}>›</ThemedText>
   </Pressable>;
 }
 
@@ -225,34 +171,20 @@ const styles = StyleSheet.create({
   notices: { flexGrow: 1, flexShrink: 1 },
   compactNotices: { flexDirection: 'row', gap: 8 },
   desktopNotices: { gap: 12 },
-  notice: { minWidth: 0, justifyContent: 'space-between', borderWidth: 1, borderRadius: 20,
-    paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
-  compactNotice: { flex: 1, paddingHorizontal: 8, paddingVertical: 8, justifyContent: 'flex-start', borderRadius: 13, gap: 3 },
-  noticeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  noticeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
-  noticeMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  fuelHeading: { gap: 2, minWidth: 0 },
-  fuelTitle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  centeredHeading: { flex: 1, alignItems: 'center' },
-  centeredChevron: { position: 'absolute', right: 0 },
-  centeredRow: { justifyContent: 'center' },
-  desktopFuelHeading: { flex: 1, alignItems: 'flex-start' },
-  compactFuelHeading: { flexShrink: 1, alignItems: 'flex-start' },
+  notice: { minWidth: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 20,
+    paddingHorizontal: 24, paddingVertical: 14, gap: 4 },
+  compactNotice: { flex: 1, paddingHorizontal: 17, paddingVertical: 8, borderRadius: 13, gap: 3 },
+  fuelTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  changeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  centeredText: { flexShrink: 1, textAlign: 'center' },
   nozzle: { width: 18, height: 18, flexShrink: 0 },
   desktopNozzle: { width: 22, height: 22 },
   headingText: { fontSize: 19, lineHeight: 24 },
   compactHeadingText: { fontSize: 12, lineHeight: 18 },
-  compactStatus: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
+  compactStatus: { fontSize: 12, lineHeight: 16 },
   desktopStatus: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  desktopChevron: { fontSize: 24, lineHeight: 24, fontWeight: '700' },
-  narrowText: { fontSize: 11, lineHeight: 15 },
-  narrowCaption: { fontSize: 10, lineHeight: 14 },
-  desktopPrice: { flex: 1.2, minWidth: 0 },
-  amount: { fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'] },
-  priceCaption: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
-  priceLabel: { flexShrink: 1, fontSize: 11, lineHeight: 15 },
-  desktopPriceLabel: { fontSize: 14, lineHeight: 19 },
+  chevron: { position: 'absolute', right: 14, top: 14, fontSize: 24, lineHeight: 24, fontWeight: '700' },
+  compactChevron: { right: 7, top: 8, fontSize: 15, lineHeight: 18 },
   priceDetails: { padding: 14, borderRadius: 12, borderWidth: 1, gap: 4 },
   overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.65)', padding: 16 },
   panel: { width: '100%', maxWidth: 960, maxHeight: '100%', flexShrink: 1, borderRadius: 20, overflow: 'hidden' },

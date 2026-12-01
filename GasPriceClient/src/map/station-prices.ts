@@ -33,27 +33,6 @@ export function stationCard(station: StationMarker, pricing: StationPricing) {
 
 export type StationCard = ReturnType<typeof stationCard>;
 
-export function stationCompanyLookup<T>(companies: ReadonlyMap<string, T>) {
-  return (stationName: string) => {
-    const exact = companies.get(companyKey(stationName));
-    const words: string[] = stationName.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
-    if (!exact && words.includes('GASUL')) return undefined;
-    const matches = new Set<typeof exact>();
-    if (!exact) {
-      // Match complete words within branch names, including brands written with or without spaces.
-      for (let start = 0; start < words.length; start++) {
-        let key = '';
-        for (let end = start; end < words.length; end++) {
-          key += words[end];
-          const company = companies.get(key);
-          if (company) matches.add(company);
-        }
-      }
-    }
-    return exact ?? (matches.size === 1 ? matches.values().next().value : undefined);
-  };
-}
-
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {
   const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();
   for (const price of prices) {
@@ -69,9 +48,23 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
     companies.set(key, company);
   }
 
-  const matchCompany = stationCompanyLookup(companies);
   const match = (stationName: string) => {
-    const company = matchCompany(stationName);
+    const exact = companies.get(companyKey(stationName));
+    const words: string[] = stationName.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+    if (!exact && words.includes('GASUL')) return undefined;
+    const matches = new Set<typeof exact>();
+    if (!exact) {
+      // Match complete words within branch names, including brands written with or without spaces.
+      for (let start = 0; start < words.length; start++) {
+        let key = '';
+        for (let end = start; end < words.length; end++) {
+          key += words[end];
+          const company = companies.get(key);
+          if (company) matches.add(company);
+        }
+      }
+    }
+    const company = exact ?? (matches.size === 1 ? matches.values().next().value : undefined);
     if (!company) return undefined;
     return { name: company.name, rows: companyFuelGrades.map(grade => {
       const range = company.grades.get(grade.value);
