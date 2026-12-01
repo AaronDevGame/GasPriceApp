@@ -20,9 +20,10 @@ announcements. No new table or migration is required. Neither headlines nor body
 text are parsed at request time. Existing news publishing and DOE imports remain
 the write paths; this endpoint does not publish or import anything.
 
-Without `oilCompany`, only news rows with a null company apply. With a company,
-matching DOE rows and matching or nationwide news rows apply. Company-specific
-announcements are never treated as nationwide. Amounts are signed PHP per liter:
+Without `oilCompany`, nationwide news and confirmed company announcements apply.
+Active nationwide confirmations take precedence on the selected date. Otherwise,
+the response retains the companies on each confirmed announcement. With a company,
+matching DOE rows and matching or nationwide news rows apply. Amounts are signed PHP per liter:
 negative for rollback, positive for increase, and zero for unchanged. A null DOE
 fuel amount is missing data, not a zero change. Different fuel types are evaluated
 independently.

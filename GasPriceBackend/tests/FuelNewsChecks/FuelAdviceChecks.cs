@@ -122,6 +122,19 @@ internal static class FuelAdviceChecks
         var json = JsonSerializer.Serialize(applied, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Check(JsonDocument.Parse(json).RootElement.GetProperty("status").GetString() == "gas_now", "Stable snake-case JSON enum");
         Check(RouteRegistry.Public.Any(r => r.Route == ApiRoutes.FuelAdvice && r.Method == "GET"), "Route registry");
+        var companyAnnouncements = new[]
+        {
+            rollback with { OilCompany = "Shell" },
+            rollback with { OilCompany = "Seaoil" }
+        };
+        var companyAdvice = FuelAdviceCalculator.Calculate("gasoline", null, effective.AddHours(-1), companyAnnouncements);
+        Check(companyAdvice.Reason == "rollback_upcoming" && companyAdvice.Evidence.Count == 2,
+            "Matching company announcements produce unfiltered advice with both companies retained");
+        var nationwideAdvice = FuelAdviceCalculator.Calculate("gasoline", null, effective.AddHours(-1),
+            [.. companyAnnouncements, rollback]);
+        Check(nationwideAdvice.Evidence.Count == 1 && nationwideAdvice.Evidence[0].OilCompany is null,
+            "Active nationwide confirmation takes precedence on the same date");
+
         var companyRollback = rollback with { OilCompany = "Fixture Company", NewsId = null, AdjustmentId = 1 };
         var current = FuelAdviceCalculator.CurrentAdjustments(effective, [companyRollback, forecast]);
         Check(current.Count == 1 && current[0].OilCompany == "Fixture Company" && current[0].MinChangePerLiter == -2,

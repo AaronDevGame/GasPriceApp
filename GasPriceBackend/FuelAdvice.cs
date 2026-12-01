@@ -45,7 +45,7 @@ public sealed class FuelAdviceService(AppDbContext db, TimeProvider clock)
             var article = JsonSerializer.Deserialize<FuelNewsContent>(item.ContentJson, FuelNewsValidation.Json)!;
             if (article.EffectiveDatePhilippines is not { } date || date < from || date > to) continue;
             foreach (var change in article.Adjustments.Where(c => c.Fuel == fuelType &&
-                         (c.OilCompany is null || (oilCompany is not null &&
+                         (c.OilCompany is null || (oilCompany is null ? article.Status == "confirmed" && c.Status == "confirmed" :
                           c.OilCompany.Equals(oilCompany, StringComparison.OrdinalIgnoreCase)))))
             {
                 // A confirmed row within a forecast article remains forecast evidence.
@@ -130,6 +130,8 @@ public static class FuelAdviceCalculator
             ?? groups.LastOrDefault();
         var rows = selected?.Where(e => e.ValidUntilUtc > now)
             .OrderBy(e => e.NewsId).ThenBy(e => e.AdjustmentId).ToArray() ?? [];
+        if (oilCompany is null && rows.Any(e => e.OilCompany is null))
+            rows = rows.Where(e => e.OilCompany is null).ToArray();
         var expiry = rows.Length == 0 ? (DateTime?)null : rows.Min(e => e.ValidUntilUtc);
         FuelAdviceResponse Result(FuelAdviceStatus status, string reason, string message, DateTime? until = null) =>
             new(fuelType, oilCompany, status, reason, message, now, until ?? expiry, rows, forecast);
@@ -143,7 +145,7 @@ public static class FuelAdviceCalculator
             rows.Select(e => e.MinChangePerLiter).Distinct().Count() != 1 ||
             rows.Where(e => e.EffectiveAtUtc.HasValue).Select(e => e.EffectiveAtUtc).Distinct().Count() > 1)
             return Result(FuelAdviceStatus.Unknown, "conflicting_adjustments",
-                "Confirmed sources disagree on the amount or effective time. Check the announcements.");
+                "Confirmed adjustments differ in amount or effective time. Check the announcements.");
 
         var effective = rows[0].EffectiveAtUtc!.Value;
         var upcoming = now < effective;

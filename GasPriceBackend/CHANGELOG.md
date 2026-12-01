@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Include company-level estimates in the map feed when confirmed adjustments provide enough coverage to estimate city prices.
 
 ### Fixed
+- Show confirmed company announcements in general fuel advice when the selected adjustment date has no active nationwide confirmation.
 - Accept published DOE weekly monitoring periods before their end date approaches. Preserve printed dates while rejecting reversed, unpaired, overlong periods and starts beyond tomorrow in Philippine time.
 
 ## [1.17.0] - 2026-11-27
