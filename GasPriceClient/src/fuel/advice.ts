@@ -1,4 +1,5 @@
 import { ApiError, send } from '@/auth/http';
+import { companyKey } from './weekly-adjustment-estimate';
 import type { FuelAdjustment } from './api';
 
 export type AdviceFuel = 'gasoline' | 'diesel' | 'kerosene';
@@ -109,6 +110,33 @@ export function adviceCurrentDecrease(advice: FuelAdvice) {
 function decreaseAmount(min: number, max: number) {
   const low = Math.abs(max).toFixed(2);
   return min === max ? `₱${low}/L` : `₱${low}–₱${Math.abs(min).toFixed(2)}/L`;
+}
+
+export function companyRollbacks(advice: FuelAdvice | null) {
+  if (!advice) return [];
+  const now = Date.parse(advice.evaluatedAtUtc);
+  const current = advice.currentAdjustments?.length ? advice.currentAdjustments
+    : advice.reason === 'rollback_effective' ? advice.evidence : [];
+  const rows = current.length ? current : advice.reason === 'rollback_upcoming' ? advice.evidence : [];
+  const companies = new Map<string, AdviceEvidence[]>();
+  for (const row of rows) {
+    if (!row.oilCompany || row.confirmationStatus !== 'confirmed' ||
+      !(Date.parse(row.validUntilUtc) > now)) continue;
+    const key = companyKey(row.oilCompany);
+    if (!key) continue;
+    const reports = companies.get(key) ?? [];
+    reports.push(row);
+    companies.set(key, reports);
+  }
+  return Array.from(companies.values()).flatMap(reports => {
+    const row = reports[0];
+    const { oilCompany, minChangePerLiter: min, maxChangePerLiter: max } = row;
+    if (!oilCompany || !Number.isFinite(min) || !Number.isFinite(max) || min > max || max >= 0 ||
+      reports.some(report => report.minChangePerLiter !== min || report.maxChangePerLiter !== max ||
+        report.effectiveDatePhilippines !== row.effectiveDatePhilippines)) return [];
+    return [{ company: oilCompany, amount: decreaseAmount(min, max),
+      date: row.effectiveDatePhilippines, effective: current.length > 0 }];
+  });
 }
 
 export function summarizeWeeklyAdjustments(rows: FuelAdjustment[], fuel: AdviceFuel) {

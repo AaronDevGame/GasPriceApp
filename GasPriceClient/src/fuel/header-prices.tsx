@@ -3,16 +3,19 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { mapCache, MapRequestFailure } from '@/map/cache';
-import type { City, CityPrices, GeographicIndex } from '@/map/types';
+import type { City, CityPrices, Feature, GeographicIndex } from '@/map/types';
 import { mapAreaForLocation } from './selection';
 import type { Area, DoePriceLocation, FeedItem } from './api';
 
 export type HeaderFuel = 'gasoline' | 'diesel';
 type CityReport = { city: City; report: CityPrices };
-type MapPrices = { local: CityReport | null; manila: CityReport | null; loading: boolean };
+type MapPrices = {
+  city: City | undefined; boundary: Feature | undefined;
+  local: CityReport | null; manila: CityReport | null; loading: boolean;
+};
 type PriceSnapshot = MapPrices & { area: Area | null; estimate: FeedItem | null };
 type Comparison = { fuel: HeaderFuel; location?: DoePriceLocation };
-const empty: PriceSnapshot = { local: null, manila: null, loading: false, area: null, estimate: null };
+const empty: PriceSnapshot = { city: undefined, boundary: undefined, local: null, manila: null, loading: false, area: null, estimate: null };
 
 const LocationContext = createContext<(area: Area | null, estimate?: FeedItem | null) => void>(() => {});
 const PricesContext = createContext(empty);
@@ -27,10 +30,14 @@ export function headerArea(area: Area | null) {
   return area?.city || area?.province || area?.region || null;
 }
 
-export function headerPrice(snapshot: PriceSnapshot, fuel: HeaderFuel) {
+export function headerPrice(snapshot: PriceSnapshot, fuel: HeaderFuel, reportedOnly = false) {
   const entry = snapshot.area ? snapshot.local : snapshot.manila;
-  const range = entry?.report[fuel];
+  const reportIsEstimated = entry?.report.priceKind === 'estimated';
+  const range = reportedOnly && reportIsEstimated
+    ? entry.report[fuel === 'gasoline' ? 'reportedGasoline' : 'reportedDiesel']
+    : entry?.report[fuel];
   if (!entry || !range) {
+    if (reportedOnly) return null;
     const estimate = snapshot.estimate;
     const localRange = estimate?.prices[fuel === 'gasoline' ? 'gasoline91' : 'diesel'];
     if (!estimate || !localRange || (localRange.minPrice === null && localRange.maxPrice === null)) return null;
@@ -40,9 +47,13 @@ export function headerPrice(snapshot: PriceSnapshot, fuel: HeaderFuel) {
       outdated: estimate.freshness !== 'current', baselineDate: null, localEstimate: true };
   }
   const { city, report } = entry;
+  // Estimated reports carry a fresh status for the estimate, even if the original range has aged.
+  const baselineIsOutdated = reportedOnly && reportIsEstimated && report.weekEnd
+    ? Date.parse(`${report.weekEnd}T00:00:00+08:00`) + 8 * 86400000 <= Date.now()
+    : report.isOutdated;
   return { range, area: entry === snapshot.manila ? 'Manila' : city.name,
     location: { city: city.name, province: city.regionId === '1300000000' ? 'Metro Manila' : city.groupName },
-    estimated: report.priceKind === 'estimated', outdated: report.isOutdated, localEstimate: false,
+    estimated: !reportedOnly && reportIsEstimated, outdated: baselineIsOutdated, localEstimate: false,
     baselineDate: report.monitoringEnd ?? report.weekEnd ?? (report.priceKind === 'estimated' ? null : report.asOf),
   };
 }
@@ -79,10 +90,11 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
     const publish = () => {
       if (!mounted || !visible) return;
       const report = read(city);
-      const prices = { manila: area ? null : report, local: area ? report : null, loading: running };
+      const prices = { city, boundary: area && city ? mapCache.feature(city.id) : undefined, manila: area ? null : report, local: area ? report : null, loading: running };
       setSnapshot(previous => previous?.identity === identity && previous.area === area &&
         previous.prices.manila?.report === prices.manila?.report && previous.prices.local?.report === prices.local?.report &&
-        previous.prices.loading === prices.loading ? previous : { identity, area, prices });
+        previous.prices.loading === prices.loading && previous.prices.city === prices.city &&
+        previous.prices.boundary === prices.boundary ? previous : { identity, area, prices });
     };
     const schedule = () => {
       clearTimeout(timer);
@@ -106,7 +118,14 @@ export function HeaderPricesProvider({ children }: { children: ReactNode }) {
         city = area ? detectedCity(index, area) : index.cities.find(candidate => candidate.id === index.defaultCityId);
         cities = city ? [city] : [];
         publish();
-        await mapCache.loadPrices(cities, refresh);
+        const boundary = area && city && !mapCache.feature(city.id)
+          ? mapCache.loadBoundaries([city]).catch(() => { /* Local station coverage remains unconfirmed. */ })
+          : undefined;
+        try {
+          await mapCache.loadPrices(cities, refresh);
+        } finally {
+          await boundary;
+        }
         retryAt = 0;
       } catch (error) {
         retryAt = error instanceof MapRequestFailure ? error.retryAt : Date.now() + 60000;

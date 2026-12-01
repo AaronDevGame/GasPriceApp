@@ -46,6 +46,7 @@ function harness() {
         if (name === '@/auth/http') return { ApiError, send: async url => { calls.push(url); return responder(url); } };
         if (name === '@/auth/foreground') return { isAppForeground: () => visible,
           subscribeToAppVisibility(fn) { visibility.add(fn); return () => visibility.delete(fn); } };
+        if (name === './weekly-adjustment-estimate') return load('weekly-adjustment-estimate');
         if (name === './advice') return load('advice');
         if (name === './advice-store') return load('advice-store');
         throw new Error('Unexpected import ' + name);
@@ -73,6 +74,21 @@ function harness() {
     advance(ms) { now += ms; }, fireTimer(delay) { const [id, timer] = [...timers.entries()].find(([, timer]) => delay === undefined || timer.delay === delay) ?? []; assert(timer, `Timer exists: ${delay}`); timers.delete(id); timer.fn(); },
     unmount() { cells.forEach(cell => cell?.cleanup?.()); cells.length = 0; },
   };
+}
+{
+  const { api } = harness();
+  const advice = fixture({ reason: 'forecast_only', evidence: [], evaluatedAtUtc: effective });
+  const active = { ...fixture().evidence[0], validUntilUtc: '2026-11-17T00:00:00Z' };
+  const shell = { ...active, oilCompany: 'Shell', minChangePerLiter: -2.4, maxChangePerLiter: -2.4 };
+  const total = { ...active, oilCompany: 'Total', minChangePerLiter: -3.9, maxChangePerLiter: -2.4 };
+  const current = [active, shell, { ...shell, oilCompany: 'SHELL' }, total,
+    { ...shell, oilCompany: 'Expired', validUntilUtc: effective },
+    { ...shell, oilCompany: 'Forecast', confirmationStatus: 'forecast' }];
+  assert.deepEqual(Array.from(api.companyRollbacks({ ...advice, currentAdjustments: current }),
+    row => [row.company, row.amount]), [['Shell', '₱2.40/L'], ['Total', '₱2.40–₱3.90/L']]);
+  assert.equal(api.companyRollbacks({ ...advice, currentAdjustments: [shell,
+    { ...shell, maxChangePerLiter: -1.6 }] }).length, 0);
+  assert.equal(api.companyRollbacks(fixture({ evidence: [shell] }))[0].effective, false);
 }
 const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 (async () => {

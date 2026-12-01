@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } fro
 import { ThemedText } from '@/components/themed-text';
 import { AppIcon } from '@/components/app-icon';
 import { useTheme } from '@/hooks/use-theme';
-import { adviceCurrentDecrease, adviceCurrentDecreaseContext, adviceHeadline, adviceImpact, adviceTime, forecastLabel,
+import { adviceCurrentDecrease, adviceCurrentDecreaseContext, adviceHeadline, adviceImpact, adviceTime, companyRollbacks, forecastLabel,
   summarizeWeeklyAdjustments, weeklyAdjustmentLabel, type AdviceFuel, type FuelAdvice } from '@/fuel/advice';
 import type { FuelAdjustmentWeek } from '@/fuel/api';
 import { changeLabel, newsDate, newsIdPattern } from '@/news/api';
@@ -34,6 +34,7 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
   const [showDetails, setShowDetails] = useState(initiallyShowDetails);
   const status = advice?.status ?? 'unknown';
   const forecast = advice?.forecast;
+  const rollbacks = companyRollbacks(advice);
   const accent = forecast || status === 'wait' ? theme.adviceWait
     : status === 'gas_now' ? theme.advicePositive : theme.textSecondary;
   const impact = advice ? adviceImpact(advice) : null;
@@ -95,7 +96,10 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
             Effective: {adviceTime(evidence)}{evidence.isEffectiveTimeDefaulted ? '\n6:00 AM PHT default used' : ''}
           </ThemedText>}
         </>}
-        {adjustmentCompanies.length > 0 && <ThemedText type="small" themeColor="textSecondary">
+        {rollbacks.map(({ company, amount, date }) => <ThemedText key={company} type="small" themeColor="textSecondary">
+          {company} announced a {amount} {fuelType} rollback effective {weekDate(date)}.
+        </ThemedText>)}
+        {rollbacks.length === 0 && adjustmentCompanies.length > 0 && <ThemedText type="small" themeColor="textSecondary">
           Confirmed for {adjustmentCompanies.join(', ')}
         </ThemedText>}
         {priceDetails}

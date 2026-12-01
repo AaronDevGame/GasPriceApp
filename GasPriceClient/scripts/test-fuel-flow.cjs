@@ -145,6 +145,11 @@ async function settle(h) {
   assert.equal(headerPrice({ ...header, local }, 'diesel').range.minPrice, 55);
   assert.equal(headerPrice({ ...header, local, estimate: null }, 'diesel'), null);
   assert.equal(headerPrice({ ...header, area: null, estimate: null }, 'diesel').area, 'Manila');
+  const estimated = { ...local, report: { ...local.report, priceKind: 'estimated', reportedGasoline: range(65) } };
+  const reported = headerPrice({ ...header, local: estimated }, 'gasoline', true);
+  assert.equal(reported.range.minPrice, 65);
+  assert.equal(reported.estimated, false);
+  assert.equal(headerPrice({ ...header, local: estimated }, 'diesel', true), null);
   assert.equal(granted.calls[0], 'check permission');
   assert.ok(!granted.calls.includes('permission'), 'Opening the screen checks permission without asking again');
   assert.equal(JSON.stringify(granted.states[7].value), JSON.stringify({ latitude: 10.3, longitude: 123.8 }), 'Expose the successful location fix to the map');

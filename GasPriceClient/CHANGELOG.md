@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Rotate confirmed company rollbacks on the fuel advice cards and show the last reported local DOE range when the brand has a mapped station in the area.
 - Match the website’s Company prices card to the light homepage theme and always show the lowest prices first.
 - Keep fuel news and the fuel area in one panel, with the fuel area and dashboard prices staying pinned as the news scrolls away.
 - Animate the fuel area's top corners when it pins to the top of the screen.

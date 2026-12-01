@@ -33,22 +33,8 @@ export function stationCard(station: StationMarker, pricing: StationPricing) {
 
 export type StationCard = ReturnType<typeof stationCard>;
 
-export function stationPriceLookup(prices: readonly CompanyPrice[]) {
-  const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();
-  for (const price of prices) {
-    if (!companyFuelGrades.some(grade => grade.value === price.fuelGrade)) continue;
-    const key = companyKey(price.oilCompany);
-    if (!key) continue;
-    const company = companies.get(key) ?? { name: price.oilCompany, grades: new Map() };
-    const previous = company.grades.get(price.fuelGrade);
-    company.grades.set(price.fuelGrade, previous ? {
-      ...price, minPricePerLiter: Math.min(previous.minPricePerLiter, price.minPricePerLiter),
-      maxPricePerLiter: Math.max(previous.maxPricePerLiter, price.maxPricePerLiter),
-    } : price);
-    companies.set(key, company);
-  }
-
-  const match = (stationName: string) => {
+export function stationCompanyLookup<T>(companies: ReadonlyMap<string, T>) {
+  return (stationName: string) => {
     const exact = companies.get(companyKey(stationName));
     const words: string[] = stationName.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
     if (!exact && words.includes('GASUL')) return undefined;
@@ -64,7 +50,28 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
         }
       }
     }
-    const company = exact ?? (matches.size === 1 ? matches.values().next().value : undefined);
+    return exact ?? (matches.size === 1 ? matches.values().next().value : undefined);
+  };
+}
+
+export function stationPriceLookup(prices: readonly CompanyPrice[]) {
+  const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();
+  for (const price of prices) {
+    if (!companyFuelGrades.some(grade => grade.value === price.fuelGrade)) continue;
+    const key = companyKey(price.oilCompany);
+    if (!key) continue;
+    const company = companies.get(key) ?? { name: price.oilCompany, grades: new Map() };
+    const previous = company.grades.get(price.fuelGrade);
+    company.grades.set(price.fuelGrade, previous ? {
+      ...price, minPricePerLiter: Math.min(previous.minPricePerLiter, price.minPricePerLiter),
+      maxPricePerLiter: Math.max(previous.maxPricePerLiter, price.maxPricePerLiter),
+    } : price);
+    companies.set(key, company);
+  }
+
+  const matchCompany = stationCompanyLookup(companies);
+  const match = (stationName: string) => {
+    const company = matchCompany(stationName);
     if (!company) return undefined;
     return { name: company.name, rows: companyFuelGrades.map(grade => {
       const range = company.grades.get(grade.value);

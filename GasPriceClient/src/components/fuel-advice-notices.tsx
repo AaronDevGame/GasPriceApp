@@ -1,17 +1,21 @@
 import { Image } from 'expo-image';
 import { Link, usePathname, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/app-icon';
 import { FuelAdviceCard } from '@/components/fuel-advice-card';
+import { stationBrand, StationLogo } from '@/components/station-brand';
 import { ThemedText } from '@/components/themed-text';
-import { adviceSummary, type AdviceFuel } from '@/fuel/advice';
+import { adviceSummary, companyRollbacks, type AdviceFuel } from '@/fuel/advice';
 import { useFuelAdvice } from '@/fuel/use-fuel-advice';
 import { formatPrice, getFuelAdjustments, type FuelAdjustmentWeek } from '@/fuel/api';
 import { headerArea, headerPrice, useHeaderComparison, useHeaderPrices, type HeaderFuel } from '@/fuel/header-prices';
+import { companyKey } from '@/fuel/weekly-adjustment-estimate';
+import { cityStations } from '@/map/stations';
+import { stationCompanyLookup } from '@/map/station-prices';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { useAuth } from '@/auth/auth-provider';
 import { useTheme } from '@/hooks/use-theme';
@@ -21,7 +25,30 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   const theme = useTheme();
   const { advice, loading, error } = useFuelAdvice(fuel, null, active);
   const prices = useHeaderPrices();
-  const price = headerPrice(prices, fuel);
+  const { city, boundary } = prices;
+  const rollbacks = useMemo(() => companyRollbacks(advice), [advice]);
+  const brands = useMemo(() => {
+    const entries = rollbacks.map(rollback => stationBrand(rollback.company));
+    const local = new Set<string>();
+    if (city && boundary && entries.length) {
+      const names = new Map(entries.map(brand => [companyKey(brand.name), brand.name]));
+      if (names.has('TOTAL')) names.set('TOTALENERGIES', 'Total');
+      const match = stationCompanyLookup(names);
+      for (const station of cityStations(boundary, city.bbox)) {
+        const brand = match(station.name);
+        if (brand) local.add(brand);
+      }
+    }
+    return entries.map(brand => ({ ...brand, local: local.has(brand.name) }));
+  }, [city, boundary, rollbacks]);
+  const reduceMotion = useReducedMotion();
+  const rotationKey = JSON.stringify(rollbacks);
+  const [slide, setSlide] = useState({ key: '', index: 0 });
+  const index = slide.key === rotationKey ? slide.index : 0;
+  const rollback = rollbacks[index];
+  const brand = brands[index];
+  const centered = !!brand && !brand.local;
+  const price = headerPrice(prices, fuel, !!rollback);
   const area = price?.area ?? headerArea(prices.area);
   const amount = price ? `${formatPrice(price.range)}/L` : null;
   const priceLabel = price ? price.estimated ? `${price.area} estimate`
@@ -34,25 +61,39 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   const changeColor = advice?.reason === 'forecast_only' ? theme.adviceWait
     : summary.direction === 'down' ? theme.advicePositive : summary.direction === 'up' ? theme.priceIncrease : theme.textSecondary;
   const arrow = summary.direction === 'down' ? '↓' : summary.direction === 'up' ? '↑' : summary.direction === 'flat' ? '↔' : '';
-  const change = summary.direction !== 'none' ? `${arrow} ${summary.amount}`.trim() : null;
-  const reduceMotion = useReducedMotion();
-  const entryOffset = summary.direction === 'down' ? -5 : summary.direction === 'up' ? 5 : 0;
-  const animateChange = active && !reduceMotion && entryOffset !== 0;
+  const change = rollback ? `↓ ${rollback.amount}`
+    : summary.direction !== 'none' ? `${arrow} ${summary.amount}`.trim() : null;
   const progress = useSharedValue(1);
   const changeAnimation = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: entryOffset * (1 - progress.value) }],
+    transform: [{ translateY: -4 * (1 - progress.value) }],
   }));
+  const rotates = active && !reduceMotion && rollbacks.length > 1;
   useEffect(() => {
-    if (!animateChange) return;
-    progress.set(0);
-    progress.set(withRepeat(withSequence(
-      withTiming(1, { duration: 240 }),
-      withDelay(15000, withTiming(0, { duration: 140 })),
-    ), -1));
-    return () => cancelAnimation(progress);
-  }, [animateChange, change, entryOffset, progress]);
-  const notice = advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
+    progress.set(1);
+    if (!rotates) return;
+    let advance: ReturnType<typeof setTimeout> | undefined;
+    let hold: ReturnType<typeof setTimeout>;
+    const nextSlide = () => {
+      hold = setTimeout(() => {
+        progress.set(withTiming(0, { duration: 180 }));
+        advance = setTimeout(() => {
+          setSlide(previous => ({ key: rotationKey,
+            index: ((previous.key === rotationKey ? previous.index : 0) + 1) % rollbacks.length }));
+          progress.set(withTiming(1, { duration: 220 }));
+          nextSlide();
+        }, 180);
+      }, 3500);
+    };
+    nextSlide();
+    return () => {
+      clearTimeout(hold);
+      clearTimeout(advance);
+      cancelAnimation(progress);
+    };
+  }, [progress, rollbacks.length, rotates, rotationKey]);
+  const notice = rollback ? `${rollback.effective ? 'Rollback since' : 'Effective'} ${reportDate(rollback.date)}`
+    : advice ? summary.updateStatus : loading ? 'Checking…' : error ? 'Tap to retry' : 'View advice';
   const narrow = compact && priceWidth > 0 && priceWidth < 118;
   const headingStyle = compact ? [styles.compactHeadingText, narrow && styles.narrowText] : styles.headingText;
   const displayAmount = compact ? amount?.replace('–₱', '–') : amount;
@@ -70,29 +111,31 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
     </View>
   </View>;
   return <Pressable accessibilityRole="button"
-    accessibilityLabel={[fuel === 'gasoline' ? 'Gasoline RON 91' : label, amount, priceLabel, change, notice].filter(Boolean).join('. ')}
+    accessibilityLabel={[fuel === 'gasoline' ? 'Gasoline RON 91' : label, centered ? null : amount, centered ? null : priceLabel, brand?.name, change, notice].filter(Boolean).join('. ')}
     accessibilityHint="Opens Should I gas up with this fuel selected"
     onPress={onOpen} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
     style={({ hovered, pressed }) => [styles.notice, compact && styles.compactNotice, { backgroundColor: theme.backgroundElement,
       borderColor: focused || hovered ? '#76B4FF' : theme.backgroundSelected }, pressed && { opacity: 0.75 }]}>
     <View style={styles.noticeTop}>
       <View style={styles.noticeMain}>
-        <View style={[styles.fuelHeading, compact ? styles.compactFuelHeading : styles.desktopFuelHeading]}>
-          <Image source={fuelNozzles[fuel]} style={[styles.nozzle, !compact && styles.desktopNozzle]} contentFit="contain"
-            tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
-          <View style={[styles.fuelText, compact && styles.compactFuelText]}>
+        <View style={[styles.fuelHeading, compact ? styles.compactFuelHeading : styles.desktopFuelHeading,
+          centered && styles.centeredHeading]}>
+          <View style={styles.fuelTitle}>
+            <Image source={fuelNozzles[fuel]} style={[styles.nozzle, !compact && styles.desktopNozzle]} contentFit="contain"
+              tintColor={fuel === 'gasoline' ? '#64D99B' : '#F2CB45'} accessible={false} />
             <ThemedText type="smallBold" style={headingStyle}>{label}</ThemedText>
-            {change && <Animated.View style={animateChange ? changeAnimation : undefined}>
-              <ThemedText type="smallBold" style={[headingStyle, { color: changeColor }]}>{change}</ThemedText>
-            </Animated.View>}
           </View>
+          {change && <Animated.View style={[styles.changeRow, rotates && changeAnimation]}>
+            {brand && <StationLogo {...brand} size={compact ? 18 : 24} />}
+            <ThemedText type="smallBold" style={[headingStyle, { color: rollback ? theme.advicePositive : changeColor }]}>{change}</ThemedText>
+          </Animated.View>}
         </View>
-        {!compact && priceView}
+        {!compact && !centered && priceView}
       </View>
-      <ThemedText themeColor="textSecondary" style={!compact && styles.desktopChevron}>›</ThemedText>
+      <ThemedText themeColor="textSecondary" style={[!compact && styles.desktopChevron, centered && styles.centeredChevron]}>›</ThemedText>
     </View>
-    {compact && priceView}
-    <View style={styles.noticeRow}>
+    {compact && !centered && priceView}
+    <View style={[styles.noticeRow, centered && styles.centeredRow]}>
       <ThemedText type="small" themeColor="textSecondary" style={[compact ? styles.compactStatus : styles.desktopStatus, narrow && styles.narrowText]}>{notice}</ThemedText>
     </View>
   </Pressable>;
@@ -106,7 +149,7 @@ function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClos
   const [fuel, setFuel] = useState<AdviceFuel>(initialFuel);
   const advice = useFuelAdvice(fuel, null);
   const prices = useHeaderPrices();
-  const price = fuel === 'kerosene' ? null : headerPrice(prices, fuel);
+  const price = fuel === 'kerosene' ? null : headerPrice(prices, fuel, companyRollbacks(advice.advice).length > 0);
   const { session } = useAuth();
   const authenticated = session?.state === 'authenticated';
   const [week, setWeek] = useState<FuelAdjustmentWeek | null>();
@@ -188,11 +231,14 @@ const styles = StyleSheet.create({
   noticeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   noticeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
   noticeMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  fuelHeading: { flexDirection: 'row', gap: 4, minWidth: 0 },
+  fuelHeading: { gap: 2, minWidth: 0 },
+  fuelTitle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  centeredHeading: { flex: 1, alignItems: 'center' },
+  centeredChevron: { position: 'absolute', right: 0 },
+  centeredRow: { justifyContent: 'center' },
   desktopFuelHeading: { flex: 1, alignItems: 'flex-start' },
-  compactFuelHeading: { flexShrink: 1, alignItems: 'center' },
-  fuelText: { flexShrink: 1, alignItems: 'flex-start' },
-  compactFuelText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 },
+  compactFuelHeading: { flexShrink: 1, alignItems: 'flex-start' },
   nozzle: { width: 18, height: 18, flexShrink: 0 },
   desktopNozzle: { width: 22, height: 22 },
   headingText: { fontSize: 19, lineHeight: 24 },
