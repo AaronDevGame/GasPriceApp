@@ -5,7 +5,7 @@ import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -37,6 +37,7 @@ import { nearestStationsByCompany, type StationPriceSource } from '@/map/station
 import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
+const fuelAreaRadius = 18;
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
@@ -121,6 +122,7 @@ export default function FuelPricesScreen() {
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
+  const [areaAnchored, setAreaAnchored] = useState(false);
   const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
@@ -382,11 +384,12 @@ export default function FuelPricesScreen() {
     const origin = userPoint && containsFeature(cityBoundary, userPoint) ? userPoint : selectedCity.labelPoint;
     return nearestStationsByCompany(cityStations(cityBoundary, selectedCity.bbox), stationPrices, origin);
   }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
-  const updateMapShortcut = useCallback(() => {
+  const updateStickyHeader = useCallback(() => {
+    setAreaAnchored(topHeight > 0 && scrollOffset.current >= topHeight);
     const layout = mapLayout.current;
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
   }, [topHeight]);
-  useEffect(updateMapShortcut, [updateMapShortcut]);
+  useEffect(updateStickyHeader, [updateStickyHeader]);
   const focusStation = (station: StationMarker) => {
     if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
     const layout = mapLayout.current;
@@ -402,6 +405,11 @@ export default function FuelPricesScreen() {
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
   const hasNews = news.items.length > 0;
+  const areaRadius = useDerivedValue(() => withTiming(areaAnchored ? fuelAreaRadius : 0, { duration: 160 }));
+  const areaCorners = useAnimatedStyle(() => {
+    const radius = hasNews ? areaRadius.get() : fuelAreaRadius;
+    return { borderTopLeftRadius: radius, borderTopRightRadius: radius };
+  });
   const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
@@ -409,7 +417,7 @@ export default function FuelPricesScreen() {
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
-          updateMapShortcut();
+          updateStickyHeader();
         }}
         scrollEventThrottle={16}
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
@@ -451,7 +459,7 @@ export default function FuelPricesScreen() {
         <View style={[styles.dashboardWidth, styles.stickyBar, !hasNews && styles.dashboardTopSpacing, gutters,
           { backgroundColor: web ? WebHeaderBackground : theme.background }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <View style={[styles.priceGroup, hasNews && styles.joinedAreaPanel, priceGroupColors]}>
+          <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel, priceGroupColors, areaCorners]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
@@ -475,7 +483,7 @@ export default function FuelPricesScreen() {
                 {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
               </Pressable>}
             </View>
-          </View>
+          </Animated.View>
           {summary && <View style={styles.stickyPrices}>
             <DashboardFuelCards key={reportKey} prices={summary.prices} wide={wide} animate={!!manual} />
           </View>}
@@ -492,7 +500,7 @@ export default function FuelPricesScreen() {
             <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>No map price ranges are available for this area.</ThemedText>}
           <View onLayout={event => {
             mapLayout.current = event.nativeEvent.layout;
-            updateMapShortcut();
+            updateStickyHeader();
           }}>
             <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
               userLocation={deviceLocation} stationPriceSource={stationPriceSource}
@@ -655,9 +663,9 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  priceGroup: { padding: 10, borderWidth: 1, borderRadius: 18 },
+  priceGroup: { padding: 10, borderWidth: 1, borderRadius: fuelAreaRadius },
   newsPanel: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 0 },
-  joinedAreaPanel: { borderTopWidth: 0, borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  joinedAreaPanel: { borderTopWidth: 0 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
