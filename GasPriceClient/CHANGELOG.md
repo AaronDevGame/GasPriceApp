@@ -22,7 +22,7 @@
 - Keep fuel news and the fuel area in one panel, with the fuel area and dashboard prices staying pinned as the news scrolls away.
 - Keep all three fuel prices in one mobile row and fit the cream displays closely around the digits.
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
-- Match the desktop navigation tabs to the Fuel map’s translucent pill and orange selection underline.
+- Use a translucent pill for website navigation and a solid orange fill for the selected tab.
 - Give the mobile website a bottom capsule with stacked icons and labels in the desktop navigation colors.
 - Show two decimal places and faint inactive segments on the dashboard LCD, with whole-digit slots sized to each price.
 - Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with inline red LCD digits on cream displays.

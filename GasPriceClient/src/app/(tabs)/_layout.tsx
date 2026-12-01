@@ -5,7 +5,7 @@ import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText } from '@/constants/theme';
+import { FuelAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -18,7 +18,10 @@ const destinations = [
 function WebNavLink({ selected, compact, ...props }: Omit<PressableProps, 'style'> & { selected: boolean; compact: boolean }) {
   // Keep the style callback inside Pressable: Link's asChild slot merges styles as objects.
   return <Pressable {...props}
-    style={({ hovered, pressed }) => [pill.item, compact && styles.mobileTab, (selected || hovered || pressed) && pill.webItemActive]} />;
+    style={({ hovered, pressed }) => [
+      pill.item, compact && styles.mobileTab,
+      selected ? styles.selectedTab : (hovered || pressed) && pill.webItemActive,
+    ]} />;
 }
 
 export default function TabLayout() {
@@ -43,7 +46,7 @@ export default function TabLayout() {
       ]}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
         const selected = state.routes[state.index].name === item.name;
-        const color = selected ? WebHeaderAccent : WebHeaderMutedText;
+        const color = selected ? WebHeaderText : WebHeaderMutedText;
         return <Link key={item.name} href={item.href} asChild>
           <WebNavLink compact={!desktop} selected={selected} accessibilityRole="link" aria-current={selected ? 'page' : undefined} onPress={event => {
             if (!route) return;
@@ -52,7 +55,6 @@ export default function TabLayout() {
           }}>
             {!desktop && <AppIcon name={item.icon} color={color} />}
             <ThemedText type="smallBold" style={desktop ? pill.webLabel : [styles.mobileLabel, { color }]}>{item.title}</ThemedText>
-            {desktop && selected && <View style={[pill.indicator, pill.webIndicator]} />}
           </WebNavLink>
         </Link>;
       })}</View>
@@ -76,5 +78,6 @@ const styles = StyleSheet.create({
   mobileNavInner: { width: '100%', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6 },
   mobileCapsule: { width: '100%', maxWidth: 408, padding: 4 },
   mobileTab: { flex: 1, minHeight: 52, paddingHorizontal: 2, gap: 2 },
+  selectedTab: { backgroundColor: FuelAccent },
   mobileLabel: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
 });
