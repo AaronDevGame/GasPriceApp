@@ -3,8 +3,9 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type Pressa
 
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
+import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebHeaderBackground } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -17,7 +18,7 @@ const destinations = [
 function DesktopNavLink({ selected, ...props }: Omit<PressableProps, 'style'> & { selected: boolean }) {
   // Keep the style callback inside Pressable: Link's asChild slot merges styles as objects.
   return <Pressable {...props}
-    style={({ hovered, pressed }) => [styles.navLink, (selected || hovered || pressed) && styles.navLinkActive]} />;
+    style={({ hovered, pressed }) => [pill.item, (selected || hovered || pressed) && pill.webItemActive]} />;
 }
 
 export default function TabLayout() {
@@ -36,7 +37,7 @@ export default function TabLayout() {
   }} tabBar={desktop ? ({ state, navigation }) => <View style={styles.nav}>
     <View style={styles.navInner}>
       <View style={styles.brand}><GasUpBrand /></View>
-      <View style={styles.links}>{destinations.map(item => {
+      <View style={[pill.frame, pill.webFrame, pill.items]}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
         const selected = state.routes[state.index].name === item.name;
         return <Link key={item.name} href={item.href} asChild>
@@ -45,7 +46,8 @@ export default function TabLayout() {
             const emitted = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
-            <ThemedText type="smallBold" style={[styles.navLabel, selected && styles.activeText]}>{item.title}</ThemedText>
+            <ThemedText type="smallBold" style={pill.webLabel}>{item.title}</ThemedText>
+            {selected && <View style={[pill.indicator, pill.webIndicator]} />}
           </DesktopNavLink>
         </Link>;
       })}</View>
@@ -66,8 +68,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, paddingVertical: 12,
   },
   brand: { position: 'absolute', left: 24 },
-  links: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: '#DFE6EE' },
-  navLink: { justifyContent: 'center', minHeight: 40, paddingHorizontal: 12, borderRadius: 10 },
-  navLabel: { fontSize: 13, lineHeight: 18, color: WebHeaderMutedText },
-  navLinkActive: { backgroundColor: '#F7F9FC' }, activeText: { color: WebHeaderText },
 });
