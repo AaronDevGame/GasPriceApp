@@ -3,7 +3,6 @@
 ## [Unreleased]
 
 ### Added
-- Add a glass reflection to the fuel LCDs that shifts with scrolling and stays fixed with reduced motion.
 - Add Waze and Apple Maps navigation links to station details. Apple Maps is available on iOS.
 - Add an optional Traffic toggle that shows current congestion on nearby roads where Google Maps has coverage.
 - Show increases, decreases and unchanged prices in the DOE company price table when the previous week has matching data.
@@ -19,6 +18,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Use three whole-digit slots and two decimal places on the dashboard LCD, with faint inactive segments behind the prices and dash.
 - Show Gasoline 91 and Diesel on the dashboard’s charcoal LCD with orange digits.
 - Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.
 - Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.

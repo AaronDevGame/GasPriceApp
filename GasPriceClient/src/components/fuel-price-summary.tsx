@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useFonts } from 'expo-font';
 import { Image } from 'expo-image';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
+import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, FuelAccent } from '@/constants/theme';
@@ -20,15 +20,14 @@ const dashboardFuels = [gasoline91, diesel] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
 
-export function PriceGrid({ prices, compactBar = false, areaKey, animate = false, reflectionOffset }: {
+export function PriceGrid({ prices, compactBar = false, areaKey, animate = false }: {
   prices: GridPrices;
   compactBar?: boolean;
   areaKey?: string;
   animate?: boolean;
-  reflectionOffset?: SharedValue<number>;
 }) {
   return compactBar
-    ? <DispenserGrid prices={prices} areaKey={areaKey} animate={animate} reflectionOffset={reflectionOffset} />
+    ? <DispenserGrid prices={prices} areaKey={areaKey} animate={animate} />
     : <HistoryGrid prices={prices} />;
 }
 
@@ -65,82 +64,42 @@ const backlight = require('../../assets/images/fuel-lcd-backlight-worn.png');
 const panelInset = 5;
 const railGap = 5;
 const glassInset = 7;
-const dashAdvance = 0.82;
 const countDuration = 900;
 
-const reflectionGradient = 'linear-gradient(180deg, transparent 29%, rgba(77, 81, 85, 0.06) 38%, rgba(255, 255, 255, 0.20) 43%, rgba(255, 255, 255, 0.09) 52%, transparent 65%)';
-
-function LcdGlass({ width, offset }: { width: number; offset?: SharedValue<number> }) {
-  const reflection = useAnimatedStyle(() => {
-    const scroll = Math.max(0, offset?.value ?? 0);
-    // The reflection moves fastest near the top and settles into a shallow angle further down.
-    const progress = scroll / (scroll + 220);
-    return {
-      transform: [
-        { translateX: width * (progress - 0.5) * 0.34 },
-        { translateY: -4 + 20 * progress },
-        { rotate: `${-14 + progress * 22}deg` },
-      ],
-    };
-  });
-  return <View aria-hidden style={styles.lcdGlass}>
-    <Animated.View style={[styles.lcdReflection, reflection]} />
-    <View style={styles.lcdGlassEdge} />
-  </View>;
+function fieldAdvance(mask: string, fontLoaded: boolean) {
+  // The LCD font uses a full digit cell for the hyphen and a narrower decimal point.
+  const decimal = mask.includes('.');
+  return fontLoaded ? (mask.length - Number(decimal)) * 0.53 + (decimal ? 0.22 : 0) : mask.length * 0.64;
 }
 
-function LcdSymbol({ symbol, size, fontLoaded }: { symbol: string; size: number; fontLoaded: boolean }) {
-  return <ThemedText allowFontScaling={false} style={[styles.lcdSymbol, fontLoaded && styles.lcdSegmentFont, {
-    width: size * dashAdvance, fontSize: fontLoaded ? size : size * 0.75, lineHeight: size + 2,
-  }]}>{symbol}</ThemedText>;
-}
-
-function numberAdvance(amount: string, fontLoaded: boolean) {
-  if (!amount) return 0;
-  // The custom font reserves 530 units for digits and 220 for the decimal point.
-  return fontLoaded ? (amount.length - 1) * 0.53 + 0.22 : amount.length * 0.64;
-}
-
-function LcdNumber({ value, target, size, fontLoaded }: {
-  value: number; target: string; size: number; fontLoaded: boolean;
+function LcdField({ text, mask, size, fontLoaded }: {
+  text: string; mask: string; size: number; fontLoaded: boolean;
 }) {
-  const numberStyle = [styles.lcdNumber,
-    fontLoaded && styles.lcdSegmentFont,
-    { width: Math.ceil(numberAdvance(target, fontLoaded) * size), fontSize: size, lineHeight: size + 2 },
-  ];
+  const fieldStyle = [styles.lcdField, fontLoaded && styles.lcdSegmentFont, {
+    width: Math.ceil(fieldAdvance(mask, fontLoaded) * size), fontSize: size, lineHeight: size + 2,
+  }];
   return <View>
     {fontLoaded && <ThemedText aria-hidden selectable={false} allowFontScaling={false}
-      style={[numberStyle, styles.lcdInactive]}>{target.replace(/\d/g, '8')}</ThemedText>}
-    <ThemedText type="code" allowFontScaling={false} style={numberStyle}>{value.toFixed(2)}</ThemedText>
+      style={[fieldStyle, styles.lcdInactive]}>{mask}</ThemedText>}
+    <ThemedText type="code" allowFontScaling={false} style={fieldStyle}>{text}</ThemedText>
   </View>;
 }
 
-function DispenserGrid({ prices, areaKey, animate, reflectionOffset }: {
-  prices: GridPrices; areaKey?: string; animate: boolean; reflectionOffset?: SharedValue<number>;
+function DispenserGrid({ prices, areaKey, animate }: {
+  prices: GridPrices; areaKey?: string; animate: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [fontLoaded] = useFonts(lcdFonts);
-  const initialReduceMotion = useReducedMotion();
-  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); },
-      () => { /* Keep the startup preference if the accessibility query fails. */ });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => { active = false; subscription?.remove(); };
-  }, []);
   return <View style={styles.barPrices} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded}
-      reflectionOffset={reduceMotion ? undefined : reflectionOffset} />
+    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded} />
   </View>;
 }
 
-function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }: {
+function DispenserCards({ prices, animate, width, fontLoaded }: {
   prices: GridPrices;
   animate: boolean;
   width: number;
   fontLoaded: boolean;
-  reflectionOffset?: SharedValue<number>;
 }) {
   const { fontScale } = useWindowDimensions();
   const initialReduceMotion = useReducedMotion();
@@ -149,7 +108,7 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
     const range = prices[fuel.key];
     const low = range?.minPrice ?? range?.maxPrice ?? null;
     const high = range?.minPrice != null && range.maxPrice !== range.minPrice ? range.maxPrice : null;
-    return { ...fuel, range, low, high, lowText: low?.toFixed(2) ?? '', highText: high?.toFixed(2) ?? '' };
+    return { ...fuel, range, low, high };
   });
   const hasPrices = cards.some(({ low }) => low !== null);
 
@@ -185,8 +144,14 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
     };
   }, [animate, hasPrices, initialReduceMotion]);
 
-  const rowWidth = Math.max(...cards.map(({ lowText, highText }) =>
-    numberAdvance(lowText, fontLoaded) + (highText ? dashAdvance + numberAdvance(highText, fontLoaded) : 0)));
+  const wholeDigits = Math.max(3, ...cards.flatMap(({ low, high }) =>
+    [low, high].map(value => value?.toFixed(2).split('.')[0].length ?? 0)));
+  const amountMask = `${'8'.repeat(wholeDigits)}.88`;
+  const amountAdvance = fieldAdvance(amountMask, fontLoaded);
+  const separatorMask = '8';
+  const rowWidth = cards.some(({ high }) => high !== null)
+    ? 2 * amountAdvance + fieldAdvance(separatorMask, fontLoaded)
+    : amountAdvance;
   const scale = Math.max(1, Math.min(fontScale, 1.6));
   const compact = width < 355;
   const railWidth = (compact ? 92 : 110) * scale;
@@ -207,21 +172,20 @@ function DispenserCards({ prices, animate, width, fontLoaded, reflectionOffset }
     </View>
     <View style={styles.lcd}>
       <Image source={backlight} contentFit="fill" accessible={false} style={styles.lcdTexture} />
-      {cards.map(({ key, label, range, low, high, lowText, highText }) => {
+      {cards.map(({ key, label, range, low, high }) => {
         const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
         return <View key={key} accessible accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}
           style={[styles.lcdRow, { height: rowHeight }]}>
           <View aria-hidden style={styles.digits}>
-            {low === null ? <LcdSymbol symbol="—" size={digitSize} fontLoaded={fontLoaded} /> :
-              <LcdNumber value={low * fraction} target={lowText} size={digitSize} fontLoaded={fontLoaded} />}
+            {low === null ? <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} /> :
+              <LcdField text={(low * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />}
             {high !== null && <>
-              <LcdSymbol symbol="–" size={digitSize} fontLoaded={fontLoaded} />
-              <LcdNumber value={high * fraction} target={highText} size={digitSize} fontLoaded={fontLoaded} />
+              <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} />
+              <LcdField text={(high * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>
         </View>;
       })}
-      <LcdGlass width={Math.max(0, glassWidth)} offset={reflectionOffset} />
     </View>
   </>;
 }
@@ -260,14 +224,9 @@ const styles = StyleSheet.create({
   lcd: { flex: 1, minWidth: 0, justifyContent: 'center', overflow: 'hidden', backgroundColor: palette.background,
     borderRadius: 5, borderColor: palette.backgroundSelected, borderWidth: 1, paddingHorizontal: glassInset },
   lcdTexture: { ...StyleSheet.absoluteFill, opacity: 0.06 },
-  lcdGlass: { ...StyleSheet.absoluteFill, overflow: 'hidden', pointerEvents: 'none' },
-  lcdReflection: { position: 'absolute', width: '170%', height: '170%', left: '-35%', top: '-35%',
-    ...(Platform.OS === 'web' ? { backgroundImage: reflectionGradient } : { experimental_backgroundImage: reflectionGradient }) },
-  lcdGlassEdge: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255, 255, 255, 0.12)' },
   lcdRow: { justifyContent: 'center', alignItems: 'flex-end' },
   digits: { flexDirection: 'row', alignItems: 'center' },
-  lcdSymbol: { color: FuelAccent, fontWeight: '700', textAlign: 'center' },
-  lcdNumber: { color: FuelAccent, fontWeight: '700', textAlign: 'right' },
+  lcdField: { color: FuelAccent, fontWeight: '700', textAlign: 'right' },
   lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400', includeFontPadding: false },
   lcdInactive: { position: 'absolute', top: 0, left: 0, opacity: 0.12 },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
