@@ -472,7 +472,7 @@ export default function FuelPricesScreen() {
                   </Pressable>}
                 </View>
               </View>
-              {summary && <View style={[styles.priceFrame, wide && styles.widePriceFrame]}>
+              {summary && <View style={[styles.priceFrame, wide && styles.widePriceFrame, { borderColor: theme.backgroundSelected }]}>
                 <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual}
                   reflectionOffset={reflectionOffset} />
               </View>}
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
-  priceFrame: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
+  priceFrame: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   widePriceFrame: { width: 407, minWidth: 0 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },

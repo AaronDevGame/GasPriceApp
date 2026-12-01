@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts } from '@/constants/theme';
+import { Fonts, FuelAccent } from '@/constants/theme';
 import { newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 
 export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   webDate: { fontFamily: Fonts.mono, lineHeight: 16 },
   mobileDate: { maxWidth: '40%' },
   strip: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', minHeight: 44, borderRadius: 10,
-    backgroundColor: '#FF8A3D', overflow: 'hidden' },
+    backgroundColor: FuelAccent, overflow: 'hidden' },
   label: { justifyContent: 'center', borderRightWidth: 1, borderColor: 'rgba(36, 23, 14, 0.24)' },
   compactLabel: { alignItems: 'center', paddingHorizontal: 10 },
   regularLabel: { paddingLeft: 10, paddingRight: 14 },

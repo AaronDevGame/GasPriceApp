@@ -20,6 +20,7 @@ export const Colors = { light: palette, dark: palette } as const;
 export const WebHeaderBackground = '#EBEFF4';
 export const WebHeaderText = '#1B345A';
 export const WebHeaderMutedText = '#526380';
+export const FuelAccent = '#FF8A3D';
 export const WebHeaderAccent = '#AF410B';
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
