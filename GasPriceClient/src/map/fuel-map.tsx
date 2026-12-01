@@ -7,7 +7,7 @@ import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { FuelAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { MapController } from './controller';
 import { mapCache } from './cache';
@@ -29,8 +29,6 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
-const searchOrange = '#FF8A3D';
-const searchInk = '#572500';
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -336,63 +334,60 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
   const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
-  const searchForeground = compactLevelButtons ? (web ? WebHeaderAccent : searchOrange) : searchInk;
-  // Leave room for a scaled label above the active level indicator.
+  // Keep room for scaled geographic labels.
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
   const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
+    accessibilityLabel={citySearchOpen ? 'Close city or province search' : citySearchButton.accessibilityLabel}
     aria-expanded={citySearchOpen}
-    style={({ pressed, hovered }) => [styles.citySearchButton, levelButtonSize,
-      compactLevelButtons && styles.compactCitySearchButton,
-      (pressed || hovered) && (compactLevelButtons ? styles.compactSearchHover : styles.searchHover),
+    style={({ pressed, hovered }) => [pill.item, styles.citySearchButton, levelButtonSize,
+      (pressed || hovered) && (web ? pill.webItemActive : styles.levelButtonHover),
       citySearchButton.disabled && styles.levelButtonDisabled]}>
-    <AppIcon name="search" color={searchForeground} />
-    {!compactLevelButtons && <ThemedText type="smallBold" numberOfLines={1}
-      style={{ color: searchForeground }}>Search</ThemedText>}
+    <AppIcon name="search" color={web ? WebHeaderText : FuelAccent} />
   </Pressable>;
   return <View style={styles.wrapper}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
-        <View style={styles.titleRow}>
-          <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
-          {!wide && searchButton}
-        </View>
+        <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
         {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
           onPress={centerOnMetroManila}>
           <ThemedText type="smallBold" style={styles.metroButtonText}>Center on Metro Manila</ThemedText>
         </Pressable>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
-        {citySearchOpen ? citySearchInput : <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
-          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, wide && styles.wideLevelScroller]}
-          contentContainerStyle={[pill.items, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
-          accessibilityLabel="Map geographic levels">
-          {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
-            accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
-            aria-pressed={!!snapshot.viewport && level === item.level}
-            accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
-            disabled={!snapshot.index || !snapshot.viewport}
-            onPress={() => {
-              if (!snapshot.index || !snapshot.viewport) return;
-              openStation(null);
-              setZoomCommand({ location: locationFocus, focus: {
-                zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
-                ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
-              } });
-            }}
-            style={({ hovered, pressed }) => [pill.item, levelButtonSize, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
-              (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover),
-              !!snapshot.viewport && level === item.level && (web ? pill.webItemActive : styles.levelButtonSelected),
-              !snapshot.viewport && styles.levelButtonDisabled]}>
-            <ThemedText type="smallBold" numberOfLines={1}
-              style={[compactLevelButtons && styles.compactLevelButtonText, web && pill.webLabel,
-                !web && !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
-              {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
-            </ThemedText>
-            {!!snapshot.viewport && level === item.level && <View style={[pill.indicator, web ? pill.webIndicator : styles.nativeLevelIndicator]} />}
-          </Pressable>)}
-        </ScrollView>}
-        {(wide || citySearchOpen) && searchButton}
+        {citySearchOpen ? <>{citySearchInput}{searchButton}</> : <View
+          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill]}>
+          <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
+            style={wide && styles.wideLevelScroller}
+            contentContainerStyle={[pill.items, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
+            accessibilityLabel="Map geographic levels">
+            {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
+              accessibilityLabel={`Show ${item.label.toLowerCase()}`} accessibilityHint={`Zoom the map to ${levelNames[item.level].toLowerCase()} level.`}
+              aria-pressed={!!snapshot.viewport && level === item.level}
+              accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
+              disabled={!snapshot.index || !snapshot.viewport}
+              onPress={() => {
+                if (!snapshot.index || !snapshot.viewport) return;
+                openStation(null);
+                setZoomCommand({ location: locationFocus, focus: {
+                  zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
+                  ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
+                } });
+              }}
+              style={({ hovered, pressed }) => [pill.item, levelButtonSize, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
+                (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover),
+                !!snapshot.viewport && level === item.level && (web ? pill.webItemSelected : styles.levelButtonSelected),
+                !snapshot.viewport && styles.levelButtonDisabled]}>
+              <ThemedText type="smallBold" numberOfLines={1}
+                style={[compactLevelButtons && styles.compactLevelButtonText, web && pill.webLabel,
+                  !web && !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
+                {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
+              </ThemedText>
+              {!web && !!snapshot.viewport && level === item.level && <View style={styles.nativeLevelIndicator} />}
+            </Pressable>)}
+          </ScrollView>
+          {searchButton}
+        </View>}
       </View>
     </View>
     {children}
@@ -518,29 +513,25 @@ const styles = StyleSheet.create({
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toolbarHeading: { gap: 8 },
   wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flexShrink: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   wideToolbarControls: { maxWidth: '76%' },
   searchRow: { width: '100%', maxWidth: '100%' },
-  citySearchButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    minWidth: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: searchOrange },
-  compactCitySearchButton: { paddingHorizontal: 0, borderWidth: 1, borderColor: searchOrange, backgroundColor: 'rgba(255, 138, 61, 0.12)' },
-  searchHover: { backgroundColor: '#FFA365' },
-  compactSearchHover: { backgroundColor: 'rgba(255, 138, 61, 0.22)' },
+  citySearchButton: { width: 44, flexShrink: 0, paddingHorizontal: 0 },
+  levelPill: { flexShrink: 1, minWidth: 0, alignItems: 'center' },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   nativeLevelPill: { backgroundColor: 'rgba(8, 15, 26, 0.34)',
     borderColor: 'rgba(170, 186, 205, 0.25)', boxShadow: '0px 3px 10px rgba(0, 0, 0, 0.15)' },
-  levelButtons: { flexGrow: 1 },
+  levelButtons: { flexGrow: 1, padding: 0 },
   compactLevelButtons: { gap: 2 },
   fillLevelButton: { flexGrow: 1 },
   compactLevelButton: { minWidth: 44, paddingHorizontal: 2 },
   compactLevelButtonText: { fontSize: 11, lineHeight: 16 },
   levelButtonHover: { backgroundColor: colors.raised },
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
-  nativeLevelIndicator: { backgroundColor: colors.accent },
+  nativeLevelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
   metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 10,
     borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised },

@@ -5,7 +5,7 @@ import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { FuelAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -20,7 +20,7 @@ function WebNavLink({ selected, compact, ...props }: Omit<PressableProps, 'style
   return <Pressable {...props}
     style={({ hovered, pressed }) => [
       pill.item, compact && styles.mobileTab,
-      selected ? styles.selectedTab : (hovered || pressed) && pill.webItemActive,
+      selected ? pill.webItemSelected : (hovered || pressed) && pill.webItemActive,
     ]} />;
 }
 
@@ -78,6 +78,5 @@ const styles = StyleSheet.create({
   mobileNavInner: { width: '100%', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6 },
   mobileCapsule: { width: '100%', maxWidth: 408, padding: 4 },
   mobileTab: { flex: 1, minHeight: 52, paddingHorizontal: 2, gap: 2 },
-  selectedTab: { backgroundColor: FuelAccent },
   mobileLabel: { fontSize: 11, lineHeight: 16, textAlign: 'center' },
 });

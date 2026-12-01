@@ -26,14 +26,14 @@
 - Give the mobile website a bottom capsule with stacked icons and labels in the desktop navigation colors.
 - Show two decimal places and faint inactive segments on the dashboard LCD, with whole-digit slots sized to each price.
 - Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with inline red LCD digits on cream displays.
-- Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.
+- Group the fuel map’s geographic levels and on-map controls into translucent pills. On the website, highlight the selected geographic level with a solid orange fill.
 - Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.
 - Stack the Gasoline 91 and Diesel advice cards beside the homepage headline on desktop web.
 - Use the header’s light background throughout the Fuel Prices homepage and remove the separate city details panel.
 - Add a light web homepage headline with a transparent news ticker, larger fuel cards on desktop, and a background behind the desktop navigation links.
 - Stack the news and city cards beside the fuel price display on desktop web, with headlines on a recessed LCD and city details on a warm off-white plate.
 - Show the city and fuel price details on one line in the price header across screen sizes.
-- Fit the city price display flush into a dispenser cabinet with a matching location plate. Place city search beside the map controls on desktop and beside the Fuel map heading on mobile. Opening search replaces the heading and geographic controls with the search field. Match Search to the geographic navigation frame on desktop and to the Cities button on mobile.
+- Fit the city price display flush into a dispenser cabinet with a matching location plate. Put the city search icon at the far right of the geographic levels pill. Opening search replaces the heading and geographic controls with the search field.
 - Stack city fuel prices under one worn white glass display with a left-hand fuel label rail and square octane decals.
 - Give the fuel LCDs neutral-white backlights with uneven fading and wear.
 - Show city fuel prices in beveled seven-segment numerals with faint inactive segments. Prices count up after city selection.

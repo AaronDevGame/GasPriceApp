@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { WebHeaderAccent, WebHeaderText } from '@/constants/theme';
+import { FuelAccent, WebHeaderText } from '@/constants/theme';
 
 export const navigationPillStyles = StyleSheet.create({
   frame: { borderRadius: 999, borderWidth: 1 },
@@ -15,7 +15,6 @@ export const navigationPillStyles = StyleSheet.create({
     minHeight: 44, paddingHorizontal: 13, paddingVertical: 6,
   },
   webItemActive: { backgroundColor: 'rgba(27, 52, 90, 0.08)' },
+  webItemSelected: { backgroundColor: FuelAccent },
   webLabel: { color: WebHeaderText },
-  indicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1 },
-  webIndicator: { backgroundColor: WebHeaderAccent },
 });
