@@ -1,6 +1,7 @@
 import { Link, Tabs } from 'expo-router';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
 
+import { AppFooter } from '@/components/app-footer';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
@@ -39,7 +40,7 @@ export default function TabLayout() {
     tabBarLabelStyle: { fontSize: width < 380 ? 10 : 11, fontWeight: '600', marginBottom: 6 },
     tabBarItemStyle: { paddingTop: 8 },
   }} tabBar={web ? ({ state, navigation, insets }) => <View style={styles.nav}>
-    <View style={desktop ? styles.navInner : [styles.mobileNavInner, { paddingBottom: Math.max(8, insets.bottom) }]}>
+    <View style={desktop ? styles.navInner : [styles.mobileNavInner, { paddingBottom: Math.max(4, insets.bottom) }]}>
       {desktop && <View style={styles.brand}><GasUpBrand /></View>}
       <View role="navigation" accessibilityLabel="Main navigation" style={[
         pill.frame, pill.webFrame, pill.items, !desktop && styles.mobileCapsule,
@@ -58,6 +59,7 @@ export default function TabLayout() {
           </WebNavLink>
         </Link>;
       })}</View>
+      {!desktop && <AppFooter compact lightBackground />}
     </View>
   </View> : undefined}>
     <Tabs.Screen name="fuel-prices" options={{ href: null }} />

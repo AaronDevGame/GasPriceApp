@@ -261,7 +261,7 @@ export default function WeeklyChangesScreen() {
             ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'
             : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
         </View>
-        <AppFooter />
+        {(Platform.OS !== 'web' || width >= 900) && <AppFooter />}
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;

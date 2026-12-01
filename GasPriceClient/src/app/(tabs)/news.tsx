@@ -61,7 +61,7 @@ export default function NewsScreen() {
           {items.map(item => <FuelNewsCard key={item.id} item={item} />)}
           {cursor && <Button title="Load older news" onPress={() => void load(cursor)} disabled={loading} />}
         </View>
-        <AppFooter />
+        {(Platform.OS !== 'web' || width >= 900) && <AppFooter />}
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;

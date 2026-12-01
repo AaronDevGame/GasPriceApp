@@ -621,7 +621,7 @@ export default function FuelPricesScreen() {
             {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
           </View>
         </View>
-        <AppFooter lightBackground={web} />
+        {(!web || desktop) && <AppFooter lightBackground={web} />}
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;

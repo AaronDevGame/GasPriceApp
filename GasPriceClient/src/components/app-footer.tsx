@@ -4,12 +4,12 @@ import { ThemedText } from '@/components/themed-text';
 import { WebHeaderMutedText } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-export function AppFooter({ lightBackground = false }: { lightBackground?: boolean }) {
+export function AppFooter({ lightBackground = false, compact = false }: { lightBackground?: boolean; compact?: boolean }) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.footer, { borderTopColor: lightBackground ? '#CBD5E1' : theme.backgroundSelected }]}>
-      <ThemedText type="small" themeColor="textSecondary" style={[styles.notice, lightBackground && styles.lightNotice]}>
+    <View style={[styles.footer, { borderTopColor: lightBackground ? '#CBD5E1' : theme.backgroundSelected }, compact && styles.compactFooter]}>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.notice, lightBackground && styles.lightNotice, compact && styles.compactNotice]}>
         © {new Date().getFullYear()} GasUp. All rights reserved.
       </ThemedText>
     </View>
@@ -24,6 +24,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
   },
+  compactFooter: { marginTop: 3, borderTopWidth: 0, paddingVertical: 0 },
   notice: { fontSize: 12, textAlign: 'center' },
+  compactNotice: { fontSize: 10, lineHeight: 14 },
   lightNotice: { color: WebHeaderMutedText },
 });

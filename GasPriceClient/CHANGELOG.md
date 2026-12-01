@@ -24,6 +24,7 @@
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
 - Use a translucent pill for website navigation and a solid orange fill for the selected tab.
 - Give the mobile website a bottom capsule with stacked icons and labels in the desktop navigation colors.
+- Move the mobile website’s copyright line below the navigation capsule and reduce its height.
 - Show two decimal places and faint inactive segments on the dashboard LCD, with whole-digit slots sized to each price.
 - Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with inline red LCD digits on cream displays.
 - Group the fuel map’s geographic levels and on-map controls into translucent pills. On the website, highlight the selected geographic level with a solid orange fill.
