@@ -51,10 +51,7 @@ const palette = Colors.dark;
 const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
 const backlight = require('../../assets/images/fuel-lcd-backlight-worn.png');
-const cardGap = 12;
-const cardInset = 12;
 const labelGap = 8;
-const glassInset = 7;
 const priceRed = '#D00018';
 const separatorMask = '8';
 const countDuration = 900;
@@ -134,22 +131,25 @@ export function DashboardFuelCards({ prices, wide, animate }: {
     fieldAdvance(lowMask, fontLoaded) +
       (highMask ? fieldAdvance(separatorMask, fontLoaded) + fieldAdvance(highMask, fontLoaded) : 0)));
   const scale = Math.max(1, Math.min(fontScale, 1.6));
-  const labelWidth = 90 * scale;
-  const cardWidth = wide ? (width - (fuels.length - 1) * cardGap) / fuels.length : width;
-  const displayWidth = cardWidth - labelWidth - labelGap - 2 * (cardInset + glassInset + 2);
-  const digitSize = Math.max(1, Math.min(38 * scale, (displayWidth - 3) / rowWidth));
-  const rowHeight = Math.ceil(Math.max(36 * scale, digitSize + 6));
+  const cardGap = wide ? 12 : 6;
+  const cardInset = wide ? 12 : 4;
+  const glassInset = wide ? 7 : 3;
+  const labelWidth = wide ? 90 * scale : undefined;
+  const cardWidth = (width - (fuels.length - 1) * cardGap) / fuels.length;
+  const labelSpace = labelWidth === undefined ? 0 : labelWidth + labelGap;
+  const displayWidth = cardWidth - labelSpace - 2 * (cardInset + glassInset + 2);
+  const digitSize = Math.max(1, Math.min((wide ? 38 : 28) * scale, (displayWidth - 3) / rowWidth));
   const fraction = animate ? progress : 1;
 
-  return <View style={[styles.dashboardCards, wide && styles.dashboardCardRow]}
+  return <View style={[styles.dashboardCards, { gap: cardGap }]}
     onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     {cards.map(({ key, label, range, low, high, lowMask, highMask }) => {
       const price = low === null || !range ? 'Not available' : `${formatPrice(range)}, pesos per liter`;
       return <View key={key} accessible accessibilityLabel={`${label}, ${price}`}
-        style={[styles.dashboardCard, wide && styles.dashboardCardColumn]}>
+        style={[styles.dashboardCard, wide && styles.inlineDashboardCard, { paddingHorizontal: cardInset }]}>
         <ThemedText type="smallBold" numberOfLines={1} allowFontScaling={false}
-          style={{ width: labelWidth, fontSize: 14 * scale, lineHeight: 20 * scale }}>{label}</ThemedText>
-        <View aria-hidden style={[styles.lcd, { minHeight: rowHeight }]}>
+          style={{ width: labelWidth, fontSize: (wide ? 14 : 11) * scale, lineHeight: (wide ? 20 : 16) * scale }}>{label}</ThemedText>
+        <View aria-hidden style={[styles.lcd, wide && styles.inlineLcd, { paddingHorizontal: glassInset }]}>
           <Image source={backlight} contentFit="fill" accessible={false} style={styles.lcdTexture} />
           <View style={styles.digits}>
             {low === null ? <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} /> :
@@ -191,13 +191,12 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
 }
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
-  dashboardCards: { gap: cardGap },
-  dashboardCardRow: { flexDirection: 'row' },
-  dashboardCard: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: labelGap, padding: cardInset, borderWidth: 1, borderRadius: 20,
+  dashboardCards: { flexDirection: 'row' },
+  dashboardCard: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4, paddingVertical: 8, borderWidth: 1, borderRadius: 12,
     backgroundColor: palette.backgroundElement, borderColor: palette.backgroundSelected },
-  dashboardCardColumn: { flex: 1 },
-  lcd: { flex: 1, minWidth: 0, justifyContent: 'center', alignItems: 'flex-end', overflow: 'hidden', backgroundColor: '#FFF4E2',
-    borderRadius: 8, borderColor: '#E6D6C1', borderWidth: 1, paddingHorizontal: glassInset },
+  inlineDashboardCard: { flexDirection: 'row', gap: labelGap, paddingVertical: 12, borderRadius: 20 },
+  lcd: { overflow: 'hidden', backgroundColor: '#FFF4E2', borderRadius: 6, borderColor: '#E6D6C1', borderWidth: 1, paddingVertical: 2 },
+  inlineLcd: { marginLeft: 'auto' },
   lcdTexture: { ...StyleSheet.absoluteFill, opacity: 0.06 },
   digits: { flexDirection: 'row', alignItems: 'center' },
   lcdField: { color: priceRed, fontWeight: '700', textAlign: 'right' },
