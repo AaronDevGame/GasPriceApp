@@ -3,11 +3,12 @@ import { ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native
 
 import type { RefreshableScrollViewProps } from './refreshable-scroll-view';
 import { useTheme } from '@/hooks/use-theme';
+import { WebHeaderBackground, WebHeaderText } from '@/constants/theme';
 import { useRefreshIndicator } from '@/hooks/use-refresh-indicator';
 import { attachPullToRefresh, pullRefreshThreshold, refreshHoldDistance } from '@/scroll/pull-to-refresh';
 import classes from './refreshable-scroll-view.module.css';
 
-export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = true, children, ref, ...props }: RefreshableScrollViewProps) {
+export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = true, lightBackground = false, children, ref, ...props }: RefreshableScrollViewProps) {
   const { width } = useWindowDimensions();
   const desktop = width >= 900;
   const scroll = useRef<ScrollView>(null);
@@ -18,6 +19,7 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
   const active = useRefreshIndicator(busy || refreshing);
   const latest = useRef({ refreshing: active, onRefresh, refreshEnabled });
   const theme = useTheme();
+  const indicatorColor = lightBackground ? WebHeaderText : theme.text;
   useEffect(() => { latest.current = { refreshing: active, onRefresh, refreshEnabled }; }, [active, onRefresh, refreshEnabled]);
   useEffect(() => {
     const node = scroll.current?.getScrollableNode();
@@ -56,10 +58,10 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
   const offset = desktop ? 0 : active ? refreshHoldDistance : pull.distance;
   const ready = pull.distance >= pullRefreshThreshold;
   const visible = offset > 0;
-  return <div className={classes.container} style={{ backgroundColor: theme.background }}>
+  return <div className={classes.container} style={{ backgroundColor: lightBackground ? WebHeaderBackground : theme.background }}>
     {!desktop && <div className={classes.indicator} data-pulling={pulling} aria-hidden={!visible}
-      style={{ transform: `translate3d(0, ${offset - refreshHoldDistance}px, 0)`, color: theme.text }}>
-      {active ? <ActivityIndicator size="small" color={theme.text} /> :
+      style={{ transform: `translate3d(0, ${offset - refreshHoldDistance}px, 0)`, color: indicatorColor }}>
+      {active ? <ActivityIndicator size="small" color={indicatorColor} /> :
         <span className={classes.arrow} aria-hidden="true" style={{ transform: `rotate(${ready ? 180 : 0}deg)` }}>↓</span>}
       <span className={classes.screenReaderOnly} role="status" aria-live="polite">
         {active ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull down to refresh'}

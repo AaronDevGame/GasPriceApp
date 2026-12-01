@@ -402,9 +402,9 @@ export default function FuelPricesScreen() {
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
-  return <ThemedView style={styles.page} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
+  return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
-      <RefreshableScrollView ref={scroll} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
+      <RefreshableScrollView ref={scroll} lightBackground={web} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
@@ -437,21 +437,21 @@ export default function FuelPricesScreen() {
             <FuelNewsHeadline items={news.items} />
           </>}
           {!authenticated && !authLoading && <View style={[styles.content, gutters]}>
-            <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
+            <ThemedText accessibilityRole="alert" style={web && styles.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
         </View>
-        <ThemedView style={[styles.stickyBar, gutters]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
+        <ThemedView style={[styles.stickyBar, gutters, web && styles.webBackground]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <View style={[styles.priceBar, wide && styles.widePriceBar]}>
             <View style={wide && styles.wideLocationColumn}>
-              <View style={[styles.locationHeading, wide && styles.wideLocationHeading, desktop && styles.desktopLocationCard]}>
+              <View style={[styles.locationHeading, wide && styles.wideLocationHeading]}>
                 <View style={styles.areaHeading}>
-                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={[styles.areaLabel, desktop && styles.desktopAreaDetail]}>Fuel area</ThemedText>
+                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={[styles.areaLabel, web && styles.webMutedText]}>Fuel area</ThemedText>
                   <View style={styles.areaDetails}>
-                    <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle, desktop && styles.desktopAreaTitle]}>
+                    <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle, web && styles.webText]}>
                       {areaTitle}
                     </ThemedText>
-                    {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.summaryLabel, desktop && styles.desktopAreaDetail]}
+                    {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={[styles.summaryLabel, web && styles.webMutedText]}
                       accessibilityLabel={`${summary.label}, pesos per liter`}>
                       {summary.label} · pesos/L
                     </ThemedText>}
@@ -476,11 +476,14 @@ export default function FuelPricesScreen() {
         </ThemedView>
         <View style={[styles.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
-            <ThemedText type="small" themeColor="textSecondary">{fuel.locationNote}</ThemedText>}
-          {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert">{fuel.error}</ThemedText>}
-          {localPending && !refreshing && <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Updating local prices…</ThemedText></View>}
+            <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{fuel.locationNote}</ThemedText>}
+          {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && styles.webText}>{fuel.error}</ThemedText>}
+          {localPending && !refreshing && <View style={styles.loading}>
+            <ActivityIndicator color={web ? WebHeaderText : undefined} />
+            <ThemedText type="small" style={web && styles.webText}>Updating local prices…</ThemedText>
+          </View>}
           {!summary && (manual || cachedPrices) &&
-            <ThemedText themeColor="textSecondary">No map price ranges are available for this area.</ThemedText>}
+            <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>No map price ranges are available for this area.</ThemedText>}
           <View onLayout={event => {
             mapLayout.current = event.nativeEvent.layout;
             updateMapShortcut();
@@ -612,7 +615,7 @@ export default function FuelPricesScreen() {
             {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
           </View>
         </View>
-        <AppFooter />
+        <AppFooter lightBackground={web} />
       </RefreshableScrollView>
     </SafeAreaView>
   </ThemedView>;
@@ -620,7 +623,10 @@ export default function FuelPricesScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 }, scroll: { flexGrow: 1 },
-  hero: { backgroundColor: WebHeaderBackground, alignItems: 'center' },
+  webBackground: { backgroundColor: WebHeaderBackground },
+  webText: { color: WebHeaderText },
+  webMutedText: { color: WebHeaderMutedText },
+  hero: { alignItems: 'center' },
   heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
   desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
   heroBrand: { alignSelf: 'flex-start' },
@@ -640,14 +646,11 @@ const styles = StyleSheet.create({
   wideLocationColumn: { flex: 1, minWidth: 0, gap: 4 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5 },
   wideLocationHeading: { flex: 1, minWidth: 0, paddingRight: 0 },
-  desktopLocationCard: { backgroundColor: dispenserColors.plate, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5, paddingRight: 5 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
   areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
-  desktopAreaTitle: { color: dispenserColors.ink },
-  desktopAreaDetail: { color: '#494B44' },
   summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
   priceFrame: { backgroundColor: dispenserColors.cabinet, borderWidth: 1, borderColor: dispenserColors.trim, borderRadius: 5 },
   widePriceFrame: { width: 407, minWidth: 0 },

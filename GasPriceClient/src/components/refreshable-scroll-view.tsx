@@ -7,10 +7,11 @@ export type RefreshableScrollViewProps = Omit<ScrollViewProps, 'refreshControl'>
   refreshing: boolean;
   onRefresh(): Promise<unknown> | void;
   refreshEnabled?: boolean;
+  lightBackground?: boolean;
   ref?: Ref<ScrollView>;
 };
 
-export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = true, ...props }: RefreshableScrollViewProps) {
+export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = true, lightBackground: _lightBackground, ...props }: RefreshableScrollViewProps) {
   const theme = useTheme();
   return <ScrollView {...props} refreshControl={<RefreshControl refreshing={refreshing}
     onRefresh={() => void onRefresh()} enabled={refreshEnabled}
