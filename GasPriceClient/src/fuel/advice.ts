@@ -159,17 +159,24 @@ export function previousCompanyRollbacks(weeks: FuelAdjustmentWeek[], fuel: Advi
   const latestDate = latestReport && latestReport.weekStart > latestAnnouncement
     ? latestReport.weekStart : latestAnnouncement;
   if (!latestDate) return [];
-  const currentWeek = reports.find(week => week.weekStart <= latestDate && latestDate <= week.weekEnd);
+  // DOE adjustment weeks begin on Tuesday in the Philippines.
+  const latestDay = new Date(`${latestDate}T00:00:00Z`);
+  if (!Number.isFinite(latestDay.getTime())) return [];
+  const daysSinceTuesday = (latestDay.getUTCDay() + 5) % 7;
+  latestDay.setUTCDate(latestDay.getUTCDate() - daysSinceTuesday);
+  const currentStart = latestDay.toISOString().slice(0, 10);
+  latestDay.setUTCDate(latestDay.getUTCDate() - 7);
+  const previousStart = latestDay.toISOString().slice(0, 10);
+  const currentWeek = reports.find(week => week.weekStart === currentStart);
   const currentCompanies = new Set([
-    ...latestCompanies.filter(row => currentWeek
-      ? currentWeek.weekStart <= row.date && row.date <= currentWeek.weekEnd
-      : row.date === latestDate).map(row => brandKey(row.company)),
+    ...latestCompanies.filter(row => currentStart <= row.date && row.date <= latestDate)
+      .map(row => brandKey(row.company)),
     ...(currentWeek?.adjustments ?? []).flatMap(row => {
       const amount = row[`${fuel}ChangePerLiter`];
       return amount !== null && Number.isFinite(amount) && amount < 0 ? [brandKey(row.oilCompany)] : [];
     }),
   ]);
-  const previous = reports.find(week => week.weekEnd < latestDate && week.rollbacks.length);
+  const previous = reports.find(week => week.weekStart === previousStart);
   const seen = new Set<string>();
   return (previous?.rollbacks ?? []).filter(row => {
     const company = brandKey(row.oilCompany);

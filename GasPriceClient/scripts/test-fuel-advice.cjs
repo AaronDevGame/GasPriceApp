@@ -114,6 +114,14 @@ function harness() {
   assert.deepEqual(matches([current, previous]), [['Total', -2, '2026-11-25']]);
   assert.deepEqual(matches([previous]), [['Total', -2, '2026-11-25'], ['Caltex', -3, '2026-11-24']],
     'The previous week is still available when the latest announcement is newer than the DOE feed');
+  const next = { ...advice, evaluatedAtUtc: '2026-12-09T06:00:00Z', evidence: [{
+    ...advice.evidence[0], effectiveDatePhilippines: '2026-12-09', effectiveAtUtc: '2026-12-09T00:00:00Z',
+    validUntilUtc: '2026-12-15T00:00:00Z',
+  }] };
+  assert.deepEqual(Array.from(api.previousCompanyRollbacks([current, previous], 'gasoline', next, brandKey),
+    entry => entry.effectiveDatePhilippines), ['2026-12-01']);
+  assert.equal(api.previousCompanyRollbacks([previous], 'gasoline', next, brandKey).length, 0,
+    'Missing previous-week data cannot reveal an older rollback');
   assert.equal(api.previousCompanyRollbacks([current, previous], 'diesel',
     { ...advice, evidence: [], reason: 'no_confirmed_adjustment' }, brandKey).length, 0);
 }

@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Show the previous rollback week in fuel advice details for companies without a rollback in the latest week for that fuel.
+- Show rollbacks from the immediately preceding week in fuel advice details for companies without a rollback in the latest week for that fuel.
 - Add a gradient Beta badge to the GasUp header logo.
 - Add Waze and Apple Maps navigation links to station details. Apple Maps is available on iOS.
 - Add an optional Traffic toggle that shows current congestion on nearby roads where Google Maps has coverage.
