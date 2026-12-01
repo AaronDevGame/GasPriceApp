@@ -348,10 +348,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
         <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
-        {!canLocate && metroBounds && snapshot.viewport && <Pressable accessibilityRole="button" style={styles.metroButton}
-          onPress={centerOnMetroManila}>
-          <ThemedText type="smallBold" style={styles.metroButtonText}>Center on Metro Manila</ThemedText>
-        </Pressable>}
+        {!canLocate && metroBounds && snapshot.viewport && <View
+          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.metroPill]}>
+          <Pressable accessibilityRole="button" onPress={centerOnMetroManila}
+            style={({ hovered, pressed }) => [pill.item, levelButtonSize,
+              (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover)]}>
+            <ThemedText type="smallBold" style={web && pill.webLabel}>Center on Metro Manila</ThemedText>
+          </Pressable>
+        </View>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
         {citySearchOpen ? citySearchInput : <View
@@ -532,9 +536,7 @@ const styles = StyleSheet.create({
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
   nativeLevelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
-  metroButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 8, justifyContent: 'center', borderRadius: 10,
-    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.raised },
-  metroButtonText: { fontSize: 12 },
+  metroPill: { alignSelf: 'flex-start' },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
     borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
