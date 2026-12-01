@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
 import { useHeaderComparison } from '@/fuel/header-prices';
-import { doeSummaryPrices, PriceGrid, RecentPriceUpdates } from '@/components/fuel-price-summary';
+import { DashboardFuelCards, doeSummaryPrices, RecentPriceUpdates } from '@/components/fuel-price-summary';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
 import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
@@ -444,39 +444,33 @@ export default function FuelPricesScreen() {
         <ThemedView style={[styles.stickyBar, gutters, web && styles.webBackground]} onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <View style={[styles.priceGroup, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
             <FuelNewsHeadline items={news.items} />
-            <View style={[styles.priceBar, wide && styles.widePriceBar]}>
-              <View style={wide && styles.wideLocationColumn}>
-                <View style={[styles.locationHeading, wide && styles.wideLocationHeading, { backgroundColor: theme.background }]}>
-                  <View style={styles.areaHeading}>
-                    <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-                    <View style={[styles.areaDetails, wide && styles.wideAreaDetails]}>
-                      <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                        {areaTitle}
-                      </ThemedText>
-                      {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.summaryLabel}
-                        accessibilityLabel={`${summary.label}, pesos per liter`}>
-                        {summary.label} · pesos/L
-                      </ThemedText>}
-                    </View>
-                  </View>
-                  {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                    onPress={() => {
-                      const layout = mapLayout.current;
-                      if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
-                    }}
-                    style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-                    <AppIcon name="map" color={dispenserColors.plate} />
-                    {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-                  </Pressable>}
+            <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
+              <View style={styles.areaHeading}>
+                <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
+                <View style={[styles.areaDetails, wide && styles.wideAreaDetails]}>
+                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                    {areaTitle}
+                  </ThemedText>
+                  {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.summaryLabel}
+                    accessibilityLabel={`${summary.label}, pesos per liter`}>
+                    {summary.label} · pesos/L
+                  </ThemedText>}
                 </View>
               </View>
-              {summary && <View style={[styles.priceFrame, wide && styles.widePriceFrame, { borderColor: theme.backgroundSelected }]}>
-                <PriceGrid prices={summary.prices} compactBar areaKey={reportKey} animate={!!manual} />
-              </View>}
+              {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+                onPress={() => {
+                  const layout = mapLayout.current;
+                  if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
+                }}
+                style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+                <AppIcon name="map" color={dispenserColors.plate} />
+                {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+              </Pressable>}
             </View>
           </View>
         </ThemedView>
         <View style={[styles.content, gutters]}>
+          {summary && <DashboardFuelCards key={reportKey} prices={summary.prices} wide={wide} animate={!!manual} />}
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{fuel.locationNote}</ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && styles.webText}>{fuel.error}</ThemedText>}
@@ -649,11 +643,7 @@ const styles = StyleSheet.create({
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
   priceGroup: { gap: 10, padding: 10, borderWidth: 1, borderRadius: 18 },
-  priceBar: { gap: 8 },
-  widePriceBar: { flexDirection: 'row' },
-  wideLocationColumn: { flex: 1, minWidth: 0, gap: 4 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
-  wideLocationHeading: { flex: 1, minWidth: 0, paddingRight: 0 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
   areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
@@ -661,8 +651,6 @@ const styles = StyleSheet.create({
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
-  priceFrame: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  widePriceFrame: { width: 407, minWidth: 0 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',

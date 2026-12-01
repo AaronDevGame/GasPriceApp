@@ -20,7 +20,7 @@
 
 ### Changed
 - Use three whole-digit slots and two decimal places on the dashboard LCD, with faint inactive segments behind the prices and dash.
-- Show Gasoline 91 and Diesel on the dashboard’s charcoal LCD with orange digits.
+- Show Diesel, Gasoline 91, and Gasoline 95 in separate cards below the dashboard, with red LCD digits.
 - Group the fuel map’s geographic levels and on-map controls into translucent pills, and give Search an orange magnifying glass control.
 - Group the orange news ticker with the fuel area and LCD price card on a charcoal panel.
 - Stack the Gasoline 91 and Diesel advice cards beside the homepage headline on desktop web.

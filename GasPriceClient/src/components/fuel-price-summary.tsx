@@ -5,7 +5,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } f
 import { useReducedMotion } from 'react-native-reanimated';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, FuelAccent } from '@/constants/theme';
+import { Colors } from '@/constants/theme';
 import { formatPrice, type Prices, type PricePoint, type DoeFuelPriceFeed } from '@/fuel/api';
 
 function asOf(value: string) {
@@ -13,23 +13,13 @@ function asOf(value: string) {
     year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
   });
 }
-const diesel = { key: 'diesel', label: 'Diesel', octane: null } as const;
-const gasoline91 = { key: 'gasoline91', label: 'Gasoline 91', octane: '91' } as const;
-const fuels = [diesel, gasoline91, { key: 'gasoline95', label: 'Gasoline 95' }] as const;
-const dashboardFuels = [gasoline91, diesel] as const;
+const fuels = [
+  { key: 'diesel', label: 'Diesel' },
+  { key: 'gasoline91', label: 'Gasoline 91' },
+  { key: 'gasoline95', label: 'Gasoline 95' },
+] as const;
 
 type GridPrices = { [Fuel in keyof Prices]?: Prices[Fuel] | null };
-
-export function PriceGrid({ prices, compactBar = false, areaKey, animate = false }: {
-  prices: GridPrices;
-  compactBar?: boolean;
-  areaKey?: string;
-  animate?: boolean;
-}) {
-  return compactBar
-    ? <DispenserGrid prices={prices} areaKey={areaKey} animate={animate} />
-    : <HistoryGrid prices={prices} />;
-}
 
 function HistoryGrid({ prices }: { prices: GridPrices }) {
   const [width, setWidth] = useState(0);
@@ -61,9 +51,10 @@ const palette = Colors.dark;
 const lcdFontFamily = 'GasUpLCD';
 const lcdFonts = { [lcdFontFamily]: require('../../assets/fonts/gasup-lcd.ttf') };
 const backlight = require('../../assets/images/fuel-lcd-backlight-worn.png');
-const panelInset = 5;
-const railGap = 5;
+const cardGap = 12;
+const cardInset = 14;
 const glassInset = 7;
+const priceRed = '#FF6268';
 const countDuration = 900;
 
 function fieldAdvance(mask: string, fontLoaded: boolean) {
@@ -85,26 +76,17 @@ function LcdField({ text, mask, size, fontLoaded }: {
   </View>;
 }
 
-function DispenserGrid({ prices, areaKey, animate }: {
-  prices: GridPrices; areaKey?: string; animate: boolean;
+export function DashboardFuelCards({ prices, wide, animate }: {
+  prices: GridPrices;
+  wide: boolean;
+  animate: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const [fontLoaded] = useFonts(lcdFonts);
-  return <View style={styles.barPrices} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <DispenserCards key={areaKey} prices={prices} animate={animate} width={width} fontLoaded={fontLoaded} />
-  </View>;
-}
-
-function DispenserCards({ prices, animate, width, fontLoaded }: {
-  prices: GridPrices;
-  animate: boolean;
-  width: number;
-  fontLoaded: boolean;
-}) {
   const { fontScale } = useWindowDimensions();
   const initialReduceMotion = useReducedMotion();
   const [progress, setProgress] = useState(animate && !initialReduceMotion ? 0 : 1);
-  const cards = dashboardFuels.map(fuel => {
+  const cards = fuels.map(fuel => {
     const range = prices[fuel.key];
     const low = range?.minPrice ?? range?.maxPrice ?? null;
     const high = range?.minPrice != null && range.maxPrice !== range.minPrice ? range.maxPrice : null;
@@ -153,30 +135,22 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
     ? 2 * amountAdvance + fieldAdvance(separatorMask, fontLoaded)
     : amountAdvance;
   const scale = Math.max(1, Math.min(fontScale, 1.6));
-  const compact = width < 355;
-  const railWidth = (compact ? 92 : 110) * scale;
-  const glassWidth = width - 2 * panelInset - railGap - railWidth;
-  const digitSize = Math.max(1, Math.min(38 * scale, (glassWidth - 2 * (glassInset + 1) - 3) / Math.max(1, rowWidth)));
+  const cardWidth = wide ? (width - (fuels.length - 1) * cardGap) / fuels.length : width;
+  const displayWidth = cardWidth - 2 * (cardInset + glassInset + 2);
+  const digitSize = Math.max(1, Math.min(38 * scale, (displayWidth - 3) / rowWidth));
   const rowHeight = Math.ceil(Math.max(36 * scale, digitSize + 6));
   const fraction = animate ? progress : 1;
 
-  return <>
-    <View aria-hidden style={{ width: railWidth }}>
-      {cards.map(({ key, octane }) => <View key={key} style={[styles.plate, { height: rowHeight }]}>
-        <ThemedText allowFontScaling={false} style={[styles.fuelType, { fontSize: (compact ? 9 : 11) * scale }]}>
-          {octane ? 'Gasoline' : 'Diesel'}
-        </ThemedText>
-        {octane && <ThemedText allowFontScaling={false}
-          style={[styles.octane, { fontSize: 10 * scale, lineHeight: 16 * scale }]}>{octane}</ThemedText>}
-      </View>)}
-    </View>
-    <View style={styles.lcd}>
-      <Image source={backlight} contentFit="fill" accessible={false} style={styles.lcdTexture} />
-      {cards.map(({ key, label, range, low, high }) => {
-        const price = range ? formatPrice(range).replaceAll('₱', '') : 'Not available';
-        return <View key={key} accessible accessibilityLabel={`${label}, ${price}${low === null ? '' : ' pesos per liter'}`}
-          style={[styles.lcdRow, { height: rowHeight }]}>
-          <View aria-hidden style={styles.digits}>
+  return <View style={[styles.dashboardCards, wide && styles.dashboardCardRow]}
+    onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    {cards.map(({ key, label, range, low, high }) => {
+      const price = low === null || !range ? 'Not available' : `${formatPrice(range)}, pesos per liter`;
+      return <View key={key} accessible accessibilityLabel={`${label}, ${price}`}
+        style={[styles.dashboardCard, wide && styles.dashboardCardColumn]}>
+        <ThemedText type="smallBold" style={styles.fuelType}>{label}</ThemedText>
+        <View aria-hidden style={[styles.lcd, { minHeight: rowHeight }]}>
+          <Image source={backlight} contentFit="fill" accessible={false} style={styles.lcdTexture} />
+          <View style={styles.digits}>
             {low === null ? <LcdField text="-" mask={separatorMask} size={digitSize} fontLoaded={fontLoaded} /> :
               <LcdField text={(low * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />}
             {high !== null && <>
@@ -184,10 +158,10 @@ function DispenserCards({ prices, animate, width, fontLoaded }: {
               <LcdField text={(high * fraction).toFixed(2)} mask={amountMask} size={digitSize} fontLoaded={fontLoaded} />
             </>}
           </View>
-        </View>;
-      })}
-    </View>
-  </>;
+        </View>
+      </View>;
+    })}
+  </View>;
 }
 
 export function doeSummaryPrices(report: Pick<DoeFuelPriceFeed, 'prices'>): Prices {
@@ -209,24 +183,24 @@ export function RecentPriceUpdates({ area, updates, error }: { area: string; upd
     {expanded && <>
       <ThemedText type="small" themeColor="textSecondary">{area} · Newest first</ThemedText>
       {updates.length ? updates.map(point => <ThemedView key={point.dataAsOf} type="backgroundElement" style={styles.card}>
-        <ThemedText type="smallBold">{asOf(point.dataAsOf)}</ThemedText><PriceGrid prices={point.prices} />
+        <ThemedText type="smallBold">{asOf(point.dataAsOf)}</ThemedText><HistoryGrid prices={point.prices} />
       </ThemedView>) : <ThemedText type="small" themeColor="textSecondary">{error ? 'Recent updates are temporarily unavailable.' : 'No new updates yet.'}</ThemedText>}
     </>}
   </View>;
 }
 const styles = StyleSheet.create({
   prices: { flexDirection: 'row', marginTop: 8 }, price: { flex: 1, minWidth: 0, gap: 4 },
-  barPrices: { flexDirection: 'row', gap: railGap, padding: panelInset, width: '100%', backgroundColor: palette.backgroundElement },
-  plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6,
-    backgroundColor: palette.backgroundElement, borderBottomColor: palette.backgroundSelected, borderBottomWidth: StyleSheet.hairlineWidth },
-  fuelType: { color: palette.text, fontWeight: '700', textTransform: 'uppercase' },
-  octane: { color: FuelAccent, fontWeight: '700', paddingHorizontal: 4, borderRadius: 4, backgroundColor: palette.background },
-  lcd: { flex: 1, minWidth: 0, justifyContent: 'center', overflow: 'hidden', backgroundColor: palette.background,
-    borderRadius: 5, borderColor: palette.backgroundSelected, borderWidth: 1, paddingHorizontal: glassInset },
+  dashboardCards: { gap: cardGap },
+  dashboardCardRow: { flexDirection: 'row' },
+  dashboardCard: { minWidth: 0, gap: 8, padding: cardInset, borderWidth: 1, borderRadius: 20,
+    backgroundColor: palette.backgroundElement, borderColor: palette.backgroundSelected },
+  dashboardCardColumn: { flex: 1 },
+  fuelType: { fontSize: 16, lineHeight: 22 },
+  lcd: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden', backgroundColor: palette.background,
+    borderRadius: 8, borderColor: palette.backgroundSelected, borderWidth: 1, paddingHorizontal: glassInset },
   lcdTexture: { ...StyleSheet.absoluteFill, opacity: 0.06 },
-  lcdRow: { justifyContent: 'center', alignItems: 'flex-end' },
   digits: { flexDirection: 'row', alignItems: 'center' },
-  lcdField: { color: FuelAccent, fontWeight: '700', textAlign: 'right' },
+  lcdField: { color: priceRed, fontWeight: '700', textAlign: 'right' },
   lcdSegmentFont: { fontFamily: lcdFontFamily, fontWeight: '400', includeFontPadding: false },
   lcdInactive: { position: 'absolute', top: 0, left: 0, opacity: 0.12 },
   priceCaptionCompact: { fontSize: 12, lineHeight: 18 }, priceLabelNarrow: { minHeight: 36 },
