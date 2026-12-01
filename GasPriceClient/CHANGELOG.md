@@ -19,6 +19,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Let fuel news scroll away while the fuel area and dashboard prices stay pinned.
 - Keep all three fuel prices in one mobile row and fit the cream displays closely around the digits.
 - Remove the fuel map’s outer panel so its navigation pills float against the page background.
 - Show two decimal places and faint inactive segments on the dashboard LCD, with whole-digit slots sized to each price.
