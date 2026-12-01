@@ -95,7 +95,7 @@ function harness(options = {}) {
   const overrides = {
     'react-native-reanimated': { __esModule: true, default: { View: 'AnimatedView' },
       useReducedMotion: () => false, useSharedValue: initial => memo(() => ({ value: initial, set() {} }), []),
-      useAnimatedStyle: fn => fn(), cancelAnimation() {},
+      useAnimatedStyle: fn => fn(), useDerivedValue: fn => ({ get: fn }), cancelAnimation() {},
       withDelay: (delay, animation) => ({ delay, animation }), withTiming: value => value,
       withRepeat: animation => animation, withSequence: (...animations) => animations,
     },
@@ -124,9 +124,10 @@ function harness(options = {}) {
   };
   for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
-  overrides['@/constants/theme'] = { Fonts: {} };
+  overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
+  overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/fuel-price-summary'] = { ...compile('components/fuel-price-summary', overrides),
-    PriceGrid: 'PriceGrid', RecentPriceUpdates: 'RecentPriceUpdates' };
+    DashboardFuelCards: 'DashboardFuelCards', RecentPriceUpdates: 'RecentPriceUpdates' };
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
@@ -146,7 +147,7 @@ function harness(options = {}) {
 }
 (async () => {
   const reload = harness({ initialLocationPending: true });
-  const summary = screen => screen.nodes().find(n => n.type === 'PriceGrid');
+  const summary = screen => screen.nodes().find(n => n.type === 'DashboardFuelCards');
   const areaHeading = screen => screen.nodes().find(n => n.props?.['aria-level'] === 2).props.children;
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
@@ -177,7 +178,7 @@ function harness(options = {}) {
   assert(reload.nodes().some(n => n.props?.accessibilityLabel === 'DOE reported · Nov 2–Nov 8, pesos per liter'));
   assert.equal(browserCalls(reload).length, 1);
   assert(selection.sameLocation(browserCalls(reload)[0], imusLocation));
-  assert(reload.button('Sort:'));
+  assert(hasText(reload, 'Lowest reported price first'));
   reload.fuel.resolvedArea = null;
   reload.fuel.doePrices = null;
   reload.fuel.userCoordinates = null;
@@ -205,7 +206,7 @@ function harness(options = {}) {
   imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'doe_reported', weekEnd: '2026-11-23' });
   imusEstimate.setResponse(async () => ({ selected: imusReport }));
   await imusEstimate.settle();
-  assert(imusEstimate.button('Lowest estimated price'));
+  assert(hasText(imusEstimate, 'Lowest estimated price first'));
   assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 81.49);
   assert(hasText(imusEstimate, '₱81.49–81.50'));
   assert(hasText(imusEstimate, '₱61.00–64.60'));
@@ -273,7 +274,7 @@ function harness(options = {}) {
   ] };
   imusEstimate.setResponse(async () => ({ selected: updatedImus }));
   imusEstimate.foreground(); await imusEstimate.settle();
-  assert(imusEstimate.button('Lowest reported price'), 'A new DOE report replaces a cached map estimate');
+  assert(hasText(imusEstimate, 'Lowest reported price first'), 'A new DOE report replaces a cached map estimate');
   assert(hasText(imusEstimate, '₱82.00–82.50'));
   assert(!hasText(imusEstimate, '↓ ₱4.00'));
   const changeNode = imusEstimate.nodes().find(node => node.props?.previous === updatedImus.prices[0].previousPrice);
@@ -305,7 +306,7 @@ function harness(options = {}) {
   await comparison.settle();
   assert.equal(comparisonOffset, 644, 'The header shortcut scrolls to the company section below the map');
   assert.equal(browserCalls(comparison).at(-1).city, 'Cebu City');
-  assert(comparison.button('Sort:'));
+  assert(hasText(comparison, 'Lowest reported price first'));
 
   const h = harness();
   h.setMapPrice(cityId(cebu), cityPrices);
@@ -313,7 +314,8 @@ function harness(options = {}) {
   await h.settle();
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
   assert.equal(h.button('View DOE company prices'), undefined);
-  assert(h.button('Sort:'), 'The initial company report is shown automatically');
+  assert(hasText(h, 'Lowest reported price first'), 'The initial company report is shown automatically');
+  assert.equal(h.button('Sort:'), undefined, 'Row order is fixed');
   const rangeCell = h.nodes().find(n => n.props?.children === '₱64.00–75.08');
   assert.equal(rangeCell?.props.numberOfLines, 1, 'Company price ranges use a peso sign and one line');
 
@@ -326,7 +328,7 @@ function harness(options = {}) {
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
   assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
-  assert.equal(h.button('Sort:'), undefined, 'The previous company table clears while loading');
+  assert(!hasText(h, 'Lowest reported price first'), 'The previous company table clears while loading');
 
   h.setResponse(async () => { throw new ApiError(404); });
   map(h).onLocationChange(imusLocation, cityId(imusLocation)); await h.settle();
@@ -336,7 +338,7 @@ function harness(options = {}) {
     'The area summary and the company section both name the selected area');
   finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
   assert(hasText(h, empty), 'A late report cannot replace the selected area’s empty state');
-  assert.equal(h.button('Sort:'), undefined);
+  assert(!hasText(h, 'Lowest reported price first'));
   h.setMapPrice(cityId(imusLocation), { ...cityPrices, cityId: cityId(imusLocation), priceKind: 'estimated',
     asOf: '2026-11-29', estimatedCompanyPrices: [
       { oilCompany: 'Example Oil', fuelGrade: 'RON 91', minPricePerLiter: 60, maxPricePerLiter: 68 },
@@ -345,7 +347,7 @@ function harness(options = {}) {
     ] });
   await h.settle();
   assert(!hasText(h, empty), 'Company estimates appear even if DOE browse has no recent report');
-  assert(h.button('Lowest estimated price'));
+  assert(hasText(h, 'Lowest estimated price first'));
   for (const [grade, field] of [['Gasoline 91', 'gasoline91'], ['Gasoline 95', 'gasoline95'], ['Diesel', 'diesel']]) {
     const { minPrice, maxPrice } = summary(h).props.prices[field];
     const label = `${minPrice.toFixed(2)}–${maxPrice.toFixed(2)}`;
@@ -355,9 +357,22 @@ function harness(options = {}) {
   }
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
   assert.equal(browserCalls(h).length, 3, 'Returning to a city reuses its cached report');
-  assert(h.button('Lowest reported price'), 'A map response without company estimates still uses the DOE company report');
+  assert(hasText(h, 'Lowest reported price first'), 'A map response without company estimates still uses the DOE company report');
   for (const grade of ['Diesel', 'Gasoline 91', 'Gasoline 95']) assert(hasText(h, grade));
   assert(h.nodes().some(n => n.props?.accessibilityLabel?.startsWith('Example Oil, Gasoline 91, 64.00')));
+
+  const ranked = harness();
+  ranked.setResponse(async () => ({ selected: { ...manila, prices: [
+    { ...reportedPrice, oilCompany: 'Alpha', ...bounds(72, 74) },
+    { ...reportedPrice, oilCompany: 'Zulu', ...bounds(65, 80) },
+    { ...reportedPrice, oilCompany: 'Bravo', fuelGrade: 'DIESEL', ...bounds(65, 67) },
+    { ...reportedPrice, oilCompany: 'Alpha', fuelGrade: 'RON 95', ...bounds(69, 70) },
+  ] } }));
+  await ranked.settle();
+  const rowNames = ranked.nodes().filter(n => n.type === 'ThemedText' &&
+    ['Alpha', 'Bravo', 'Zulu'].includes(n.props.children)).map(n => n.props.children);
+  assert.deepEqual(rowNames, ['Bravo', 'Zulu', 'Alpha'],
+    'Company rows sort by each lowest current price across fuels, with ties sorted by name');
 
   const searchLocations = [manila, { city: 'North Cebu', province: 'Cebu' },
     ...Array.from({ length: 12 }, (_, i) => ({ city: `Area ${i}`, province: 'Cebu' })), cebu];

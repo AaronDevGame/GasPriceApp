@@ -66,7 +66,7 @@ function locationSearchRank({ city, province }: DoePriceLocation, query: string)
 type TablePrice = CompanyPrice & { changePerLiter?: number; previousPrice?: DoePreviousPrice };
 type PriceRange = Pick<TablePrice, 'minPricePerLiter' | 'maxPricePerLiter' | 'changePerLiter' | 'previousPrice'>;
 
-function companyRows(prices: TablePrice[], sortByPrice: boolean) {
+function companyRows(prices: TablePrice[]) {
   const companies = new Map<string, { name: string; prices: Map<string, PriceRange>; lowest: number }>();
   for (const price of prices) {
     if (!grades.some(grade => grade.value === price.fuelGrade)) continue;
@@ -83,13 +83,17 @@ function companyRows(prices: TablePrice[], sortByPrice: boolean) {
     company.lowest = Math.min(company.lowest, price.minPricePerLiter);
     companies.set(company.name, company);
   }
-  return [...companies.values()].sort((a, b) =>
-    (sortByPrice ? a.lowest - b.lowest : 0) || a.name.localeCompare(b.name));
+  return [...companies.values()].sort((a, b) => a.lowest - b.lowest || a.name.localeCompare(b.name));
 }
 
 type FadeStyle = ComponentProps<typeof Animated.View>['style'];
+const webChangeStyles = StyleSheet.create({
+  advicePositive: { color: '#236348' },
+  priceIncrease: { color: '#A42D39' },
+  textSecondary: { color: WebHeaderMutedText },
+});
 
-function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotion, lineHeight }: {
+function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotion, lineHeight, web }: {
   company: string;
   grade: string;
   price: PriceRange;
@@ -97,16 +101,19 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
   fade: { change: Record<ReturnType<typeof describeDoePriceChange>['themeColor'], FadeStyle>; previous: FadeStyle };
   reduceMotion: boolean;
   lineHeight: number;
+  web: boolean;
 }) {
   const change = describeDoePriceChange(price, previous);
   const prior = companyPriceLabel(previous);
   return <View accessible accessibilityLabel={`${company}, ${grade}, ${change.description}. Previous DOE price ₱${prior} per liter.`}
     style={[styles.changeDetails, !reduceMotion && { minHeight: 2 * lineHeight }]}>
     <Animated.View aria-hidden style={reduceMotion ? undefined : fade.change[change.themeColor]}>
-      <ThemedText type="small" themeColor={change.themeColor} style={styles.price}>{change.label}</ThemedText>
+      <ThemedText type="small" themeColor={change.themeColor}
+        style={[styles.price, web && webChangeStyles[change.themeColor]]}>{change.label}</ThemedText>
     </Animated.View>
     <Animated.View aria-hidden style={reduceMotion ? undefined : [styles.previousPrice, fade.previous]}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.price}>{`◷ ₱${prior}`}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary"
+        style={[styles.price, web && styles.webMutedText]}>{`◷ ₱${prior}`}</ThemedText>
     </Animated.View>
   </View>;
 }
@@ -147,7 +154,6 @@ export default function FuelPricesScreen() {
   const [search, setSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [showCities, setShowCities] = useState(false);
-  const [sortByPrice, setSortByPrice] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const requestCityLocation = () => {
     void fuel.useLocation(() => {
@@ -336,7 +342,8 @@ export default function FuelPricesScreen() {
       month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
     })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
   } : null;
-  const rows = companyRows(tablePrices, sortByPrice);
+  const rows = companyRows(tablePrices);
+  const orderLabel = estimateLabel ? 'Lowest estimated price first' : 'Lowest reported price first';
   const hasPriceComparison = tablePrices.some(price => price.previousPrice);
   const reduceMotion = useReducedMotion();
   const historyOpacity = useSharedValue(0);
@@ -547,57 +554,65 @@ export default function FuelPricesScreen() {
               </View>}
             </FuelMap>
           </View>
-          <View style={[styles.panel, styles.comparison]} onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
+          <View style={[styles.panel, styles.comparison, web && styles.webComparison, web && desktop && styles.desktopComparison]}
+            onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <View style={styles.comparisonControls}>
-              <View style={styles.comparisonTitle}>
-                <ThemedText accessibilityRole="header" aria-level={2} style={styles.sectionTitle}>Company prices</ThemedText>
-                {visibleSelection && <ThemedText type="small" themeColor="textSecondary">
+              <View style={[styles.comparisonTitle, web && styles.webComparisonTitle]}>
+                <ThemedText accessibilityRole="header" aria-level={2}
+                  style={[styles.sectionTitle, web && styles.webText]}>Company prices</ThemedText>
+                {visibleSelection && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>
                   {!estimateLabel && report?.prices.length ? doeCoverageLabel(report) : doeLocationLabel(visibleSelection)}
                 </ThemedText>}
               </View>
-              {!!tablePrices.length && <Pressable accessibilityRole="button" onPress={() => setSortByPrice(value => !value)}
-                style={({ pressed, hovered }) => [styles.control, (pressed || hovered) && styles.controlActive]}>
-                <ThemedText type="smallBold" style={styles.controlLabel}>Sort: {sortByPrice ?
-                  estimateLabel ? 'Lowest estimated price' : 'Lowest reported price' : 'Company name'} ↕</ThemedText>
-              </Pressable>}
+              {!!rows.length && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}
+                accessibilityLabel={`${orderLabel}, based on each company’s lowest price across the listed fuels.`}>
+                {orderLabel}
+              </ThemedText>}
             </View>
-            {!visibleSelection && <ThemedText themeColor="textSecondary">
+            {!visibleSelection && <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
               {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
                 authenticated ? 'Select an area to see company prices.' : 'Reconnect to see company prices.'}
             </ThemedText>}
             {visibleSelection && !estimateLabel && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
-              <ActivityIndicator /><ThemedText>Loading company prices…</ThemedText>
+              <ActivityIndicator color={web ? WebHeaderAccent : undefined} />
+              <ThemedText style={web && styles.webText}>Loading company prices…</ThemedText>
             </View>}
             {!estimateLabel && activeDetails?.error && <View>
-              <ThemedText accessibilityRole="alert">{activeDetails.error}</ThemedText>
+              <ThemedText accessibilityRole="alert" style={web && styles.webText}>{activeDetails.error}</ThemedText>
               <DashboardAction title="Retry" onPress={() => { saveDetails(reportKey, undefined); setReportRetry(value => value + 1); }} />
             </View>}
             {activeDetails && !activeDetails.error && !tablePrices.length &&
-              <ThemedText themeColor="textSecondary">No recent DOE company prices are available for this area.</ThemedText>}
+              <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
+                No recent DOE company prices are available for this area.
+              </ThemedText>}
             {!!tablePrices.length && <>
-              <ThemedText type="small" themeColor="textSecondary">{estimateLabel ? `${estimateLabel} · ₱/L` :
+              <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{estimateLabel ? `${estimateLabel} · ₱/L` :
                 `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
-              {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary">
+              {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>
                 Compared with the previous week’s DOE report · ◷ Previous price
               </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
-                <View style={[styles.table, { minWidth: tableMinWidth }]}>
-                  <View style={[styles.priceRow, styles.tableHeader]}>
-                    <ThemedText type="smallBold" style={styles.company}>Company</ThemedText>
-                    {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={styles.amount}>{grade.label}</ThemedText>)}
+                <View style={[styles.table, web && styles.webTable, { minWidth: tableMinWidth }]}>
+                  <View style={[styles.priceRow, styles.tableHeader, web && styles.webTableHeader]}>
+                    <ThemedText type="smallBold" style={[styles.company, web && styles.webText]}>Company</ThemedText>
+                    {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={[styles.amount, web && styles.webText]}>
+                      {grade.label}
+                    </ThemedText>)}
                   </View>
                   {rows.map(company => {
                     const station = stationsByCompany?.get(companyKey(company.name))?.station;
                     const Row = station ? Pressable : View;
-                    const rowStyle = [styles.priceRow, styles.tableRow];
+                    const rowStyle = [styles.priceRow, styles.tableRow, web && styles.webTableRow];
                     return <Row key={company.name} {...(station ? {
                       accessibilityRole: 'button' as const,
                       accessibilityHint: 'Zooms to the station and opens its price details.',
                       onPress: () => focusStation(station),
                       style: ({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
-                        [rowStyle, (pressed || hovered) && styles.cityOptionActive],
+                        [rowStyle, (pressed || hovered) && (web ? styles.webBackground : styles.cityOptionActive)],
                     } : { style: rowStyle })}>
-                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink]}>{company.name}</ThemedText>
+                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink, web && styles.webText]}>
+                        {company.name}
+                      </ThemedText>
                       {grades.map(grade => {
                         const range = company.prices.get(grade.value);
                         const label = range ? companyPriceLabel(range) : '—';
@@ -605,15 +620,15 @@ export default function FuelPricesScreen() {
                         const change = estimateLabel && !previous ? range?.changePerLiter : undefined;
                         const changeLabel = change === undefined ? null : change === 0 ? 'No change' :
                           `${change < 0 ? '↓' : '↑'} ₱${Math.abs(change).toFixed(2)}`;
+                        const changeColor = change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary';
                         return <View key={grade.value} style={styles.priceCell}>
-                          <ThemedText type="small" numberOfLines={1} style={styles.price}
+                          <ThemedText type="small" numberOfLines={1} style={[styles.price, web && styles.webPrice]}
                             accessibilityLabel={`${company.name}, ${grade.label}, ${range ?
                               `${estimateLabel ? 'estimated, ' : ''}${label} pesos per liter` : 'unavailable'}`}>
                             {range ? `₱${label}` : label}
                           </ThemedText>
                           {changeLabel && <ThemedText type="small" numberOfLines={1}
-                            themeColor={change ? change < 0 ? 'advicePositive' : 'priceIncrease' : 'textSecondary'}
-                            style={styles.price}
+                            themeColor={changeColor} style={[styles.price, web && webChangeStyles[changeColor]]}
                             accessibilityLabel={`${company.name}, ${grade.label}, ${change ?
                               `${change < 0 ? 'decrease' : 'increase'} of ₱${Math.abs(change).toFixed(2)} per liter` : 'no change'}`}>
                             {changeLabel}
@@ -621,16 +636,21 @@ export default function FuelPricesScreen() {
                           {range && previous && <PriceChangeDetails
                             company={company.name} grade={grade.label} price={range} previous={previous}
                             fade={{ change: changeFade, previous: previousFade }} reduceMotion={reduceMotion}
-                            lineHeight={18 * Math.max(1, fontScale)} />}
+                            lineHeight={18 * Math.max(1, fontScale)} web={web} />}
                         </View>;
                       })}
                     </Row>;
                   })}
                 </View>
-              </ScrollView> : <ThemedText themeColor="textSecondary">No company prices for these fuels in the selected report.</ThemedText>}
+              </ScrollView> : <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
+                No company prices for these fuels in the selected report.
+              </ThemedText>}
             </>}
-            {showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
+            {!web && showLocal && <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />}
           </View>
+          {web && showLocal && <View style={[styles.panel, styles.comparison]}>
+            <RecentPriceUpdates area={showLocal.area.name} updates={fuel.updates} error={fuel.historyError} />
+          </View>}
         </View>
         {(!web || desktop) && <AppFooter lightBackground={web} />}
       </RefreshableScrollView>
@@ -683,7 +703,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
   controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
   controlDimmed: { opacity: 0.65 },
-  controlLabel: { fontSize: 12, color: colors.accent },
   cityList: { gap: 6, padding: 12 },
   search: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     paddingHorizontal: 16, paddingVertical: 10, borderColor: FuelAccent, backgroundColor: colors.inset },
@@ -693,12 +712,18 @@ const styles = StyleSheet.create({
   cityOptionActive: { backgroundColor: colors.raised },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   comparison: { padding: 12, gap: 12 },
+  webComparison: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9', borderRadius: 16, padding: 14 },
+  desktopComparison: { padding: 24 },
   comparisonTitle: { flexGrow: 1, flexShrink: 1, gap: 2 },
+  webComparisonTitle: { borderLeftWidth: 3, borderLeftColor: FuelAccent, paddingLeft: 10 },
   comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   tableContent: { flexGrow: 1 },
   table: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.inset },
   tableHeader: { backgroundColor: colors.raised },
+  webTable: { borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
+  webTableHeader: { backgroundColor: WebHeaderBackground, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   tableRow: { borderTopWidth: 1, borderColor: colors.border },
+  webTableRow: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#D5DEE9' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 12, paddingHorizontal: 7 },
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
   companyLink: { color: colors.accent, textDecorationLine: 'underline' },
@@ -706,4 +731,5 @@ const styles = StyleSheet.create({
   changeDetails: { justifyContent: 'center' },
   previousPrice: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   price: { textAlign: 'right', fontVariant: ['tabular-nums'], fontSize: 12, lineHeight: 18 },
+  webPrice: { color: WebHeaderText, fontWeight: '700' },
 });
