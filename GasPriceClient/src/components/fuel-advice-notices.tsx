@@ -179,12 +179,12 @@ export function FuelAdviceNotices({ compact = false, active = true }: { compact?
 }
 
 const styles = StyleSheet.create({
-  notices: { flexDirection: 'row', flexGrow: 1, flexShrink: 1, gap: 10 },
-  compactNotices: { gap: 8 },
-  desktopNotices: { gap: 16 },
-  notice: { flex: 1, minWidth: 0, justifyContent: 'space-between', borderWidth: 1, borderRadius: 20,
+  notices: { flexGrow: 1, flexShrink: 1 },
+  compactNotices: { flexDirection: 'row', gap: 8 },
+  desktopNotices: { gap: 12 },
+  notice: { minWidth: 0, justifyContent: 'space-between', borderWidth: 1, borderRadius: 20,
     paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
-  compactNotice: { paddingHorizontal: 8, paddingVertical: 8, justifyContent: 'flex-start', borderRadius: 13, gap: 3 },
+  compactNotice: { flex: 1, paddingHorizontal: 8, paddingVertical: 8, justifyContent: 'flex-start', borderRadius: 13, gap: 3 },
   noticeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   noticeTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
   noticeMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   desktopChevron: { fontSize: 24, lineHeight: 24, fontWeight: '700' },
   narrowText: { fontSize: 11, lineHeight: 15 },
   narrowCaption: { fontSize: 10, lineHeight: 14 },
-  desktopPrice: { flex: 1, minWidth: 0 },
+  desktopPrice: { flex: 1.2, minWidth: 0 },
   amount: { fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'] },
   priceCaption: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   priceLabel: { flexShrink: 1, fontSize: 11, lineHeight: 15 },

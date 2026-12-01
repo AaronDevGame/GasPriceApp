@@ -418,19 +418,26 @@ export default function FuelPricesScreen() {
           {web ? <View style={styles.hero}>
             <View style={[styles.heroContent, desktop && styles.desktopHeroContent]}>
               {!desktop && <View style={styles.heroBrand}><GasUpBrand /></View>}
-              <View style={styles.heroCopy}>
-                <ThemedText type="smallBold" style={styles.heroDate}>
-                  Philippine pump prices · {headlineDate.format(news.now)}
-                </ThemedText>
-                <ThemedText accessibilityRole="header" aria-level={1} style={[styles.heroTitle, desktop && styles.desktopHeroTitle]}>
-                  What you’ll pay at the pump today.
-                </ThemedText>
-                <ThemedText style={styles.heroDescription}>
-                  Confirmed price changes from the oil companies, with estimated pump ranges for your area, in pesos per liter.
-                </ThemedText>
+              <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
+                <View style={[styles.heroIntro, desktop && styles.desktopHeroIntro]}>
+                  <View style={styles.heroCopy}>
+                    <ThemedText type="smallBold" style={styles.heroDate}>
+                      Philippine pump prices · {headlineDate.format(news.now)}
+                    </ThemedText>
+                    <ThemedText accessibilityRole="header" aria-level={1} style={[styles.heroTitle, desktop && styles.desktopHeroTitle]}>
+                      What you’ll pay at the pump today.
+                    </ThemedText>
+                    <ThemedText style={styles.heroDescription}>
+                      Confirmed price changes from the oil companies, with estimated pump ranges for your area, in pesos per liter.
+                    </ThemedText>
+                  </View>
+                  {!desktop && <FuelNewsHeadline items={news.items} />}
+                </View>
+                <View style={desktop && styles.desktopHeroNotices}>
+                  <FuelAdviceNotices compact={!desktop} active={focused} />
+                </View>
               </View>
-              <FuelNewsHeadline items={news.items} />
-              <FuelAdviceNotices compact={!desktop} active={focused} />
+              {desktop && <FuelNewsHeadline items={news.items} />}
             </View>
           </View> : <>
             <MobileHeader style={styles.mobileHeader} />
@@ -630,6 +637,11 @@ const styles = StyleSheet.create({
   heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
   desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
   heroBrand: { alignSelf: 'flex-start' },
+  heroLead: { gap: 20 },
+  desktopHeroLead: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  heroIntro: { gap: 20 },
+  desktopHeroIntro: { flex: 1, minWidth: 0 },
+  desktopHeroNotices: { width: '37%', minWidth: 356 },
   heroCopy: { width: '100%', maxWidth: 650, gap: 12 },
   heroDate: { color: WebHeaderAccent, textTransform: 'uppercase', fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.6 },
   heroTitle: { color: WebHeaderText, fontFamily: Fonts.sans, fontSize: 37, lineHeight: 40, fontWeight: '800', letterSpacing: -1.4 },
