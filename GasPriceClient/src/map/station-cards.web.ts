@@ -83,7 +83,7 @@ export function createStationCards() {
       entries.delete(id);
     }
     positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, projectPoint,
-      userPosition, locationControlWidth, zoomControl, positions);
+      userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
     for (const [id, { card, element, tail }] of entries) {
       const position = positions.get(id);
       element.hidden = !position;

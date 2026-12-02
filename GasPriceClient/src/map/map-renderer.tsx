@@ -16,7 +16,7 @@ import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, M
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
-import { fuelMapBaseStyle } from './map-style';
+import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { routeColor, routePadding } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
@@ -213,10 +213,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
     const highlighted = shape.areaId === selected;
+    const area = highlighted ? fuelMapAreas.selected : fuelMapAreas.neutral;
+    const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
       tappable onPress={() => onSelect(shape.areaId)} strokeWidth={shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
-      zIndex={highlighted ? 1 : 0} strokeColor={highlighted ? '#D38B00' : '#3F83BE'}
-      fillColor={highlighted ? 'rgba(255, 209, 102, 0.33)' : 'rgba(52, 142, 240, 0.12)'} />;
+      zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={area.fill + alpha} />;
   }), [shapes, visibleBounds, selected, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected), [priceMode, snapshot, selected]);
   const labelViewport = snapshot.viewport && size.width && size.height
@@ -341,7 +342,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const { width, height } = event.nativeEvent.layout;
     setSize(old => old.width === width && old.height === height ? old : { width, height });
   }}>
-    <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.fill}
+    <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.basemap}
       initialCamera={locationFocus ? { center: coordinate(locationFocus.center), zoom: locationFocus.zoom, pitch: 0, heading: 0 } : undefined}
       initialRegion={locationFocus ? undefined : { ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
@@ -423,6 +424,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   </View>;
 }
 const styles = StyleSheet.create({
+  basemap: { flex: 1, backgroundColor: fuelMapBackground },
   stationLabel: { position: 'absolute', top: stationPinLabel.y - 7, height: 14,
     left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   stationCount: { color: 'white', fontSize: 10, lineHeight: 14, fontWeight: '700', includeFontPadding: false },

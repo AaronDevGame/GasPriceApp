@@ -4,8 +4,8 @@ import { cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelCo
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelColors = {
-  selected: { background: '#116453', border: '#92F4C8' },
-  neutral: { background: 'rgba(60, 68, 77, 0.87)', border: '#9AA5B1' },
+  selected: { background: '#2C211B', border: '#FF8A3D' },
+  neutral: { background: '#101419', border: '#65778E' },
   unavailableText: '#E7EBF0',
   skeleton: { background: 'rgba(17, 31, 48, 0.92)', border: '#7997B5' },
 };

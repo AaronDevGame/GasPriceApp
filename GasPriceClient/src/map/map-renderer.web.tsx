@@ -16,7 +16,7 @@ import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
-import { fuelMapBaseStyle } from './map-style';
+import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { routeColor, routePadding } from './driving-route';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -374,7 +374,7 @@ export default function MapRenderer(props: MapRendererProps) {
         restriction: { latLngBounds: literalBounds(bounds), strictBounds: false },
         mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
         rotateControl: false, tilt: 0, heading: 0, gestureHandling: 'greedy',
-        styles: fuelMapBaseStyle,
+        backgroundColor: fuelMapBackground, styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
       const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -584,9 +584,10 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     for (const { shape, areaId, hasOutline } of shapes.current) {
       const selected = areaId === props.selected;
+      const area = selected ? fuelMapAreas.selected : fuelMapAreas.neutral;
       shape.setOptions({
-        strokeColor: selected ? '#D38B00' : '#3F83BE', strokeWeight: hasOutline ? (selected ? 2.5 : 1) : 0,
-        fillColor: selected ? '#FFD166' : '#348EF0', fillOpacity: selected ? 0.33 : 0.12,
+        strokeColor: area.stroke, strokeWeight: hasOutline ? (selected ? 2.5 : 1) : 0,
+        fillColor: area.fill, fillOpacity: area.opacity,
         zIndex: selected ? 1 : 0,
       });
     }

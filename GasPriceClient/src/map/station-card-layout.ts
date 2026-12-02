@@ -2,6 +2,7 @@ import type { LabelRectangle } from './labels';
 import { cityLabelControls } from './mobile-city-labels';
 import { stationPin } from './station-pin';
 import type { StationCard } from './station-prices';
+import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 
 // Connect the nearest card edge to the visible pin, including clamped and diagonal placements.
@@ -22,7 +23,7 @@ type Placement = LabelRectangle & { side: number; tail: { x: number; y: number; 
 
 export function placeStationCards(cards: readonly StationCard[], viewport: Pick<Viewport, 'width' | 'height'>,
   projectPoint: (point: Point) => Point | null, userPosition: Point | null | undefined, locationControlWidth: number,
-  hasZoomControl: boolean, previous?: ReadonlyMap<string, Placement>) {
+  hasZoomControl: boolean, previous?: ReadonlyMap<string, Placement>, selection?: StationMarker | null) {
   const { width, height } = viewport;
   const obstacles: LabelRectangle[] = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
   if (userPosition) obstacles.push({ x: userPosition[0], y: userPosition[1], width: 16, height: 16 });
@@ -32,8 +33,9 @@ export function placeStationCards(cards: readonly StationCard[], viewport: Pick<
     if (!point || point[0] < 0 || point[0] > width || point[1] < 0 || point[1] > height) return [];
     const [x, y] = point;
     obstacles.push({ x, y: y - stationPin.anchor.y + stationPin.height / 2, width: stationPin.width, height: stationPin.height });
-    return [{ card, x, y }];
-  });
+    const priority = isSelectedStation(card.station, selection) ? 2 : Number(!!card.rows);
+    return [{ card, x, y, priority }];
+  }).sort((a, b) => b.priority - a.priority);
   const placed = new Map<string, Placement>();
   for (const { card, x, y } of positions) {
     const { width: w, height: h } = card;

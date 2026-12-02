@@ -1238,6 +1238,16 @@ assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details
 assert.equal(pricedElement.children.at(-1).hidden, false, 'Closing details restores the card tail');
 draw(frame, [], undefined, 0);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
+
+const crowdedFrame = { ...frame, viewport: { width: 230, height: 145 },
+  projectPoint: ([x]) => [x === namedStation.lng ? 95 : 140, 130] };
+draw(crowdedFrame, [namedStation, pricedStation], webPricing, 0);
+const [crowdedName, crowdedPrice] = rootElement.children;
+assert.equal(crowdedName.hidden, true, 'A name-only card yields space to a priced card');
+assert.equal(crowdedPrice.hidden, false);
+draw(crowdedFrame, [namedStation, pricedStation], { ...webPricing, selection: namedStation }, 0);
+assert.equal(crowdedName.hidden, false, 'The selected station takes priority even without prices');
+assert.equal(crowdedPrice.hidden, true);
 for (const [i, marker] of cityMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
   for (const other of cityMarkers.slice(i + 1)) {

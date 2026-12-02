@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Colors, FuelAccent } from '@/constants/theme';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
@@ -14,13 +15,13 @@ import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
 
-function PriceRows({ rows, icons = false }: { rows: StationPriceRows; icons?: boolean }) {
+function PriceRows({ rows, icons = false, highlighted = false }: { rows: StationPriceRows; icons?: boolean; highlighted?: boolean }) {
   return rows.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
     <View style={styles.fuelLabel}>
       {icons && <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain" accessible={false} />}
       <Text maxFontSizeMultiplier={1.1} style={styles.grade}>{label}</Text>
     </View>
-    <Text maxFontSizeMultiplier={1.1} style={styles.amount}>{price}</Text>
+    <Text maxFontSizeMultiplier={1.1} style={[styles.amount, highlighted && styles.highlightedAmount]}>{price}</Text>
   </View>);
 }
 
@@ -32,7 +33,7 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
   const cards = useMemo(() => stations.map(station => stationCard(station, { source, lookup, open })),
     [stations, source, lookup, open]);
   const positions = placeStationCards(cards, viewport, point => project(point, viewport),
-    userPoint && project(userPoint, viewport), locationControlWidth, hasZoomControl);
+    userPoint && project(userPoint, viewport), locationControlWidth, hasZoomControl, undefined, selection);
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     {cards.map(({ station, names, rows, status, interactive }) => {
@@ -45,14 +46,14 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
         {names.map((name, index) => <Text key={index} numberOfLines={1} maxFontSizeMultiplier={1}
           style={styles.company}>{name}</Text>)}
         <Text numberOfLines={1} maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>
-        {rows && <PriceRows rows={rows} />}
+        {rows && <PriceRows rows={rows} highlighted={selected} />}
       </>;
       return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
       ]}>
         {!selected && <View pointerEvents="none" style={[styles.tail, {
           left: tail.x - tail.length / 2, top: tail.y - 4, borderLeftWidth: tail.length,
-          borderLeftColor: '#8395AA', transform: [{ rotate: `${tail.angle}rad` }],
+          borderLeftColor: '#65778E', transform: [{ rotate: `${tail.angle}rad` }],
         }]} />}
         {interactive
           ? <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(station)} style={style}>
@@ -97,7 +98,7 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
           {station.count > 1 && <Text style={styles.detailsTitle}>{member.name}</Text>}
           {company && source ? <>
             <Text style={styles.grade}>{source.label} · {company.name} · ₱/L</Text>
-            <PriceRows rows={company.rows} icons />
+            <PriceRows rows={company.rows} icons highlighted />
           </> : <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel={`Get directions to ${member.name}`}
             accessibilityState={{ disabled: trip?.loading }} disabled={trip?.loading}
@@ -143,9 +144,9 @@ const styles = StyleSheet.create({
   selectedPosition: { zIndex: 1 },
   tail: { position: 'absolute', width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4,
     borderTopColor: 'transparent', borderBottomColor: 'transparent' },
-  selectedCard: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
-  card: { flex: 1, borderWidth: 1, borderColor: '#8395AA', borderRadius: 7,
-    backgroundColor: colors.inset, paddingHorizontal: 6, paddingVertical: 4 },
+  selectedCard: { borderColor: FuelAccent },
+  card: { flex: 1, borderWidth: 1, borderColor: '#65778E', borderRadius: 8,
+    backgroundColor: Colors.dark.background, paddingHorizontal: 6, paddingVertical: 4 },
   company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '700' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
@@ -153,10 +154,11 @@ const styles = StyleSheet.create({
   nozzle: { width: 13, height: 13 },
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },
   amount: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  highlightedAmount: { color: FuelAccent },
   details: { position: 'absolute', bottom: 28, left: 12, right: 12, maxWidth: 290, zIndex: 15,
-    backgroundColor: colors.panel, borderColor: '#8395AA', borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+    backgroundColor: Colors.dark.background, borderColor: FuelAccent, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-    paddingLeft: 12, paddingRight: 6, backgroundColor: colors.raised },
+    paddingLeft: 12, paddingRight: 6, backgroundColor: Colors.dark.backgroundElement },
   detailsTitle: { color: '#F0F4FA', fontSize: 15, fontWeight: '700', flexShrink: 1 },
   detailsScroll: { maxHeight: 210 },
   // Leave room for scrollbars that overlay the scroll view on some platforms.
