@@ -50,6 +50,15 @@ function Change({ label, amount }: { label: string; amount: number | null }) {
 type Adjustment = Pick<FuelAdjustment, 'effectiveDatePhilippines' | 'gasolineChangePerLiter' |
   'dieselChangePerLiter' | 'keroseneChangePerLiter'> & { oilCompany: string | null; sourceUrl?: string };
 
+const sortOptions = [
+  { key: 'gasolineChangePerLiter', label: 'Gasoline' },
+  { key: 'dieselChangePerLiter', label: 'Diesel' },
+  { key: 'keroseneChangePerLiter', label: 'Kerosene' },
+  { key: 'company', label: 'Company A–Z' },
+] as const;
+type SortBy = (typeof sortOptions)[number]['key'];
+const nationwideName = 'Nationwide adjustment';
+
 function AdjustmentCard({ item }: { item: Adjustment }) {
   const web = Platform.OS === 'web';
   const brand = item.oilCompany ? stationBrand(item.oilCompany) : null;
@@ -59,7 +68,7 @@ function AdjustmentCard({ item }: { item: Adjustment }) {
       <View style={styles.brand}>
         {brand && <StationLogo name={brand.name} logo={brand.logo} />}
         <ThemedText accessibilityRole="header" aria-level={2}
-          style={[dashboard.sectionTitle, styles.company, web && dashboard.webText]}>{brand?.name ?? 'Nationwide adjustment'}</ThemedText>
+          style={[dashboard.sectionTitle, styles.company, web && dashboard.webText]}>{brand?.name ?? nationwideName}</ThemedText>
       </View>
       <ThemedText type="small" themeColor="textSecondary" style={[styles.effectiveDate, web && dashboard.webMutedText]}>Effective {dateLabel(item.effectiveDatePhilippines)}</ThemedText>
     </View>
@@ -84,6 +93,7 @@ export default function WeeklyChangesScreen() {
   const [feed, setFeed] = useState<FuelAdjustmentFeed | null>(null);
   const [news, setNews] = useState<NewsItem[]>([]);
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortBy>('gasolineChangePerLiter');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,8 +146,19 @@ export default function WeeklyChangesScreen() {
     gasolineChangePerLiter: changes.gasoline ?? null, dieselChangePerLiter: changes.diesel ?? null,
     keroseneChangePerLiter: changes.kerosene ?? null,
   })) : activeWeek?.adjustments ?? [];
-  const activeCards = activeAdjustments.filter(item => item.gasolineChangePerLiter !== null ||
-    item.dieselChangePerLiter !== null || item.keroseneChangePerLiter !== null);
+  const activeCards = activeAdjustments
+    .filter(item => item.gasolineChangePerLiter !== null ||
+      item.dieselChangePerLiter !== null || item.keroseneChangePerLiter !== null)
+    .sort((a, b) => {
+      if (sortBy !== 'company') {
+        const aChange = a[sortBy] ?? Infinity;
+        const bChange = b[sortBy] ?? Infinity;
+        if (aChange !== bChange) return aChange - bChange;
+      }
+      const aName = stationBrand(a.oilCompany ?? nationwideName).name;
+      const bName = stationBrand(b.oilCompany ?? nationwideName).name;
+      return aName.localeCompare(bName, 'en-PH');
+    });
 
   useEffect(() => {
     if (!estimateStart || !focused) return;
@@ -247,6 +268,23 @@ export default function WeeklyChangesScreen() {
           </Pressable>;
         })}
       </ScrollView>
+      {activeCards.length > 0 && <View style={styles.sortOptions}>
+        <ThemedText type="smallBold" themeColor="textSecondary" style={web && dashboard.webMutedText}>Sort by</ThemedText>
+        {sortOptions.map(({ key, label }) => {
+          const selected = sortBy === key;
+          return <Pressable key={key} accessibilityRole="button"
+            accessibilityLabel={key === 'company' ? label : `${label} change, lowest first`}
+            aria-pressed={web ? selected : undefined} accessibilityState={web ? undefined : { selected }}
+            onPress={() => setSortBy(key)}
+            style={[pill.frame, pill.item, web ? styles.webWeekTab : {
+              backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected,
+            }, selected && (web ? pill.webItemSelected : styles.selectedWeekTab)]}>
+            <ThemedText type="smallBold" style={web ? dashboard.webText : selected && styles.selectedWeekTabText}>
+              {label}
+            </ThemedText>
+          </Pressable>;
+        })}
+      </View>}
       {activeCards.length > 0 ? <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
         transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
         {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
@@ -267,6 +305,7 @@ const styles = StyleSheet.create({
   loading: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   week: { gap: 12 }, adjustmentGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' }, adjustmentColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
   weekTabs: { gap: 8, paddingBottom: 8 },
+  sortOptions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   weekTab: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 2, borderColor: 'transparent' },
   webWeekTab: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9' },
   selectedWeekTab: { borderColor: '#76B4FF' },

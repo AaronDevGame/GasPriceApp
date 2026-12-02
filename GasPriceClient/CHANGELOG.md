@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Sort Weekly Changes by gasoline, diesel, or kerosene adjustment, or by company name.
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
