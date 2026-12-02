@@ -131,11 +131,13 @@ export default function WeeklyChangesScreen() {
   const availableWeeks = estimate ? [estimate, ...officialWeeks] : officialWeeks;
   const activeWeek = availableWeeks.find(week => week.weekStart === selectedWeek) ?? availableWeeks[0];
   const showingEstimate = activeWeek && 'cards' in activeWeek;
-  const activeCards = showingEstimate ? [...activeWeek.cards].map(([oilCompany, changes]) => ({
+  const activeAdjustments = showingEstimate ? [...activeWeek.cards].map(([oilCompany, changes]) => ({
     id: oilCompany ?? 'nationwide', oilCompany, effectiveDatePhilippines: activeWeek.weekStart,
     gasolineChangePerLiter: changes.gasoline ?? null, dieselChangePerLiter: changes.diesel ?? null,
     keroseneChangePerLiter: changes.kerosene ?? null,
   })) : activeWeek?.adjustments ?? [];
+  const activeCards = activeAdjustments.filter(item => item.gasolineChangePerLiter !== null ||
+    item.dieselChangePerLiter !== null || item.keroseneChangePerLiter !== null);
 
   useEffect(() => {
     if (!estimateStart || !focused) return;
@@ -245,12 +247,14 @@ export default function WeeklyChangesScreen() {
           </Pressable>;
         })}
       </ScrollView>
-      <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
+      {activeCards.length > 0 ? <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
         transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
         {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
           <AdjustmentCard item={item} />
         </View>)}
-      </Animated.View>
+      </Animated.View> : <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel]}>
+        <ThemedText style={web && dashboard.webMutedText}>No fuel price adjustments are listed for this week.</ThemedText>
+      </ThemedView>}
     </View>}
     <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{showingEstimate
       ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'

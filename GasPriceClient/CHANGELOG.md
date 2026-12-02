@@ -6,6 +6,7 @@
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
+- Hide Weekly Changes cards when all three fuel adjustments are missing.
 - Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
 - Place rounded station price cards near stationary map pins and remove card tails.
 - Use a charcoal fuel map with orange highlights for selected areas, station price cards, and station details. Prioritize priced and selected stations when cards compete for space.
