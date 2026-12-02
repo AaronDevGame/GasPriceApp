@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-02
+
 ### Added
 - Include the original DOE price used for each company estimate in the map feed.
 - Include prior-week DOE prices and comparable per-liter changes in the company price browser.
