@@ -24,11 +24,11 @@ export function hasStationPrices(station: StationMarker, pricing: StationPricing
 export function stationCard(station: StationMarker, pricing: StationPricing) {
   const names = (station.members ?? [station]).map(member => member.name);
   const { source } = pricing;
-  const rows = station.count === 1 && source ? pricing.lookup(station.name)?.rows : undefined;
+  const rows = station.count === 1 && source ? pricing.lookup(station.name)?.rows.filter(row => row.price !== '—') : undefined;
   const interactive = !!rows || (station.count > 1 && hasStationPrices(station, pricing));
   const status = rows && source ? `${source.label} · ₱/L`
     : interactive ? 'View station prices' : stationPricesUnavailable;
-  return { station, names, rows, interactive, status, width: 140, height: 24 + names.length * 14 + (rows?.length ?? 0) * 14 };
+  return { station, names, rows, interactive, status, width: 132, height: 24 + names.length * 14 + (rows?.length ?? 0) * 14 };
 }
 
 export type StationCard = ReturnType<typeof stationCard>;

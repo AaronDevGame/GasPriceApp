@@ -107,7 +107,7 @@
   box-sizing: border-box;
   padding: 4px 6px;
   border: 1px solid #65778e;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #101419;
   color: #f0f4fa;
   font: 11px/14px system-ui, sans-serif;
@@ -129,7 +129,7 @@ button.stationCard {
 }
 
 .stationName {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .stationStatus {
@@ -142,14 +142,6 @@ button.stationCard {
   justify-content: space-between;
   gap: 4px;
   font-variant-numeric: tabular-nums;
-}
-
-.stationTail {
-  position: absolute;
-  height: 8px;
-  background: #65778e;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-  pointer-events: none;
 }
 
 .stationCardSelected {

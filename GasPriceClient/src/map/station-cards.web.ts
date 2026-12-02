@@ -42,17 +42,13 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     row.append(grade, value);
     element.appendChild(row);
   }
-  const tail = document.createElement('span');
-  tail.className = classes.stationTail;
-  tail.setAttribute('aria-hidden', 'true');
-  element.appendChild(tail);
   element.style.width = `${card.width}px`;
   element.style.height = `${card.height}px`;
-  return { element, tail };
+  return element;
 }
 
 export function createStationCards() {
-  const entries = new Map<string, { card: StationCard; element: HTMLElement; tail: HTMLElement }>();
+  const entries = new Map<string, { card: StationCard; element: HTMLElement }>();
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition, zoomControl }: StationCardFrame,
@@ -74,9 +70,9 @@ export function createStationCards() {
       if (previous?.card.station === station) continue;
       previous?.element.remove();
       const card = stationCard(station, pricing);
-      const { element, tail } = createCard(card, station => data?.open(station));
+      const element = createCard(card, station => data?.open(station));
       root.appendChild(element);
-      entries.set(station.id, { card, element, tail });
+      entries.set(station.id, { card, element });
     }
     for (const id of remaining) {
       entries.get(id)?.element.remove();
@@ -84,19 +80,13 @@ export function createStationCards() {
     }
     positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, projectPoint,
       userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
-    for (const [id, { card, element, tail }] of entries) {
+    for (const [id, { card, element }] of entries) {
       const position = positions.get(id);
       element.hidden = !position;
       const selected = isSelectedStation(card.station, pricing.selection);
       element.classList.toggle(classes.stationCardSelected, selected);
-      tail.hidden = selected;
       if (element instanceof HTMLButtonElement) element.setAttribute('aria-pressed', String(selected));
       if (!position) continue;
-      const { x, y, length, angle } = position.tail;
-      tail.style.left = `${x - length / 2}px`;
-      tail.style.top = `${y - 4}px`;
-      tail.style.width = `${length}px`;
-      tail.style.transform = `rotate(${angle}rad)`;
       element.style.transform = `translate3d(${origin[0] + position.x - position.width / 2}px, ${origin[1] + position.y - position.height / 2}px, 0)`;
     }
   };

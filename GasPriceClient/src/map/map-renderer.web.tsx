@@ -377,7 +377,6 @@ export default function MapRenderer(props: MapRendererProps) {
         backgroundColor: fuelMapBackground, styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
-      const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
       const markers = new Map<string, { marker: google.maps.Marker; station: StationMarker; highlighted: boolean }>();
       const drawStationCards = createStationCards();
       let pricing: MapRendererProps['stationPricing'];
@@ -410,8 +409,6 @@ export default function MapRenderer(props: MapRendererProps) {
           remaining.delete(station.id);
           const existing = markers.get(station.id);
           const highlighted = isSelectedStation(station, pricing?.selection);
-          const animation = highlighted && active !== false && !motionPreference.matches ? google.maps.Animation.BOUNCE : null;
-          if (existing && (existing.marker.getAnimation() ?? null) !== animation) existing.marker.setAnimation(animation);
           if (existing?.station === station && existing.highlighted === highlighted) continue;
           const { width, height, anchor } = stationPin;
           const options: google.maps.MarkerOptions = {
@@ -434,7 +431,7 @@ export default function MapRenderer(props: MapRendererProps) {
             existing.marker.setOptions(options);
             continue;
           }
-          const marker = new google.maps.Marker({ ...options, animation, map: instance });
+          const marker = new google.maps.Marker({ ...options, map: instance });
           const entry = { marker, station, highlighted };
           markers.set(station.id, entry);
           marker.addListener('click', () => {
@@ -457,9 +454,7 @@ export default function MapRenderer(props: MapRendererProps) {
       labels.setMap(instance); overlay.current = labels;
       const scheduleStationDraw = () => labels.scheduleDraw();
       refreshStations.current = scheduleStationDraw;
-      motionPreference.addEventListener('change', scheduleStationDraw);
       disposeStations = () => {
-        motionPreference.removeEventListener('change', scheduleStationDraw);
         for (const { marker } of markers.values()) {
           google.maps.event.clearInstanceListeners(marker);
           marker.setMap(null);

@@ -39,7 +39,7 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
     {cards.map(({ station, names, rows, status, interactive }) => {
       const position = positions.get(station.id);
       if (!position) return null;
-      const { x, y, width, height, tail } = position;
+      const { x, y, width, height } = position;
       const selected = isSelectedStation(station, selection);
       const style = [styles.card, selected && styles.selectedCard];
       const contents = <>
@@ -51,10 +51,6 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
       return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
       ]}>
-        {!selected && <View pointerEvents="none" style={[styles.tail, {
-          left: tail.x - tail.length / 2, top: tail.y - 4, borderLeftWidth: tail.length,
-          borderLeftColor: '#65778E', transform: [{ rotate: `${tail.angle}rad` }],
-        }]} />}
         {interactive
           ? <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(station)} style={style}>
             {contents}
@@ -142,12 +138,10 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
 const styles = StyleSheet.create({
   cardPosition: { position: 'absolute' },
   selectedPosition: { zIndex: 1 },
-  tail: { position: 'absolute', width: 0, height: 0, borderTopWidth: 4, borderBottomWidth: 4,
-    borderTopColor: 'transparent', borderBottomColor: 'transparent' },
   selectedCard: { borderColor: FuelAccent },
-  card: { flex: 1, borderWidth: 1, borderColor: '#65778E', borderRadius: 8,
+  card: { flex: 1, borderWidth: 1, borderColor: '#65778E', borderRadius: 9,
     backgroundColor: Colors.dark.background, paddingHorizontal: 6, paddingVertical: 4 },
-  company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '700' },
+  company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
