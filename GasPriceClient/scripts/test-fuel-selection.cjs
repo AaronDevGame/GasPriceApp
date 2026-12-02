@@ -117,6 +117,7 @@ function harness(options = {}) {
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
     '@/fuel/api': api, '@/fuel/selection': selection, '@/fuel/use-fuel-prices': { useFuelPrices: () => fuel },
+    '@/fuel/desktop-fuel-area-slot': { DesktopFuelAreaSlot: 'DesktopFuelAreaSlot' },
     '@/fuel/header-prices': { useHeaderComparison: () => ({ comparison: options.comparison ?? null, setComparison }) },
     '@/news/use-latest-news': { useLatestNews: () => news }, '@/hooks/use-theme': { useTheme: () => ({}) },
     '@/hooks/use-foreground-refresh': { useForegroundRefresh: fn => { foreground = fn; } },
@@ -350,11 +351,18 @@ function harness(options = {}) {
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
-  const desktopAreaBar = desktop.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
-  const desktopAreaRow = desktopAreaBar.props.children.props.children;
-  const desktopSummary = desktopAreaRow.props.children[1];
+  const desktopHeader = () => desktop.nodes().find(n => n.type === 'DesktopFuelAreaSlot').props;
+  const desktopSelector = desktopHeader().children[0];
+  const desktopSummary = desktopSelector.props.children[1];
   assert.deepEqual(Array.from(desktopSummary.props.children.flat(), node => node.props.children),
-    ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows the same estimates beside Fuel area');
+    ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows estimates below the top header selector');
+  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel area. Manila');
+  areaButton(desktop).props.onPress(); await desktop.settle();
+  assert.equal(areaButton(desktop).props.accessibilityState.expanded, true);
+  assert(desktopHeader().children[1], 'Desktop opens the picker in the header');
+  desktop.button('Cebu City').props.onPress(); await desktop.settle();
+  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel area. Cebu City');
+  assert(!hasText(desktop, 'Est. ₱/L'), 'Switching area clears the previous estimates');
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
   assert.equal(h.button('View DOE company prices'), undefined);

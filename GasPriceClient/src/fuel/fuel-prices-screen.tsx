@@ -18,6 +18,7 @@ import { ThemedView } from '@/components/themed-view';
 import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoePreviousPrice, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
+import { DesktopFuelAreaSlot } from '@/fuel/desktop-fuel-area-slot';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
 import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
@@ -486,17 +487,38 @@ export default function FuelPricesScreen() {
     const high = compactPrice.format(bounds.maxPrice);
     return [`${label} ${low === high ? low : `${low}–${high}`}`];
   }) : [];
-  const areaPriceTextStyle = [styles.areaPriceText, desktop && styles.desktopAreaPriceText,
-    { color: desktop ? theme.textSecondary : WebHeaderMutedText }];
-  const areaPriceSummary = areaPrices.length > 0 && <View
-    style={[styles.areaPriceSummary, desktop && styles.desktopAreaPriceSummary]}>
-    <ThemedText style={areaPriceTextStyle}>Est. ₱/L</ThemedText>
-    {areaPrices.map(price => <ThemedText key={price} style={areaPriceTextStyle}>
+  const areaPriceSummary = areaPrices.length > 0 && <View style={styles.areaPriceSummary}>
+    <ThemedText style={styles.areaPriceText}>Est. ₱/L</ThemedText>
+    {areaPrices.map(price => <ThemedText key={price} style={styles.areaPriceText}>
       {`· ${price}`}
     </ThemedText>)}
   </View>;
 
+  const areaSelector = <View style={[styles.heroAreaDetails, desktop && styles.desktopAreaDetails]}>
+    <Pressable {...keepSearchOpen} accessibilityRole="button"
+      accessibilityLabel={`Change fuel area. ${areaTitle}`}
+      accessibilityState={{ expanded: citySearchSource === 'header', disabled: !authenticated }}
+      disabled={!authenticated} onPress={() => openCitySearch('header')}
+      style={({ pressed, hovered }) => [styles.heroAreaButton, hovered && styles.heroAreaButtonHovered,
+        pressed && styles.controlDimmed]}>
+      <AppIcon name="location-pin" color={WebHeaderAccent} />
+      <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
+      <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
+    </Pressable>
+    {areaPriceSummary}
+  </View>;
+  const headerSearch = citySearchSource === 'header' && <View
+    style={[styles.heroAreaSearch, desktop && styles.desktopAreaSearch]}>
+    {citySearchInput}
+    {citySearchResults}
+  </View>;
+
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
+    {desktop && focused && <DesktopFuelAreaSlot
+      onDismiss={citySearchSource === 'header' ? closeCitySearch : undefined}>
+      {areaSelector}
+      {headerSearch}
+    </DesktopFuelAreaSlot>}
     <SafeAreaView style={styles.page}>
       <RefreshableScrollView ref={scroll} lightBackground={web} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
@@ -513,24 +535,9 @@ export default function FuelPricesScreen() {
               {!desktop && <View style={styles.heroArea}>
                 <View style={styles.heroBar}>
                   <GasUpBrand />
-                  <View style={styles.heroAreaDetails}>
-                    <Pressable {...keepSearchOpen} accessibilityRole="button"
-                      accessibilityLabel={`Change fuel area. ${areaTitle}`}
-                      accessibilityState={{ expanded: citySearchSource === 'header', disabled: !authenticated }}
-                      disabled={!authenticated} onPress={() => openCitySearch('header')}
-                      style={({ pressed, hovered }) => [styles.heroAreaButton, hovered && styles.heroAreaButtonHovered,
-                        pressed && styles.controlDimmed]}>
-                      <AppIcon name="location-pin" color={WebHeaderAccent} />
-                      <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
-                      <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
-                    </Pressable>
-                    {areaPriceSummary}
-                  </View>
+                  {areaSelector}
                 </View>
-                {citySearchSource === 'header' && <View style={styles.heroAreaSearch}>
-                  {citySearchInput}
-                  {citySearchResults}
-                </View>}
+                {headerSearch}
               </View>}
               <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
                 <View style={[styles.heroIntro, desktop && styles.desktopHeroIntro]}>
@@ -573,7 +580,6 @@ export default function FuelPricesScreen() {
                   {areaTitle}
                 </ThemedText>
               </View>
-              {desktop && areaPriceSummary}
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                 onPress={() => {
                   const layout = mapLayout.current;
@@ -734,9 +740,8 @@ const styles = StyleSheet.create({
   heroBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
   areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
-  areaPriceText: { fontSize: 12, lineHeight: 16, textAlign: 'right' },
-  desktopAreaPriceSummary: { alignSelf: 'center', flexShrink: 1, marginEnd: 12, columnGap: 6 },
-  desktopAreaPriceText: { fontSize: 14, lineHeight: 20 },
+  areaPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  desktopAreaDetails: { paddingTop: 0 },
   heroAreaButton: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
     gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
@@ -744,6 +749,8 @@ const styles = StyleSheet.create({
   heroAreaName: { flexShrink: 1, color: WebHeaderText },
   heroAreaArrow: { color: WebHeaderText },
   heroAreaSearch: { gap: 6 },
+  desktopAreaSearch: { position: 'absolute', top: '100%', right: 0, width: 300, padding: 8, borderRadius: 12,
+    backgroundColor: colors.panel },
   heroLead: { gap: 20 },
   desktopHeroLead: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   heroIntro: { gap: 20 },

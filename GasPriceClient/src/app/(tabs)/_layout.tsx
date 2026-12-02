@@ -7,6 +7,7 @@ import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
 import { WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { DesktopFuelAreaHost, DesktopFuelAreaProvider } from '@/fuel/desktop-fuel-area-slot';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -30,7 +31,7 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const desktop = web && width >= 900;
-  return <HeaderPricesProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
+  return <HeaderPricesProvider><DesktopFuelAreaProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
     <Tabs screenOptions={{
     headerShown: false,
     tabBarPosition: desktop ? 'top' : 'bottom',
@@ -39,7 +40,7 @@ export default function TabLayout() {
     tabBarStyle: { backgroundColor: theme.backgroundElement, borderTopColor: theme.backgroundSelected },
     tabBarLabelStyle: { fontSize: width < 380 ? 10 : 11, fontWeight: '600', marginBottom: 6 },
     tabBarItemStyle: { paddingTop: 8 },
-  }} tabBar={web ? ({ state, navigation, insets }) => <View style={styles.nav}>
+  }} tabBar={web ? ({ state, navigation, insets }) => <View style={[styles.nav, desktop && styles.desktopNav]}>
     <View style={desktop ? styles.navInner : [styles.mobileNavInner, { paddingBottom: Math.max(4, insets.bottom) }]}>
       {desktop && <View style={styles.brand}><GasUpBrand /></View>}
       <View role="navigation" accessibilityLabel="Main navigation" style={[
@@ -59,6 +60,7 @@ export default function TabLayout() {
           </WebNavLink>
         </Link>;
       })}</View>
+      {desktop && <View style={styles.fuelAreaSlot}><DesktopFuelAreaHost /></View>}
       {!desktop && <AppFooter compact lightBackground />}
     </View>
   </View> : undefined}>
@@ -68,15 +70,17 @@ export default function TabLayout() {
       tabBarIcon: ({ color }) => <AppIcon name={item.icon} color={color} />,
     }} />)}
   </Tabs>
-  </View></HeaderPricesProvider>;
+  </View></DesktopFuelAreaProvider></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
   nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
+  desktopNav: { zIndex: 1 },
   navInner: {
     width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 24, paddingVertical: 12,
   },
   brand: { position: 'absolute', left: 24 },
+  fuelAreaSlot: { position: 'absolute', right: 24, width: '29%' },
   mobileNavInner: { width: '100%', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6 },
   mobileCapsule: { width: '100%', maxWidth: 408, padding: 4 },
   mobileTab: { flex: 1, minHeight: 52, paddingHorizontal: 2, gap: 2 },
