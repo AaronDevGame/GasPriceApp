@@ -6,6 +6,7 @@
 - Remove the three price cards above the fuel map so more of the map is visible sooner.
 
 ### Added
+- Show the active fuel area beside the logo on the mobile website and remember manually selected areas between visits.
 - Show rollbacks from the immediately preceding week in fuel advice details for companies without a rollback in the latest week for that fuel.
 - Add a gradient Beta badge to the GasUp header logo.
 - Add Waze and Apple Maps navigation links to station details. Apple Maps is available on iOS.

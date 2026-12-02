@@ -6,14 +6,14 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '../src');
 const modules = new Map();
 class ApiError extends Error { constructor(status) { super(); this.status = status; } }
-function compile(name, overrides = {}) {
+function compile(name, overrides = {}, globals = {}) {
   if (!Object.keys(overrides).length && modules.has(name)) return modules.get(name);
   const exports = {};
   const filename = path.join(root, name + (fs.existsSync(path.join(root, name + '.tsx')) ? '.tsx' : '.ts'));
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
-  vm.runInNewContext(code, { exports, console, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout,
+  vm.runInNewContext(code, { ...globals, exports, console, URLSearchParams, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout,
     requestAnimationFrame: callback => { const frame = {}; queueMicrotask(() => { if (!frame.cancelled) callback(); }); return frame; },
     cancelAnimationFrame: frame => { frame.cancelled = true; },
     require: spec => {
@@ -112,7 +112,7 @@ function harness(options = {}) {
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
-      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1 }),
+      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
       Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
@@ -127,7 +127,7 @@ function harness(options = {}) {
   overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
-  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;
+  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, { localStorage: options.storage }).default;
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
   const nodes = () => { const out = []; const visit = n => { if (Array.isArray(n)) return n.forEach(visit); if (!n || typeof n !== 'object') return; out.push(n); visit(n.props?.children); }; visit(tree); return out; };
@@ -155,6 +155,36 @@ function harness(options = {}) {
   assert.equal(areaHeading(dismissed), 'Manila');
   map(dismissed).onRequestLocation();
   assert(dismissed.calls.includes('request location'));
+  const storageEntries = new Map();
+  const storage = {
+    getItem: key => storageEntries.get(key) ?? null,
+    setItem: (key, value) => storageEntries.set(key, value),
+    removeItem: key => storageEntries.delete(key),
+  };
+  const mobile = harness({ locationPermission: 'blocked', storage });
+  const areaButton = screen => screen.nodes().find(node =>
+    node.props?.accessibilityLabel?.startsWith('Change fuel area.'));
+  await mobile.settle();
+  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel area. Manila');
+  areaButton(mobile).props.onPress();
+  await mobile.settle();
+  assert.equal(areaButton(mobile).props.accessibilityState.expanded, true);
+  assert(mobile.nodes().some(node => node.type === 'TextInput' && node.props.autoFocus));
+  assert.equal(map(mobile).citySearchButton.accessibilityState.expanded, false);
+  mobile.button('Cebu City').props.onPress();
+  await mobile.settle();
+  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel area. Cebu City');
+  assert.equal(areaButton(mobile).props.accessibilityState.expanded, false);
+  const nextVisit = harness({ initialLocationPending: true, storage });
+  await nextVisit.settle();
+  assert.equal(areaHeading(nextVisit), 'Cebu City', 'Manual area survives a fresh visit');
+  assert(selection.sameLocation(nextVisit.calls.at(-1), cebu), 'The saved area loads its company prices');
+  map(nextVisit).onReturnToLocation();
+  nextVisit.fuel.initialLocationPending = false;
+  nextVisit.render(); await nextVisit.settle();
+  assert.equal(areaHeading(nextVisit), 'Manila');
+  assert.equal(storageEntries.size, 0, 'Returning to automatic location clears the saved area');
+
   const browserCalls = screen => screen.calls.filter(call => call === 'default' || typeof call === 'object');
   reload.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila), priceKind: 'doe_reported' });
   await reload.settle();
@@ -204,6 +234,7 @@ function harness(options = {}) {
   imusEstimate.setResponse(async () => ({ selected: imusReport }));
   await imusEstimate.settle();
   assert(hasText(imusEstimate, 'Lowest estimated price first'));
+  assert(hasText(imusEstimate, 'Estimated pump prices in Imus'));
   assert(hasText(imusEstimate, '₱81.49–81.50'));
   assert(hasText(imusEstimate, '₱61.00–64.60'));
   assert(hasText(imusEstimate, '₱62.00–65.60'));
@@ -329,8 +360,8 @@ function harness(options = {}) {
   map(h).onLocationChange(imusLocation, cityId(imusLocation)); await h.settle();
   const empty = 'No recent DOE company prices are available for this area.';
   assert(hasText(h, empty));
-  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 2,
-    'The area summary and the company section both name the selected area');
+  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 3,
+    'The header, area summary and company section name the selected area');
   finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
   assert(hasText(h, empty), 'A late report cannot replace the selected area’s empty state');
   assert(!hasText(h, 'Lowest reported price first'));
@@ -395,7 +426,7 @@ function harness(options = {}) {
   assert.equal(searchButton().accessibilityState.expanded, false);
   searchButton().onPress(); await h.settle();
   assert.equal(searchInput().props.value, '', 'Reopening starts with a fresh query');
-  h.button('Cebu City').props.onPress(); await h.settle();
+  searchResults()[0].props.onPress(); await h.settle();
   assert.equal(map(h).location.city, 'Cebu City', 'Search selection can center the map');
   const beforeRefresh = browserCalls(h).length;
   h.foreground(); h.foreground(); await h.settle();
