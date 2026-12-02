@@ -128,7 +128,32 @@ button.stationCard {
   overflow-wrap: anywhere;
 }
 
+.stationHeading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stationLogo {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  width: 14px;
+  height: 14px;
+}
+
+.stationLogo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+}
+
 .stationName {
+  min-width: 0;
   font-weight: 500;
 }
 

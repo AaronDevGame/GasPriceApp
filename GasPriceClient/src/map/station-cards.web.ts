@@ -1,3 +1,7 @@
+import { Asset } from 'expo-asset';
+
+import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/station-brands';
+
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { stationCard, type StationCard, type StationPricing } from './station-prices';
@@ -25,8 +29,27 @@ function createCard(card: StationCard, open: StationPricing['open']) {
   }
   for (const name of card.names) {
     const heading = document.createElement('span');
-    heading.className = classes.stationName;
-    heading.textContent = name;
+    heading.className = classes.stationHeading;
+    const logo = stationMapBrand(name)?.logo;
+    if (logo) {
+      const mark = document.createElement('span');
+      mark.className = classes.stationLogo;
+      const image = document.createElement('img');
+      image.src = Asset.fromModule(stationLogoAssets[logo]).uri;
+      image.alt = '';
+      if (logo === 'cleanfuel' || logo === 'ecooil') {
+        const crop = stationLogoCrops[logo];
+        image.style.width = `${crop.width * 14 / 44}px`;
+        image.style.left = `${crop.left * 14 / 44}px`;
+        image.style.objectFit = 'fill';
+      }
+      mark.appendChild(image);
+      heading.appendChild(mark);
+    }
+    const label = document.createElement('span');
+    label.className = classes.stationName;
+    label.textContent = name;
+    heading.appendChild(label);
     element.appendChild(heading);
   }
   const status = document.createElement('span');

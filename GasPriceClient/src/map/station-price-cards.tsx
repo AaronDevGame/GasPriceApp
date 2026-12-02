@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { StationLogo } from '@/components/station-brand';
+import { stationMapBrand } from '@/fuel/station-brands';
 import { Colors, FuelAccent } from '@/constants/theme';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
@@ -26,10 +28,20 @@ function PriceRows({ rows, icons = false, highlighted = false }: { rows: Station
   </View>);
 }
 
+function StationHeading({ name, compact = false, header = false }: { name: string; compact?: boolean; header?: boolean }) {
+  const brand = stationMapBrand(name);
+  return <View style={styles.stationHeading}>
+    {brand?.logo && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <StationLogo {...brand} size={compact ? 14 : 22} />
+    </View>}
+    <Text accessibilityRole={header ? 'header' : undefined} maxFontSizeMultiplier={compact ? 1 : undefined}
+      style={compact ? styles.company : styles.detailsTitle}>{name}</Text>
+  </View>;
+}
+
 function StationCardContents({ card, selected = false }: { card: StationCard; selected?: boolean }) {
   return <>
-    {card.names.map((name, index) => <Text key={index} maxFontSizeMultiplier={1}
-      style={styles.company}>{name}</Text>)}
+    {card.names.map((name, index) => <StationHeading key={index} name={name} compact />)}
     <Text maxFontSizeMultiplier={1} style={styles.source}>{card.status}</Text>
     {card.rows && <PriceRows rows={card.rows} highlighted={selected} />}
   </>;
@@ -105,9 +117,9 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
 
   return <View style={styles.details}>
     <View style={styles.detailsHeader}>
-      <Text accessibilityRole="header" style={styles.detailsTitle}>
-        {station.count > 1 ? `${station.count} fuel stations` : station.name}
-      </Text>
+      {station.count > 1
+        ? <Text accessibilityRole="header" style={styles.detailsTitle}>{station.count} fuel stations</Text>
+        : <StationHeading name={station.name} header />}
       <Pressable accessibilityRole="button" accessibilityLabel="Close station details" onPress={close} style={styles.action}>
         <Text style={styles.link}>Close</Text>
       </Pressable>
@@ -117,7 +129,7 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
         const company = lookup(member.name);
         const trip = directions?.stationId === member.id ? directions : null;
         return <View key={member.id} style={styles.detailsStation}>
-          {station.count > 1 && <Text style={styles.detailsTitle}>{member.name}</Text>}
+          {station.count > 1 && <StationHeading name={member.name} />}
           {company && source ? <>
             <Text style={styles.grade}>{source.label} · {company.name} · ₱/L</Text>
             <PriceRows rows={company.rows} icons highlighted />
@@ -169,7 +181,8 @@ const styles = StyleSheet.create({
   measureCard: { position: 'absolute', alignSelf: 'flex-start' },
   card: { borderWidth: 1, borderColor: '#65778E', borderRadius: 9,
     backgroundColor: Colors.dark.background, paddingHorizontal: 6, paddingVertical: 4 },
-  company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
+  stationHeading: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Show company logos beside station names on map cards and in station details.
 - Add “AI-powered fuel price intelligence” and a static sparkle below the GasUp wordmark.
 - Sort Weekly Changes by gasoline, diesel, or kerosene adjustment, or by company name.
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.

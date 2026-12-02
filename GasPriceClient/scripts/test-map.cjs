@@ -38,7 +38,8 @@ function harness(overrides = {}) {
         if (spec === './api') return { mapApi: api };
         if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
-        if (spec.endsWith('.svg')) return spec;
+        if (spec === 'expo-asset') return { Asset: { fromModule: uri => ({ uri }) } };
+        if (spec.endsWith('.svg') || spec.endsWith('.png')) return spec;
         if (spec.endsWith('.module.css')) return {};
         return load(spec.replace('./', ''));
       },
@@ -1242,9 +1243,13 @@ draw(frame, [namedStation, pricedStation], webPricing, 0);
 const [unpricedElement, pricedElement] = rootElement.children;
 assert.equal(unpricedElement.tag, 'div');
 assert.equal(unpricedElement.click, undefined);
-assert.equal(unpricedElement.children[0].textContent, namedStation.name);
+assert.equal(unpricedElement.children[0].children[0].textContent, namedStation.name);
 assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
+const [logoFrame, branchName] = pricedElement.children[0].children;
+assert.match(logoFrame.children[0].src, /flyingv\.png$/, 'Unselected station cards resolve logos from branch names');
+assert.equal(branchName.textContent, pricedStation.name);
+assert.equal(pricedElement.attributes['aria-pressed'], 'false');
 pricedElement.click();
 assert.equal(opened, pricedStation);
 assert.equal(pricedElement.style.transform, 'translate3d(272px, 208px, 0)', 'Position the price card using its measured width');
@@ -1257,6 +1262,11 @@ assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted
 assert.equal(pricedElement.measureCount, 1, 'Panning reuses the measured size');
 assert.equal(unpricedElement.style.transform, 'translate3d(65px, 211px, 0)');
 assert.equal(unpricedElement.children.length, 2, 'Station cards render without a tail');
+const { stationMapBrand } = stationHarness.load('../fuel/station-brands');
+assert.equal(stationMapBrand('Caltex')?.logo, 'caltex');
+assert.equal(stationMapBrand('Shell C5 North')?.logo, 'shell');
+assert.equal(stationMapBrand('Petron Gasul'), undefined);
+assert.equal(stationMapBrand('Shell Petron'), undefined);
 draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } }, 0);
 assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
 assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
