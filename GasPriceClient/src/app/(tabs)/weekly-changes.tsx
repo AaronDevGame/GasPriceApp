@@ -1,16 +1,16 @@
-import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground } from '@/auth/foreground';
 import { errorMessage } from '@/auth/http';
 import { StationLogo, stationBrand } from '@/components/station-brand';
 import { ThemedText } from '@/components/themed-text';
-import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
-import { AppFooter } from '@/components/app-footer';
+import { DashboardPage } from '@/components/dashboard-page';
+import { dashboardStyles as dashboard, webChangeStyles } from '@/components/dashboard.styles';
+import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
+import { WebHeaderAccent } from '@/constants/theme';
 import { ThemedView } from '@/components/themed-view';
 import { getFuelAdjustments, type FuelAdjustment, type FuelAdjustmentFeed } from '@/fuel/api';
 import { estimatedAdjustmentWeek } from '@/fuel/weekly-adjustment-estimate';
@@ -34,15 +34,16 @@ function weekLabel(start: string, end: string, estimated = false) {
 }
 
 function Change({ label, amount }: { label: string; amount: number | null }) {
-  const color = amount === null ? undefined : amount > 0 ? '#FF9595' : amount < 0 ? '#6BD5A1' : undefined;
+  const web = Platform.OS === 'web';
+  const color = amount && amount > 0 ? 'priceIncrease' : amount && amount < 0 ? 'advicePositive' : 'textSecondary';
   const value = amount === null ? 'Not listed' : amount > 0
     ? `↑ Increase ₱${amount.toFixed(2)}` : amount < 0 ? `↓ Decrease ₱${Math.abs(amount).toFixed(2)}` : 'No change';
   const spoken = amount === null ? 'not listed' : amount > 0
     ? `increase of ₱${amount.toFixed(2)} per liter` : amount < 0
       ? `decrease of ₱${Math.abs(amount).toFixed(2)} per liter` : 'no change';
   return <View style={styles.change} accessible accessibilityLabel={`${label}: ${spoken}`}>
-    <ThemedText type="small" themeColor="textSecondary">{label}</ThemedText>
-    <ThemedText type="smallBold" style={color ? { color } : undefined}>{value}</ThemedText>
+    <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{label}</ThemedText>
+    <ThemedText type="smallBold" themeColor={color} style={web && webChangeStyles[color]}>{value}</ThemedText>
   </View>;
 }
 
@@ -50,15 +51,17 @@ type Adjustment = Pick<FuelAdjustment, 'effectiveDatePhilippines' | 'gasolineCha
   'dieselChangePerLiter' | 'keroseneChangePerLiter'> & { oilCompany: string | null; sourceUrl?: string };
 
 function AdjustmentCard({ item }: { item: Adjustment }) {
+  const web = Platform.OS === 'web';
   const brand = item.oilCompany ? stationBrand(item.oilCompany) : null;
   const { sourceUrl } = item;
-  return <ThemedView type="backgroundElement" style={styles.card}>
+  return <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel]}>
     <View style={styles.cardHeader}>
       <View style={styles.brand}>
         {brand && <StationLogo name={brand.name} logo={brand.logo} />}
-        <ThemedText style={styles.company}>{brand?.name ?? 'Nationwide adjustment'}</ThemedText>
+        <ThemedText accessibilityRole="header" aria-level={2}
+          style={[dashboard.sectionTitle, styles.company, web && dashboard.webText]}>{brand?.name ?? 'Nationwide adjustment'}</ThemedText>
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.effectiveDate}>Effective {dateLabel(item.effectiveDatePhilippines)}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.effectiveDate, web && dashboard.webMutedText]}>Effective {dateLabel(item.effectiveDatePhilippines)}</ThemedText>
     </View>
     <View style={styles.changes}>
       <Change label="Gasoline" amount={item.gasolineChangePerLiter} />
@@ -66,7 +69,7 @@ function AdjustmentCard({ item }: { item: Adjustment }) {
       <Change label="Kerosene" amount={item.keroseneChangePerLiter} />
     </View>
     {sourceUrl && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(sourceUrl)} style={styles.sourceLink}>
-      <ThemedText type="smallBold" style={styles.accent}>View source notice ↗</ThemedText>
+      <ThemedText type="smallBold" style={[styles.accent, web && dashboard.webLink]}>View source notice ↗</ThemedText>
     </Pressable>}
   </ThemedView>;
 }
@@ -75,6 +78,7 @@ export default function WeeklyChangesScreen() {
   const { session, loading: authLoading, error: authError } = useAuth();
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const web = Platform.OS === 'web';
   const focused = useIsFocused();
   const now = useNewsClock();
   const [feed, setFeed] = useState<FuelAdjustmentFeed | null>(null);
@@ -209,72 +213,58 @@ export default function WeeklyChangesScreen() {
     }).start();
   };
 
-  return <ThemedView style={styles.page}>
-    <SafeAreaView style={styles.safe}>
-      <RefreshableScrollView contentContainerStyle={styles.scroll}
-        refreshing={refreshing} onRefresh={refresh}
-        refreshEnabled={authenticated && !loading}
-      >
-        <View style={styles.content}>
-          <MobileHeader />
-          <View style={styles.header}>
-            {Platform.OS === 'web' && width >= 900 && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
-            <ThemedText type="title" style={styles.title}>Weekly Changes</ThemedText>
-            <ThemedText themeColor="textSecondary">Announced fuel price increases and decreases by oil company, in pesos per liter.</ThemedText>
-          </View>
-          {authLoading || (authenticated && loading) ? <View style={styles.loading}><ActivityIndicator /><ThemedText type="small">Loading weekly changes…</ThemedText></View> : null}
-          {!authenticated && !authLoading && <ThemedText accessibilityRole="alert">{authError ?? 'You are signed out. Open Fuel Prices and tap Reconnect.'}</ThemedText>}
-          {error && <ThemedText accessibilityRole="alert">{error} {Platform.OS === 'web' ? 'Pull down on a touch screen or reload this page to try again.' : 'Pull down to try again.'}</ThemedText>}
-          {authenticated && !loading && !error && feed && availableWeeks.length === 0 && <ThemedView type="backgroundElement" style={styles.card}>
-            <ThemedText style={styles.company}>No weekly changes yet</ThemedText>
-            <ThemedText>Changes will appear here when a DOE notice has been imported.</ThemedText>
-          </ThemedView>}
-          {activeWeek && <View style={styles.week}>
-            <ScrollView ref={weekScroll} id="adjustment-week-tabs" horizontal showsHorizontalScrollIndicator
-              onLayout={event => { weekViewportWidth.current = event.nativeEvent.layout.width; }}
-              contentContainerStyle={styles.weekTabs} accessibilityLabel="Adjustment weeks">
-              {availableWeeks.map(week => {
-                const selected = week.weekStart === activeWeek.weekStart;
-                const estimated = 'cards' in week;
-                const label = weekLabel(week.weekStart, week.weekEnd, estimated);
-                return <Pressable key={week.weekStart} accessibilityRole="tab" accessibilityState={{ selected }}
-                  accessibilityLabel={estimated ? `${label} (estimate)` : label} onPress={() => {
-                    if (!suppressWeekPress.current) selectWeek(week.weekStart);
-                  }}
-                  onLayout={event => { weekTabLayouts.current[week.weekStart] = event.nativeEvent.layout; }}
-                  style={[styles.weekTab, { backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
-                    selected && styles.selectedWeekTab]}>
-                  <ThemedText type="smallBold" style={selected ? styles.selectedWeekTabText : undefined}>
-                    {label}{estimated && <ThemedText themeColor="textSecondary" style={styles.estimateLabel}> (estimate)</ThemedText>}
-                  </ThemedText>
-                </Pressable>;
-              })}
-            </ScrollView>
-            <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
-              transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
-              {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
-                <AdjustmentCard item={item} />
-              </View>)}
-            </Animated.View>
-          </View>}
-          <ThemedText type="small" themeColor="textSecondary">{showingEstimate
-            ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'
-            : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
-        </View>
-        {(Platform.OS !== 'web' || width >= 900) && <AppFooter />}
-      </RefreshableScrollView>
-    </SafeAreaView>
-  </ThemedView>;
+  return <DashboardPage title="Weekly Changes" description="Announced fuel price increases and decreases by oil company, in pesos per liter."
+    refreshing={refreshing} onRefresh={refresh} refreshEnabled={authenticated && !loading}>
+    {authLoading || (authenticated && loading) ? <View style={styles.loading}><ActivityIndicator color={web ? WebHeaderAccent : undefined} /><ThemedText type="small" style={web && dashboard.webText}>Loading weekly changes…</ThemedText></View> : null}
+    {!authenticated && !authLoading && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{authError ?? 'You are signed out. Open Fuel Prices and tap Reconnect.'}</ThemedText>}
+    {error && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{error} {Platform.OS === 'web' ? 'Pull down on a touch screen or reload this page to try again.' : 'Pull down to try again.'}</ThemedText>}
+    {authenticated && !loading && !error && feed && availableWeeks.length === 0 && <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel]}>
+      <ThemedText accessibilityRole="header" aria-level={2} style={[dashboard.sectionTitle, web && dashboard.webText]}>No weekly changes yet</ThemedText>
+      <ThemedText style={web && dashboard.webMutedText}>Changes will appear here when a DOE notice has been imported.</ThemedText>
+    </ThemedView>}
+    {activeWeek && <View style={styles.week}>
+      <ScrollView ref={weekScroll} id="adjustment-week-tabs" horizontal showsHorizontalScrollIndicator role={web ? 'tablist' : undefined}
+        onLayout={event => { weekViewportWidth.current = event.nativeEvent.layout.width; }}
+        contentContainerStyle={styles.weekTabs} accessibilityLabel="Adjustment weeks">
+        {availableWeeks.map(week => {
+          const selected = week.weekStart === activeWeek.weekStart;
+          const estimated = 'cards' in week;
+          const label = weekLabel(week.weekStart, week.weekEnd, estimated);
+          return <Pressable key={week.weekStart} accessibilityRole="tab" accessibilityState={{ selected }} aria-selected={selected}
+            accessibilityLabel={estimated ? `${label} (estimate)` : label} onPress={() => {
+              if (!suppressWeekPress.current) selectWeek(week.weekStart);
+            }}
+            onLayout={event => { weekTabLayouts.current[week.weekStart] = event.nativeEvent.layout; }}
+            style={web
+                ? [pill.frame, styles.webWeekTab, pill.item, selected && pill.webItemSelected]
+                : [styles.weekTab, { backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
+                  selected && styles.selectedWeekTab]}>
+            <ThemedText type="smallBold" style={web ? dashboard.webText : selected && styles.selectedWeekTabText}>
+              {label}{estimated && <ThemedText themeColor="textSecondary" style={[styles.estimateLabel, web && (selected ? dashboard.webText : dashboard.webMutedText)]}> (estimate)</ThemedText>}
+            </ThemedText>
+          </Pressable>;
+        })}
+      </ScrollView>
+      <Animated.View style={[styles.week, width >= 1000 && styles.adjustmentGrid, { opacity: cardEntrance,
+        transform: [{ translateY: cardEntrance.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }]}>
+        {activeCards.map(item => <View key={item.id} style={width >= 1000 ? styles.adjustmentColumn : undefined}>
+          <AdjustmentCard item={item} />
+        </View>)}
+      </Animated.View>
+    </View>}
+    <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{showingEstimate
+      ? 'Company and fuel listings from the previous DOE notice. Changes per liter from confirmed GasPriceApp News.'
+      : 'Based on DOE notices. These are changes per liter, not current pump prices.'}</ThemedText>
+  </DashboardPage>;
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 }, safe: { flex: 1 }, scroll: { flexGrow: 1, padding: 20, alignItems: 'center' },
-  content: { width: '100%', maxWidth: 1160, gap: 20, paddingVertical: 12 },
-  header: { gap: 8, marginBottom: 12 }, accent: { color: '#76B4FF' },
-  title: { fontSize: 28, lineHeight: 36, fontWeight: '600' }, loading: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  accent: { color: '#76B4FF' },
+  loading: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   week: { gap: 12 }, adjustmentGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' }, adjustmentColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
   weekTabs: { gap: 8, paddingBottom: 8 },
   weekTab: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 2, borderColor: 'transparent' },
+  webWeekTab: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9' },
   selectedWeekTab: { borderColor: '#76B4FF' },
   selectedWeekTabText: { color: '#76B4FF' },
   estimateLabel: { fontSize: 12, lineHeight: 16 },
@@ -282,7 +272,7 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   brand: { flex: 1, minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: 10 },
   sourceLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  company: { fontSize: 21, lineHeight: 28, fontWeight: '600', flexShrink: 1 },
+  company: { flexShrink: 1 },
   effectiveDate: { textAlign: 'right', flexShrink: 1 },
   changes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   change: { flexGrow: 1, flexBasis: 100, gap: 4 },

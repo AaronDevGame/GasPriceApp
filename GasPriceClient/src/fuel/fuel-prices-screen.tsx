@@ -1,4 +1,5 @@
 import { AppIcon } from '@/components/app-icon';
+import { dashboardStyles as dashboard, webChangeStyles } from '@/components/dashboard.styles';
 import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { MobileHeader } from '@/components/mobile-header';
@@ -104,12 +105,6 @@ function companyRows(prices: TablePrice[]) {
 }
 
 type FadeStyle = ComponentProps<typeof Animated.View>['style'];
-const webChangeStyles = StyleSheet.create({
-  advicePositive: { color: '#236348' },
-  priceIncrease: { color: '#A42D39' },
-  textSecondary: { color: WebHeaderMutedText },
-});
-
 function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotion, lineHeight, web }: {
   company: string;
   grade: string;
@@ -130,7 +125,7 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
     </Animated.View>
     <Animated.View aria-hidden style={reduceMotion ? undefined : [styles.previousPrice, fade.previous]}>
       <ThemedText type="small" themeColor="textSecondary"
-        style={[styles.price, web && styles.webMutedText]}>{`◷ ₱${prior}`}</ThemedText>
+        style={[styles.price, web && dashboard.webMutedText]}>{`◷ ₱${prior}`}</ThemedText>
     </Animated.View>
   </View>;
 }
@@ -160,7 +155,7 @@ export default function FuelPricesScreen() {
   const wide = width >= 900;
   const desktop = web && wide;
   const compactLocationActions = width < 480;
-  const gutters = wide ? styles.wideGutters : styles.gutters;
+  const gutters = wide ? dashboard.wideGutters : dashboard.gutters;
   const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
   const authenticated = identity !== null;
   const browseSession = useMemo(() => ({ identity }), [identity]);
@@ -530,22 +525,22 @@ export default function FuelPricesScreen() {
     </ScrollView>}
   </View>;
 
-  return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
+  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     {desktop && focused && <DesktopFuelAreaSlot
       onDismiss={citySearchSource === 'header' ? closeCitySearch : undefined}>
       {areaSelector}
       {headerSearch}
     </DesktopFuelAreaSlot>}
-    <SafeAreaView style={[styles.page, web && styles.webBackground]}>
-      {web && !desktop && <View style={styles.heroArea}>
-        <View style={styles.heroBar}>
+    <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
+      {web && !desktop && <View style={dashboard.mobileBrandArea}>
+        <View style={dashboard.mobileBrandBar}>
           <GasUpBrand />
           {areaSelector}
         </View>
         {headerSearch}
       </View>}
-      <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? styles.webBackground : undefined}
-        contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
+      <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? dashboard.webBackground : undefined}
+        contentContainerStyle={dashboard.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
@@ -555,18 +550,18 @@ export default function FuelPricesScreen() {
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
-          {web ? <View style={styles.hero}>
-            <View style={[styles.heroContent, desktop && styles.desktopHeroContent]}>
+          {web ? <View style={dashboard.hero}>
+            <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
               <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
                 <View style={[styles.heroIntro, desktop && styles.desktopHeroIntro]}>
-                  <View style={styles.heroCopy}>
+                  <View style={dashboard.heroCopy}>
                     <ThemedText type="smallBold" style={styles.heroDate}>
                       Philippine pump prices · {headlineDate.format(news.now)}
                     </ThemedText>
-                    <ThemedText accessibilityRole="header" aria-level={1} style={[styles.heroTitle, desktop && styles.desktopHeroTitle]}>
+                    <ThemedText accessibilityRole="header" aria-level={1} style={[dashboard.heroTitle, desktop && dashboard.desktopHeroTitle]}>
                       Find fuel. Save money
                     </ThemedText>
-                    <ThemedText style={styles.heroDescription}>
+                    <ThemedText style={dashboard.heroDescription}>
                       See confirmed fuel price changes and estimated prices per liter in your area.
                     </ThemedText>
                   </View>
@@ -577,8 +572,8 @@ export default function FuelPricesScreen() {
               </View>
             </View>
           </View> : <MobileHeader style={styles.mobileHeader} />}
-          {!authenticated && !authLoading && <View style={[styles.content, gutters]}>
-            <ThemedText accessibilityRole="alert" style={web && styles.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
+          {!authenticated && !authLoading && <View style={[dashboard.content, gutters]}>
+            <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
           {hasNews && <View style={[styles.dashboardWidth, styles.dashboardTopSpacing, gutters]}>
@@ -612,13 +607,13 @@ export default function FuelPricesScreen() {
             </View>
           </Animated.View>
         </View>
-        <View style={[styles.content, gutters]}>
+        <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
-            <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{fuel.locationNote}</ThemedText>}
-          {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && styles.webText}>{fuel.error}</ThemedText>}
+            <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{fuel.locationNote}</ThemedText>}
+          {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{fuel.error}</ThemedText>}
           {localPending && !refreshing && <View style={styles.loading}>
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
-            <ThemedText type="small" style={web && styles.webText}>Updating local prices…</ThemedText>
+            <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
           <View onLayout={event => {
             mapLayout.current = event.nativeEvent.layout;
@@ -642,50 +637,50 @@ export default function FuelPricesScreen() {
               {citySearchSource === 'map' && citySearchResults}
             </FuelMap>
           </View>
-          <View style={[styles.panel, styles.comparison, web && styles.webComparison, web && desktop && styles.desktopComparison]}
+          <View style={[styles.panel, styles.comparison, web && dashboard.webPanel, web && desktop && dashboard.desktopPanel]}
             onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <View style={styles.comparisonControls}>
-              <View style={[styles.comparisonTitle, web && styles.webComparisonTitle]}>
+              <View style={[styles.comparisonTitle, web && dashboard.webSectionHeading]}>
                 <ThemedText accessibilityRole="header" aria-level={2}
-                  style={[styles.sectionTitle, web && styles.webText]}>
+                  style={[dashboard.sectionTitle, web && dashboard.webText]}>
                   {estimateLabel && visibleSelection ? `Estimated pump prices in ${shortAreaTitle}` : 'Company prices'}
                 </ThemedText>
-                {visibleSelection && !estimateLabel && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>
+                {visibleSelection && !estimateLabel && <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>
                   {report?.prices.length ? doeCoverageLabel(report) : doeLocationLabel(visibleSelection)}
                 </ThemedText>}
               </View>
-              {!!rows.length && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}
+              {!!rows.length && <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}
                 accessibilityLabel={`${orderLabel}, based on each company’s lowest price across the listed fuels.`}>
                 {orderLabel}
               </ThemedText>}
             </View>
-            {!visibleSelection && <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
+            {!visibleSelection && <ThemedText themeColor="textSecondary" style={web && dashboard.webMutedText}>
               {authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' :
                 authenticated ? 'Select an area to see company prices.' : 'Reconnect to see company prices.'}
             </ThemedText>}
             {visibleSelection && !estimateLabel && !activeDetails && <View style={styles.loading} accessibilityLiveRegion="polite">
               <ActivityIndicator color={web ? WebHeaderAccent : undefined} />
-              <ThemedText style={web && styles.webText}>Loading company prices…</ThemedText>
+              <ThemedText style={web && dashboard.webText}>Loading company prices…</ThemedText>
             </View>}
             {!estimateLabel && activeDetails?.error && <View>
-              <ThemedText accessibilityRole="alert" style={web && styles.webText}>{activeDetails.error}</ThemedText>
+              <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{activeDetails.error}</ThemedText>
               <DashboardAction title="Retry" onPress={() => { saveDetails(reportKey, undefined); setReportRetry(value => value + 1); }} />
             </View>}
             {activeDetails && !activeDetails.error && !tablePrices.length &&
-              <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
+              <ThemedText themeColor="textSecondary" style={web && dashboard.webMutedText}>
                 No recent DOE company prices are available for this area.
               </ThemedText>}
             {!!tablePrices.length && <>
-              <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>{estimateLabel ? `${estimateLabel} · ₱/L` :
+              <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{estimateLabel ? `${estimateLabel} · ₱/L` :
                 `DOE reported · ₱/L · ${report?.weekStart} to ${report?.weekEnd}`}</ThemedText>
-              {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText}>
+              {hasPriceComparison && !estimateLabel && <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>
                 Compared with the previous week’s DOE report · ◷ Previous price
               </ThemedText>}
               {rows.length ? <ScrollView horizontal contentContainerStyle={styles.tableContent}>
                 <View style={[styles.table, web && styles.webTable, { minWidth: tableMinWidth }]}>
                   <View style={[styles.priceRow, styles.tableHeader, web && styles.webTableHeader]}>
-                    <ThemedText type="smallBold" style={[styles.company, web && styles.webText]}>Company</ThemedText>
-                    {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={[styles.amount, web && styles.webText]}>
+                    <ThemedText type="smallBold" style={[styles.company, web && dashboard.webText]}>Company</ThemedText>
+                    {grades.map(grade => <ThemedText key={grade.value} type="smallBold" style={[styles.amount, web && dashboard.webText]}>
                       {grade.label}
                     </ThemedText>)}
                   </View>
@@ -698,9 +693,9 @@ export default function FuelPricesScreen() {
                       accessibilityHint: 'Zooms to the station and opens its price details.',
                       onPress: () => focusStation(station),
                       style: ({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
-                        [rowStyle, (pressed || hovered) && (web ? styles.webBackground : styles.cityOptionActive)],
+                        [rowStyle, (pressed || hovered) && (web ? dashboard.webBackground : styles.cityOptionActive)],
                     } : { style: rowStyle })}>
-                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink, web && styles.webText]}>
+                      <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink, web && dashboard.webText]}>
                         {company.name}
                       </ThemedText>
                       {grades.map(grade => {
@@ -732,7 +727,7 @@ export default function FuelPricesScreen() {
                     </Row>;
                   })}
                 </View>
-              </ScrollView> : <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>
+              </ScrollView> : <ThemedText themeColor="textSecondary" style={web && dashboard.webMutedText}>
                 No company prices for these fuels in the selected report.
               </ThemedText>}
             </>}
@@ -749,15 +744,6 @@ export default function FuelPricesScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 }, scroll: { flexGrow: 1 },
-  webBackground: { backgroundColor: WebHeaderBackground },
-  webText: { color: WebHeaderText },
-  webMutedText: { color: WebHeaderMutedText },
-  hero: { alignItems: 'center' },
-  heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
-  desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
-  heroArea: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
-  heroBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
   areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
   areaPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
@@ -776,19 +762,13 @@ const styles = StyleSheet.create({
   heroIntro: { gap: 20 },
   desktopHeroIntro: { flex: 1, minWidth: 0 },
   desktopHeroNotices: { width: '37%', minWidth: 356 },
-  heroCopy: { width: '100%', maxWidth: 650, gap: 12 },
   heroDate: { color: WebHeaderAccent, textTransform: 'uppercase', fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.6 },
-  heroTitle: { color: WebHeaderText, fontFamily: Fonts.sans, fontSize: 37, lineHeight: 40, fontWeight: '800', letterSpacing: -1.4 },
-  desktopHeroTitle: { fontSize: 56, lineHeight: 56, letterSpacing: -2.5 },
-  heroDescription: { color: WebHeaderMutedText, fontFamily: Fonts.sans },
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
-  gutters: { paddingHorizontal: 12 }, wideGutters: { paddingHorizontal: 24 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
   stickyBar: { paddingBottom: 7 },
   anchoredAreaShadow: { boxShadow: WebHeaderShadow },
   anchoredAreaPanel: { borderTopColor: 'transparent' },
-  content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
   priceGroup: { padding: 10, borderWidth: 1, borderRadius: fuelPanelRadius },
@@ -812,12 +792,8 @@ const styles = StyleSheet.create({
   webSearchFocused: { outlineStyle: 'solid', outlineOffset: 1, outlineWidth: 2, outlineColor: FuelAccent },
   cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
   cityOptionActive: { backgroundColor: colors.raised },
-  sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   comparison: { padding: 12, gap: 12 },
-  webComparison: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9', borderRadius: 16, padding: 14 },
-  desktopComparison: { padding: 24 },
   comparisonTitle: { flexGrow: 1, flexShrink: 1, gap: 2 },
-  webComparisonTitle: { borderLeftWidth: 3, borderLeftColor: FuelAccent, paddingLeft: 10 },
   comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   tableContent: { flexGrow: 1 },
   table: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.inset },

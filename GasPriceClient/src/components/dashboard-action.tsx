@@ -1,12 +1,17 @@
 import { Pressable, StyleSheet } from 'react-native';
+import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
+import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
 
-export function DashboardAction({ title, onPress, disabled = false, primary = false }: {
-  title: string; onPress: () => void; disabled?: boolean; primary?: boolean;
+export function DashboardAction({ title, onPress, disabled = false, primary = false, lightBackground = false }: {
+  title: string; onPress: () => void; disabled?: boolean; primary?: boolean; lightBackground?: boolean;
 }) {
   return <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={onPress}
-    style={({ hovered, pressed }) => [styles.button, primary && styles.primary, (hovered || pressed) && styles.hover, disabled && styles.disabled]}>
-    <ThemedText type="smallBold" style={primary ? styles.primaryText : styles.text}>{title}</ThemedText>
+    style={({ hovered, pressed }) => [
+      lightBackground ? [pill.frame, pill.webFrame, pill.item, primary && pill.webItemSelected] : [styles.button, primary && styles.primary],
+      (hovered || pressed) && styles.hover, disabled && styles.disabled,
+    ]}>
+    <ThemedText type="smallBold" style={lightBackground ? dashboard.webText : primary ? styles.primaryText : styles.text}>{title}</ThemedText>
   </Pressable>;
 }
 const styles = StyleSheet.create({

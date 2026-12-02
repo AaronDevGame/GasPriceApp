@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
 - Place rounded station price cards near stationary map pins and remove card tails.
 - Use a charcoal fuel map with orange highlights for selected areas, station price cards, and station details. Prioritize priced and selected stations when cards compete for space.
 

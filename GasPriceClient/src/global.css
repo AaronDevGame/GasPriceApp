@@ -23,7 +23,7 @@
 #adjustment-week-tabs:has(:focus-visible),
 #adjustment-week-tabs:active,
 #adjustment-week-tabs.is-dragging {
-  scrollbar-color: #208aef transparent;
+  scrollbar-color: #AF410B transparent;
 }
 
 #adjustment-week-tabs.is-dragging,
@@ -44,7 +44,7 @@
 #adjustment-week-tabs:has(:focus-visible)::-webkit-scrollbar-thumb,
 #adjustment-week-tabs:active::-webkit-scrollbar-thumb,
 #adjustment-week-tabs.is-dragging::-webkit-scrollbar-thumb {
-  background: #208aef;
+  background: #AF410B;
 }
 
 #map-level-tabs {

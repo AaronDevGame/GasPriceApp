@@ -1,19 +1,18 @@
-import { MobileHeader } from '@/components/mobile-header';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Button, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 
+import { DashboardAction } from '@/components/dashboard-action';
+import { DashboardPage } from '@/components/dashboard-page';
+import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
 import { ThemedText } from '@/components/themed-text';
-import { AppFooter } from '@/components/app-footer';
-import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
-import { ThemedView } from '@/components/themed-view';
+import { WebHeaderAccent } from '@/constants/theme';
 import { subscribeToForeground } from '@/auth/foreground';
 import { FuelNewsCard } from '@/components/fuel-news-card';
 import { NewsAlerts } from '@/components/news-alerts';
 import { getNewsPage, type NewsItem } from '@/news/api';
 
 export default function NewsScreen() {
-  const { width } = useWindowDimensions();
+  const web = Platform.OS === 'web';
   const [items, setItems] = useState<NewsItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,33 +43,24 @@ export default function NewsScreen() {
     const unsubscribe = subscribeToForeground(() => void load(undefined, true));
     return () => { requests.current++; unsubscribe(); };
   }, [load]);
-  return <ThemedView style={styles.page}>
-    <SafeAreaView style={styles.page}>
-      <RefreshableScrollView contentContainerStyle={styles.scroll} refreshing={refreshing}
-        onRefresh={() => load(undefined, true)} refreshEnabled={!loading}>
-        <View style={styles.content}>
-          <MobileHeader />
-          {Platform.OS === 'web' && width >= 900 && <ThemedText type="smallBold" style={styles.accent}>GasUp · PHILIPPINES</ThemedText>}
-          <ThemedText type="title" style={styles.title}>News</ThemedText>
-          <ThemedText themeColor="textSecondary">Fuel announcements, forecasts, and the context behind price changes.</ThemedText>
-          <NewsAlerts />
-          {error && <View style={{ gap: 8 }}><ThemedText accessibilityRole="alert">News is temporarily unavailable. Any loaded articles are retained.</ThemedText>
-            <Button title="Retry" disabled={loading} onPress={() => void load(failedCursor)} /></View>}
-          {loading && !refreshing && <ActivityIndicator accessibilityLabel="Loading fuel news" />}
-          {!loading && !error && items.length === 0 && <ThemedText themeColor="textSecondary">No fuel news has been published yet.</ThemedText>}
-          {items.map(item => <FuelNewsCard key={item.id} item={item} />)}
-          {cursor && <Button title="Load older news" onPress={() => void load(cursor)} disabled={loading} />}
-        </View>
-        {(Platform.OS !== 'web' || width >= 900) && <AppFooter />}
-      </RefreshableScrollView>
-    </SafeAreaView>
-  </ThemedView>;
+  return <DashboardPage title="News" description="Fuel announcements, forecasts, and the context behind price changes."
+    refreshing={refreshing} onRefresh={() => load(undefined, true)} refreshEnabled={!loading}>
+    <NewsAlerts />
+    {error && <View style={styles.message}>
+      <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>News is temporarily unavailable. Any loaded articles are retained.</ThemedText>
+      <DashboardAction title="Retry" lightBackground={web} disabled={loading} onPress={() => void load(failedCursor)} />
+    </View>}
+    {loading && !refreshing && <ActivityIndicator color={web ? WebHeaderAccent : undefined} accessibilityLabel="Loading fuel news" />}
+    {!loading && !error && items.length === 0 && <ThemedText themeColor="textSecondary" style={web && dashboard.webMutedText}>
+      No fuel news has been published yet.
+    </ThemedText>}
+    {items.map(item => <FuelNewsCard key={item.id} item={item} />)}
+    {cursor && <View style={styles.message}>
+      <DashboardAction title="Load older news" lightBackground={web} onPress={() => void load(cursor)} disabled={loading} />
+    </View>}
+  </DashboardPage>;
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  scroll: { flexGrow: 1, padding: 20, alignItems: 'center' },
-  content: { width: '100%', maxWidth: 1160, gap: 20, paddingVertical: 12 },
-  accent: { color: '#76B4FF' },
-  title: { fontSize: 28, lineHeight: 36, fontWeight: '600' },
+  message: { gap: 8, alignItems: 'flex-start' },
 });
