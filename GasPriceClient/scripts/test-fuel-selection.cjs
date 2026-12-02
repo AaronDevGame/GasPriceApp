@@ -107,7 +107,8 @@ function harness(options = {}) {
       withDelay: (delay, animation) => ({ delay, animation }), withTiming: value => value,
       withRepeat: animation => animation, withSequence: (...animations) => animations,
     },
-    react, 'expo-router': { useIsFocused: () => true }, 'expo-image': { Image: 'Image' },
+    react, 'expo-router': { Link: 'Link', Tabs: { Screen: 'TabScreen' }, useIsFocused: () => true,
+      usePathname: () => options.pathname ?? '/' }, 'expo-image': { Image: 'Image' },
     'expo-font': { useFonts: () => [true] },
     './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
@@ -121,17 +122,20 @@ function harness(options = {}) {
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
       TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390, height: 800 }),
-      Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
+      Platform: { OS: options.platform ?? 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
     '@/fuel/api': api, './api': api, '@/fuel/selection': selection, './use-fuel-prices': { useFuelPrices: () => fuel },
-    '@/fuel/desktop-fuel-area-slot': { DesktopFuelAreaSlot: 'DesktopFuelAreaSlot' },
-    '@/fuel/header-prices': { useHeaderComparison: () => ({ comparison: options.comparison ?? null, setComparison }) },
+    '@/fuel/desktop-fuel-area-slot': {
+      DesktopFuelAreaSlot: 'DesktopFuelAreaSlot', DesktopFuelAreaHost: 'DesktopFuelAreaHost', DesktopFuelAreaProvider: 'DesktopFuelAreaProvider',
+    },
+    '@/fuel/header-prices': { HeaderPricesProvider: 'HeaderPricesProvider',
+      useHeaderComparison: () => ({ comparison: options.comparison ?? null, setComparison }) },
     '@/news/use-latest-news': { useLatestNews: () => news }, '@/hooks/use-theme': { useTheme: () => ({}) },
     '@/hooks/use-foreground-refresh': { useForegroundRefresh: fn => { foreground = fn; } },
     '@/map/fuel-map': { __esModule: true, default: 'FuelMap' },
   };
-  for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
+  for (const name of ['themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
   overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
   overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
@@ -142,6 +146,9 @@ function harness(options = {}) {
   overrides['@/fuel/fuel-area'] = areaModule;
   const headers = compile('components/fuel-area-header', overrides, globals);
   overrides['@/components/fuel-area-header'] = headers;
+  const nativeHeader = compile('components/mobile-header', overrides);
+  overrides['@/components/mobile-header'] = nativeHeader;
+  const TabLayout = compile('app/(tabs)/_layout', overrides).default;
   const { DashboardPage } = compile('components/dashboard-page', overrides);
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, globals).default;
   let area;
@@ -162,22 +169,25 @@ function harness(options = {}) {
         title: pathname === '/news' ? 'News' : 'Weekly Changes', children: 'Tab content',
       });
       if (options.width >= 900) {
-        let summary;
-        visit(tree, node => { if (node.type === 'DesktopFuelAreaSlot') summary = node.props.children; });
-        cursor = 400;
-        tree = [headers.FuelAreaHeader({ desktop: true, summary }), tree];
-      } else {
-        visit(tree, node => {
-          if (node.type === headers.MobileWebFuelAreaHeader) {
-            cursor = 300;
-            Object.assign(node, node.type(node.props));
-          }
-          if (node.type === headers.FuelAreaHeader) {
-            cursor = 400;
-            Object.assign(node, node.type(node.props));
+        const destinations = { '/': 'index', '/news': 'news', '/weekly-changes': 'weekly-changes' };
+        const routes = Object.values(destinations).map(name => ({ key: name, name }));
+        const index = routes.findIndex(route => route.name === destinations[pathname]);
+        visit(TabLayout(), node => {
+          if (node.type === overrides['expo-router'].Tabs) {
+            tree = [node.props.tabBar({ state: { index, routes }, insets: { bottom: 0 } }), tree];
           }
         });
       }
+      visit(tree, node => {
+        if (node.type === headers.MobileWebFuelAreaHeader || node.type === nativeHeader.MobileHeader) {
+          cursor = 300;
+          Object.assign(node, node.type(node.props));
+        }
+        if (node.type === headers.FuelAreaHeader) {
+          cursor = 400;
+          Object.assign(node, node.type(node.props));
+        }
+      });
     }
     while (pendingEffects.length) pendingEffects.shift()();
   };
@@ -413,36 +423,35 @@ function harness(options = {}) {
   desktop.button('Cebu City').props.onPress(); await desktop.settle();
   assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert(!hasText(desktop, 'Est. ₱/L'), 'Switching area clears the previous estimates');
-  for (const width of [390, 1024]) {
-    const tabs = harness({ width, pathname: '/news', initialLocationPending: true });
+  for (const layout of [{ width: 390 }, { width: 1024 }, { width: 390, platform: 'ios' }]) {
+    const tabs = harness({ ...layout, pathname: '/news' });
     await tabs.settle();
     assert(hasText(tabs, 'News'));
-    assert.equal(tabs.calls.length, 0, 'The directory is fetched only when opened');
-    areaButton(tabs).props.onPress(); await tabs.settle();
-    const input = () => tabs.nodes().find(n => n.type === 'TextInput');
-    input().props.onChangeText('cebu'); await tabs.settle();
-    tabs.button('Cebu City').props.onPress(); await tabs.settle();
-    assert(hasText(tabs, 'News'), 'Choosing a location keeps the user on News');
-    assert.equal(areaButton(tabs).props.accessibilityLabel, 'Change fuel price location. Cebu City');
-    assert.equal(input(), undefined);
-    areaButton(tabs).props.onPress(); await tabs.settle();
-    input().props.onChangeText('cebu'); await tabs.settle();
+    assert.equal(areaButton(tabs), undefined, 'News hides the fuel location picker');
     tabs.navigate('/weekly-changes'); await tabs.settle();
     assert(hasText(tabs, 'Weekly Changes'));
-    assert.equal(input(), undefined, 'Switching tabs closes the picker');
-    assert.equal(areaButton(tabs).props.accessibilityLabel, 'Change fuel price location. Cebu City');
-    areaButton(tabs).props.onPress(); await tabs.settle();
-    assert.equal(input().props.value, '', 'Reopening on another tab clears the previous query');
-    input().props.onKeyPress({ nativeEvent: { key: 'Escape' } }); await tabs.settle();
-    assert.equal(input(), undefined, 'Escape dismisses the header picker');
-    areaButton(tabs).props.onPress(); await tabs.settle();
-    tabs.button('Cavite').props.onPress(); await tabs.settle();
-    assert(hasText(tabs, 'Weekly Changes'), 'Choosing a location keeps the user on Weekly Changes');
-    assert.deepEqual(tabs.calls, ['default'], 'All tabs share one directory request');
+    assert.equal(areaButton(tabs), undefined, 'Weekly Changes hides the fuel location picker');
+    assert.equal(tabs.calls.length, 0, 'Non-price tabs do not request the location directory');
+
     tabs.navigate('/'); await tabs.settle();
-    assert.equal(areaHeading(tabs), 'Cavite');
-    assert(selection.sameLocation(map(tabs).location, cavite));
-    assert(selection.sameLocation(tabs.calls.at(-1), cavite), 'Fuel Prices fetches the selected area');
+    const input = () => tabs.nodes().find(n => n.type === 'TextInput');
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    input().props.onChangeText('cebu'); await tabs.settle();
+    tabs.button('Cebu City').props.onPress(); await tabs.settle();
+    assert.equal(areaHeading(tabs), 'Cebu City');
+    assert(selection.sameLocation(map(tabs).location, cebu));
+
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    input().props.onChangeText('manila'); await tabs.settle();
+    tabs.navigate('/news'); await tabs.settle();
+    assert.equal(areaButton(tabs), undefined);
+    assert.equal(input(), undefined, 'Leaving Fuel Prices closes the search');
+    tabs.navigate('/'); await tabs.settle();
+    assert.equal(areaHeading(tabs), 'Cebu City', 'The selection survives a tab switch');
+    assert(selection.sameLocation(map(tabs).location, cebu));
+    assert.equal(input(), undefined);
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    assert.equal(input().props.value, '', 'Reopening the picker clears the previous query');
   }
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');

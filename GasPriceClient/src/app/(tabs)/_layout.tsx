@@ -63,7 +63,8 @@ export default function TabLayout() {
           </WebNavLink>
         </Link>;
       })}</View>
-      {desktop && <View style={styles.fuelAreaSlot}><FuelAreaHeader desktop summary={<DesktopFuelAreaHost />} /></View>}
+      {desktop && state.routes[state.index].name === 'index' &&
+        <View style={styles.fuelAreaSlot}><FuelAreaHeader desktop summary={<DesktopFuelAreaHost />} /></View>}
       {!desktop && <AppFooter compact lightBackground />}
     </View>
   </View> : undefined}>

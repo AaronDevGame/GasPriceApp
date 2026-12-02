@@ -4,11 +4,11 @@
 
 ### Added
 - Add “AI-powered fuel price intelligence” and a static sparkle below the GasUp wordmark.
-- Show the fuel location picker on Fuel Prices, News, and Weekly Changes, with one selection across tabs.
 - Sort Weekly Changes by gasoline, diesel, or kerosene adjustment, or by company name.
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
+- Show the location picker only on Fuel Prices and remember the selected city when switching tabs.
 - Place the Beta badge beside the GasUp wordmark and give it a richer gradient and a soft, periodic shine.
 - Fit fuel price cards to their content at every map level. Show green Gasoline and yellow Diesel labels with white prices, side by side when space allows. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.
 - Hide Weekly Changes cards when all three fuel adjustments are missing.

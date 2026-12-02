@@ -384,7 +384,7 @@ export default function FuelPricesScreen() {
                 </View>
               </View>
             </View>
-          </View> : <MobileHeader style={styles.mobileHeader} />}
+          </View> : <MobileHeader style={styles.mobileHeader} showLocationPicker />}
           {!authenticated && !authLoading && <View style={[dashboard.content, gutters]}>
             <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{authError ?? 'You are signed out. Reconnect to load fuel prices.'}</ThemedText>
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
