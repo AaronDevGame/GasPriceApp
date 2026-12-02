@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Removed
+- Remove the three price cards above the fuel map so more of the map is visible sooner.
+
 ### Added
 - Show rollbacks from the immediately preceding week in fuel advice details for companies without a rollback in the latest week for that fuel.
 - Add a gradient Beta badge to the GasUp header logo.

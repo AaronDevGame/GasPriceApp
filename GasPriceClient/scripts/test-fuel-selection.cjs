@@ -126,8 +126,7 @@ function harness(options = {}) {
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
   overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
-  overrides['@/components/fuel-price-summary'] = { ...compile('components/fuel-price-summary', overrides),
-    DashboardFuelCards: 'DashboardFuelCards', RecentPriceUpdates: 'RecentPriceUpdates' };
+  overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides).default;
   const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
@@ -147,7 +146,6 @@ function harness(options = {}) {
 }
 (async () => {
   const reload = harness({ initialLocationPending: true });
-  const summary = screen => screen.nodes().find(n => n.type === 'DashboardFuelCards');
   const areaHeading = screen => screen.nodes().find(n => n.props?.['aria-level'] === 2).props.children;
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
@@ -164,18 +162,17 @@ function harness(options = {}) {
   assert.equal(areaHeading(reload), 'Finding your area…');
   assert(hasText(reload, 'Updating local prices…'));
   assert(!hasText(reload, 'Loading company prices…'));
-  assert.equal(summary(reload), undefined, 'Manila stays hidden while waiting for location');
+  assert.equal(map(reload).location, null, 'Manila stays hidden while waiting for location');
   reload.fuel.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   reload.render(); await reload.settle();
-  assert.equal(summary(reload), undefined, 'Coordinates alone do not select Manila while startup is still resolving the city');
+  assert.equal(areaHeading(reload), 'Finding your area…', 'Coordinates alone do not select Manila while startup is still resolving the city');
   reload.fuel.initialLocationPending = false;
   const imusLocation = { city: 'Imus', province: 'Cavite' };
   reload.fuel.resolvedArea = imusLocation;
   reload.fuel.doePrices = { ...imusLocation, weekStart: '2026-11-02', weekEnd: '2026-11-08', prices: [reportedPrice] };
   reload.render(); await reload.settle();
   assert.equal(areaHeading(reload), 'Imus');
-  assert.equal(summary(reload).props.prices.gasoline91.minPrice, 64, 'Use the report already delivered by the location lookup');
-  assert(reload.nodes().some(n => n.props?.accessibilityLabel === 'DOE reported · Nov 2–Nov 8, pesos per liter'));
+  assert(!hasText(reload, 'Updating local prices…'));
   assert.equal(browserCalls(reload).length, 1);
   assert(selection.sameLocation(browserCalls(reload)[0], imusLocation));
   assert(hasText(reload, 'Lowest reported price first'));
@@ -183,7 +180,7 @@ function harness(options = {}) {
   reload.fuel.doePrices = null;
   reload.fuel.userCoordinates = null;
   reload.render(); await reload.settle();
-  assert.equal(summary(reload).props.prices.gasoline91, cityPrices.gasoline, 'Show cached Manila prices when location access is unavailable');
+  assert.equal(areaHeading(reload), 'Manila', 'Return to Manila when location access is unavailable');
 
   const imusCity = index.cities.find(city => city.id === cityId(imusLocation));
   const boundaryFile = fs.readFileSync(path.join(__dirname, '../../GasPriceBackend/Geography', index.version, imusCity.fileId + '.geojson'), 'utf8');
@@ -207,7 +204,6 @@ function harness(options = {}) {
   imusEstimate.setResponse(async () => ({ selected: imusReport }));
   await imusEstimate.settle();
   assert(hasText(imusEstimate, 'Lowest estimated price first'));
-  assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 81.49);
   assert(hasText(imusEstimate, '₱81.49–81.50'));
   assert(hasText(imusEstimate, '₱61.00–64.60'));
   assert(hasText(imusEstimate, '₱62.00–65.60'));
@@ -285,7 +281,6 @@ function harness(options = {}) {
     ['↓ ₱1.00–2.50', '◷ ₱83.00–85.00']);
   assert.match(comparisonCell.props.accessibilityLabel, /Previous DOE price/);
   assert(hasText(imusEstimate, '₱82.00–82.50'), 'Current DOE price stays visible alongside the animation');
-  assert.equal(summary(imusEstimate).props.prices.diesel.minPrice, 82);
   assert.equal(map(imusEstimate).stationPriceSource.label, 'DOE city range');
   assert.equal(map(imusEstimate).stationPriceSource.prices[0].minPricePerLiter, 82);
   imusEstimate.setMapPrice(cityId(imusLocation), { ...cityPrices, priceKind: 'doe_reported', weekEnd: updatedImus.weekEnd });
@@ -313,6 +308,8 @@ function harness(options = {}) {
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
+  const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
+  assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
   assert.equal(h.button('View DOE company prices'), undefined);
   assert(hasText(h, 'Lowest reported price first'), 'The initial company report is shown automatically');
   assert.equal(h.button('Sort:'), undefined, 'Row order is fixed');
@@ -323,8 +320,6 @@ function harness(options = {}) {
   h.setResponse(() => new Promise(resolve => { finishCebu = resolve; }));
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
   assert.equal(areaHeading(h), 'Cebu City');
-  assert.equal(summary(h).props.prices.gasoline95.maxPrice, 72);
-  assert(h.nodes().some(n => n.props?.accessibilityLabel === 'Estimated, pesos per liter'));
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
   assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
@@ -348,9 +343,7 @@ function harness(options = {}) {
   await h.settle();
   assert(!hasText(h, empty), 'Company estimates appear even if DOE browse has no recent report');
   assert(hasText(h, 'Lowest estimated price first'));
-  for (const [grade, field] of [['Gasoline 91', 'gasoline91'], ['Gasoline 95', 'gasoline95'], ['Diesel', 'diesel']]) {
-    const { minPrice, maxPrice } = summary(h).props.prices[field];
-    const label = `${minPrice.toFixed(2)}–${maxPrice.toFixed(2)}`;
+  for (const [grade, label] of [['Gasoline 91', '60.00–68.00'], ['Gasoline 95', '66.00–72.00'], ['Diesel', '52.00–58.00']]) {
     const cell = h.nodes().find(n => n.props?.accessibilityLabel === `Example Oil, ${grade}, estimated, ${label} pesos per liter`);
     assert.equal(cell?.props.children, `₱${label}`);
     assert.equal(cell?.props.numberOfLines, 1);
@@ -416,7 +409,6 @@ function harness(options = {}) {
   assert(h.nodes().some(n => n.type === 'RecentPriceUpdates'));
   h.auth.session = null; h.render(); await h.settle();
   assert(h.nodes().some(n => n.props?.title === 'Reconnect'));
-  assert.equal(summary(h), undefined);
   let selectedCity;
   const mapProps = { ref: { current: null }, userCoordinates: null, onReturnToLocation: () => { returned++; },
     onLocationChange: (location, id) => { selectedCity = { location, id }; } };

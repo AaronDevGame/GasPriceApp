@@ -20,7 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { useFuelPrices } from '@/fuel/use-fuel-prices';
 import { useHeaderComparison } from '@/fuel/header-prices';
-import { DashboardFuelCards, doeSummaryPrices, RecentPriceUpdates } from '@/components/fuel-price-summary';
+import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
 import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
@@ -310,7 +310,6 @@ export default function FuelPricesScreen() {
       a.location.province.localeCompare(b.location.province));
   }, [directoryLocations, search, showCities, visibleSelection]);
   const report = activeDetails?.report;
-  const localReport = showingLocal && fuel.doePrices?.prices.length ? fuel.doePrices : null;
   const newerCityReport = report?.city && report.scope !== 'province' &&
     report.weekEnd && mapPrices?.weekEnd && report.weekEnd > mapPrices.weekEnd;
   const currentMapPrices = newerCityReport ? undefined : mapPrices;
@@ -325,23 +324,6 @@ export default function FuelPricesScreen() {
     ...price, changePerLiter: price.previousPrice ? undefined :
       mapCompanyChange(mapEstimate?.adjustments, price.oilCompany, price.fuelGrade),
   })) ?? fallbackEstimate?.prices ?? report?.prices ?? [];
-  const summaryReport = newerCityReport ? report : localReport ?? (report?.prices.length ? report : null);
-  const summaryDates = [summaryReport?.weekStart, summaryReport?.weekEnd].filter(date => date != null).map(reportDate).join('–');
-  const summary = fallbackEstimate && !mapEstimate ? {
-    prices: doeSummaryPrices(fallbackEstimate),
-    label: `Estimated · ${reportDate(fallbackEstimate.asOf)}`,
-  } : currentMapPrices ? {
-    prices: { diesel: currentMapPrices.diesel, gasoline91: currentMapPrices.gasoline, gasoline95: currentMapPrices.gasoline95 },
-    label: cityPriceLabel(currentMapPrices),
-  } : summaryReport ? {
-    prices: doeSummaryPrices(summaryReport),
-    label: [summaryReport.scope === 'province' || !summaryReport.city ? 'DOE province report' : 'DOE reported', summaryDates].filter(Boolean).join(' · '),
-  } : showLocal ? {
-    prices: showLocal.prices,
-    label: `Estimated · ${new Date(showLocal.dataAsOf).toLocaleDateString('en-PH', {
-      month: 'short', day: 'numeric', timeZone: 'Asia/Manila',
-    })}${showLocal.freshness !== 'current' ? ' · Outdated' : ''}`,
-  } : null;
   const rows = companyRows(tablePrices);
   const orderLabel = estimateLabel ? 'Lowest estimated price first' : 'Lowest reported price first';
   const hasPriceComparison = tablePrices.some(price => price.previousPrice);
@@ -412,7 +394,8 @@ export default function FuelPricesScreen() {
   const place = visibleSelection ? doeLocationLabel(visibleSelection) : null;
   const areaTitle = place ?? (fuel.initialLocationPending || detectedLocation ? 'Finding your area…' : 'Choose an area');
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
-  const localPending = authenticated && !manual && !mapPrices && !summaryReport && !showLocal &&
+  const localPending = authenticated && !manual && !mapPrices && !report?.prices.length &&
+    !(showingLocal && fuel.doePrices?.prices.length) && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
   const hasNews = news.items.length > 0;
   const areaRadius = useDerivedValue(() => withTiming(areaAnchored ? fuelAreaRadius : 0, { duration: 160 }));
@@ -473,15 +456,9 @@ export default function FuelPricesScreen() {
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-                <View style={[styles.areaDetails, wide && styles.wideAreaDetails]}>
-                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                    {areaTitle}
-                  </ThemedText>
-                  {summary && <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.summaryLabel}
-                    accessibilityLabel={`${summary.label}, pesos per liter`}>
-                    {summary.label} · pesos/L
-                  </ThemedText>}
-                </View>
+                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                  {areaTitle}
+                </ThemedText>
               </View>
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                 onPress={() => {
@@ -494,9 +471,6 @@ export default function FuelPricesScreen() {
               </Pressable>}
             </View>
           </Animated.View>
-          {summary && <View style={styles.stickyPrices}>
-            <DashboardFuelCards key={reportKey} prices={summary.prices} wide={wide} animate={!!manual} />
-          </View>}
         </View>
         <View style={[styles.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
@@ -506,8 +480,6 @@ export default function FuelPricesScreen() {
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && styles.webText}>Updating local prices…</ThemedText>
           </View>}
-          {!summary && (manual || cachedPrices) &&
-            <ThemedText themeColor="textSecondary" style={web && styles.webMutedText}>No map price ranges are available for this area.</ThemedText>}
           <View onLayout={event => {
             mapLayout.current = event.nativeEvent.layout;
             updateStickyHeader();
@@ -682,7 +654,6 @@ const styles = StyleSheet.create({
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
   stickyBar: { paddingBottom: 7 },
-  stickyPrices: { marginTop: 12 },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
@@ -692,11 +663,8 @@ const styles = StyleSheet.create({
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
-  areaDetails: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  wideAreaDetails: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
-  summaryLabel: { flexShrink: 1, fontSize: 12, lineHeight: 16 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
   control: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
