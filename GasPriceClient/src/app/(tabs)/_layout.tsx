@@ -74,7 +74,7 @@ export default function TabLayout() {
 }
 const styles = StyleSheet.create({
   nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
-  desktopNav: { zIndex: 1 },
+  desktopNav: { zIndex: 1, boxShadow: '0px 6px 14px -6px rgba(27, 52, 90, 0.28)' },
   navInner: {
     width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 24, paddingVertical: 12,
