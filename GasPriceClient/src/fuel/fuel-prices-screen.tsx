@@ -41,6 +41,7 @@ import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-co
 
 const scrollPadding = 20;
 const fuelPanelRadius = 18;
+const fuelAreaTopGap = 10;
 const fuelPanelCornerTransitionDistance = 2 * fuelPanelRadius;
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
@@ -143,8 +144,8 @@ export default function FuelPricesScreen() {
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
   const [areaAnchored, setAreaAnchored] = useState(false);
-  const sharedCornerRadius = useSharedValue(0);
-  const previousCornerRadius = useRef(0);
+  const panelSeparation = useSharedValue(0);
+  const previousPanelSeparation = useRef(0);
   const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
@@ -414,14 +415,14 @@ export default function FuelPricesScreen() {
     const distanceToAnchor = topHeight - scrollOffset.current;
     setAreaAnchored(topHeight > 0 && distanceToAnchor <= 0);
     const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / fuelPanelCornerTransitionDistance));
-    const radius = hasNews && topHeight > 0 ? fuelPanelRadius * (reduceMotion ? Math.ceil(progress) : progress) : 0;
-    if (radius !== previousCornerRadius.current) {
-      previousCornerRadius.current = radius;
-      sharedCornerRadius.set(radius);
+    const separation = topHeight > 0 ? (reduceMotion ? Math.ceil(progress) : progress) : 0;
+    if (separation !== previousPanelSeparation.current) {
+      previousPanelSeparation.current = separation;
+      panelSeparation.set(separation);
     }
     const layout = mapLayout.current;
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
-  }, [hasNews, reduceMotion, sharedCornerRadius, topHeight]);
+  }, [panelSeparation, reduceMotion, topHeight]);
   useEffect(updateStickyHeader, [updateStickyHeader]);
   const focusStation = (station: StationMarker) => {
     if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
@@ -439,12 +440,13 @@ export default function FuelPricesScreen() {
     !(showingLocal && fuel.doePrices?.prices.length) && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
   const newsCorners = useAnimatedStyle(() => {
-    const radius = sharedCornerRadius.get();
+    const radius = fuelPanelRadius * panelSeparation.get();
     return { borderBottomLeftRadius: radius, borderBottomRightRadius: radius };
   });
-  const areaCorners = useAnimatedStyle(() => {
-    const radius = hasNews ? sharedCornerRadius.get() : fuelPanelRadius;
-    return { borderTopLeftRadius: radius, borderTopRightRadius: radius };
+  const areaPanelStyle = useAnimatedStyle(() => {
+    const separation = hasNews ? panelSeparation.get() : 1;
+    const radius = fuelPanelRadius * separation;
+    return { borderTopLeftRadius: radius, borderTopRightRadius: radius, marginTop: fuelAreaTopGap * separation };
   });
   const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
   const openCitySearch = (source: 'header' | 'map') => {
@@ -581,12 +583,12 @@ export default function FuelPricesScreen() {
             </Animated.View>
           </View>}
         </View>
-        <View style={[styles.dashboardWidth, styles.stickyBar, !hasNews && styles.dashboardTopSpacing, gutters,
+        <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
           { backgroundColor: web ? WebHeaderBackground : theme.background },
           web && !desktop && areaAnchored && styles.anchoredAreaShadow]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaCorners]}>
+            priceGroupColors, web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaPanelStyle]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
