@@ -347,21 +347,21 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   return <View style={styles.wrapper}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
+        {!canLocate && metroBounds && snapshot.viewport && <Pressable
+          accessibilityRole="button" accessibilityLabel="Center on Metro Manila"
+          onPress={centerOnMetroManila} style={styles.metroButton}>
+          {({ hovered, pressed }) => <View style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill,
+            styles.metroPill, (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover)]}>
+            <ThemedText type="smallBold" style={[styles.compactLevelButtonText, web && pill.webLabel]}>Center on Metro Manila</ThemedText>
+          </View>}
+        </Pressable>}
         <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
-        {!canLocate && metroBounds && snapshot.viewport && <View
-          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.metroPill]}>
-          <Pressable accessibilityRole="button" onPress={centerOnMetroManila}
-            style={({ hovered, pressed }) => [pill.item, levelButtonSize,
-              (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover)]}>
-            <ThemedText type="smallBold" style={web && pill.webLabel}>Center on Metro Manila</ThemedText>
-          </Pressable>
-        </View>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
         {citySearchOpen ? citySearchInput : <View
-          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill]}>
+          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
           <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
-            style={wide && styles.wideLevelScroller}
+            style={wide ? styles.wideLevelScroller : styles.fillLevelScroller}
             contentContainerStyle={[pill.items, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
             accessibilityLabel="Map geographic levels">
             {mapLevelButtons.map(item => <Pressable key={item.level} accessibilityRole="button"
@@ -514,8 +514,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
 const styles = StyleSheet.create({
   toolbar: { gap: 9 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toolbarHeading: { gap: 8 },
-  wideToolbarHeading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', flexShrink: 1 },
+  toolbarHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wideToolbarHeading: { flexWrap: 'wrap', flexShrink: 1 },
   title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
@@ -524,7 +524,9 @@ const styles = StyleSheet.create({
   searchRow: { width: '100%', maxWidth: '100%' },
   citySearchButton: { width: 44, flexShrink: 0, paddingHorizontal: 0 },
   levelPill: { flexShrink: 1, minWidth: 0, alignItems: 'center' },
+  fullWidthLevelPill: { width: '100%' },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
+  fillLevelScroller: { flex: 1, minWidth: 0 },
   nativeLevelPill: { backgroundColor: 'rgba(8, 15, 26, 0.34)',
     borderColor: 'rgba(170, 186, 205, 0.25)', boxShadow: '0px 3px 10px rgba(0, 0, 0, 0.15)' },
   levelButtons: { flexGrow: 1, padding: 0 },
@@ -536,7 +538,8 @@ const styles = StyleSheet.create({
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
   nativeLevelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
-  metroPill: { alignSelf: 'flex-start' },
+  metroButton: { minHeight: 44, justifyContent: 'center', flexShrink: 1 },
+  metroPill: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 2 },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
     borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
