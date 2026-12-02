@@ -565,7 +565,7 @@ export default function FuelPricesScreen() {
           </View>}
           {hasNews && <View style={[styles.dashboardWidth, styles.dashboardTopSpacing, gutters]}>
             <View style={[styles.priceGroup, styles.newsPanel, priceGroupColors]}>
-              <FuelNewsHeadline items={news.items} />
+              <FuelNewsHeadline items={news.items} compact={!desktop} />
             </View>
           </View>}
         </View>

@@ -5,10 +5,10 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, FuelAccent } from '@/constants/theme';
 import { newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 
-export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
+export function FuelNewsHeadline({ items, compact }: { items: NewsItem[]; compact: boolean }) {
   const web = Platform.OS === 'web';
   const { fontScale } = useWindowDimensions();
-  const labelWidth = 24 + Math.ceil(86 * Math.max(1, fontScale));
+  const labelWidth = 24 + Math.ceil((compact ? 76 : 86) * Math.max(1, fontScale));
   const [index, setIndex] = useState(0);
   const [reading, setReading] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -76,7 +76,7 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
   }) : 0;
   return <View style={styles.strip}>
     <View style={[styles.label, web || compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
-      <ThemedText type="smallBold" style={styles.labelText}>{newsStatusLabel(item.article.status)}</ThemedText>
+      <ThemedText type="smallBold" style={[styles.labelText, compact && styles.compactLabelText]}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={`${headline}. Published ${publicationDate}`} style={styles.link}
@@ -94,12 +94,13 @@ export function FuelNewsHeadline({ items }: { items: NewsItem[] }) {
                 onContentSizeChange={width => setMeasuredHeadline({ text: headline, width })}
               >
                 <Animated.View style={{ transform: [{ translateX: scrollOffset }] }}>
-                  <ThemedText numberOfLines={1} type="smallBold" style={styles.headline}>{headline}</ThemedText>
+                  <ThemedText numberOfLines={1} type="smallBold" style={[styles.headline, compact && styles.compactHeadline]}>{headline}</ThemedText>
                 </Animated.View>
               </ScrollView>
             </View>
           ) : (
-            <ThemedText numberOfLines={web ? 2 : 1} type="smallBold" style={[styles.headline, web && styles.webHeadline]}>{headline}</ThemedText>
+            <ThemedText numberOfLines={web && !compact ? 2 : 1} type="smallBold"
+              style={[styles.headline, web && styles.webHeadline, compact && styles.compactHeadline]}>{headline}</ThemedText>
           )}
           <ThemedText numberOfLines={1} type="small" style={[styles.date, web ? styles.webDate : styles.mobileDate]}>{publicationDate}</ThemedText>
         </Animated.View>
@@ -122,6 +123,7 @@ const styles = StyleSheet.create({
   headlineViewport: { flex: 1, minWidth: 0, overflow: 'hidden' },
   headlineScroll: { flexGrow: 0 },
   headline: { color: stripText, flexShrink: 1, minWidth: 0 },
+  compactHeadline: { fontSize: 12, lineHeight: 16 },
   webHeadline: { alignSelf: 'stretch', fontFamily: Fonts.mono },
   date: { color: stripText, fontSize: 11 },
   webDate: { fontFamily: Fonts.mono, lineHeight: 16 },
@@ -132,6 +134,7 @@ const styles = StyleSheet.create({
   compactLabel: { alignItems: 'center', paddingHorizontal: 10 },
   regularLabel: { paddingLeft: 10, paddingRight: 14 },
   labelText: { color: stripText, fontSize: 11, letterSpacing: 1 },
+  compactLabelText: { fontSize: 10, lineHeight: 14, letterSpacing: 0.5 },
   link: { flex: 1, minWidth: 0, justifyContent: 'center', marginHorizontal: 10, overflow: 'hidden', paddingVertical: 6 },
   controls: { flexDirection: 'row' },
   control: { width: 36, justifyContent: 'center', alignItems: 'center' },
