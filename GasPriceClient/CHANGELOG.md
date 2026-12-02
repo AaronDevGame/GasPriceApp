@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Keep the news ticker label width consistent as headlines rotate.
+
 ## [1.6.0] - 2026-12-02
 
 ### Removed

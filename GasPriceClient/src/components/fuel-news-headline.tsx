@@ -68,14 +68,13 @@ export function FuelNewsHeadline({ items, compact }: { items: NewsItem[]; compac
   }, [item?.id, web, reduceMotion, count, slide]);
 
   if (!item) return null;
-  const compactForecast = status === 'forecast';
   const publicationDate = newsDate(item.publishedAtUtc);
   const scrollOffset = overflow > 0 ? scrollProgress.interpolate({
     inputRange: [0, startPause / loopDuration, (startPause + scrollDuration) / loopDuration, 1],
     outputRange: [0, 0, -overflow, -overflow],
   }) : 0;
   return <View style={styles.strip}>
-    <View style={[styles.label, web || compactForecast ? styles.compactLabel : [styles.regularLabel, { width: labelWidth }]]}>
+    <View style={[styles.label, web ? styles.compactLabel : styles.regularLabel, { width: labelWidth }]}>
       <ThemedText type="smallBold" style={[styles.labelText, compact && styles.compactLabelText]}>{newsStatusLabel(item.article.status)}</ThemedText>
     </View>
     <Link href={{ pathname: '/news-detail', params: { id: item.id } }} asChild>
