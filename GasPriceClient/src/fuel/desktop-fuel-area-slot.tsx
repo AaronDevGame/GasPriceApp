@@ -8,6 +8,6 @@ export function DesktopFuelAreaHost() {
   return null;
 }
 
-export function DesktopFuelAreaSlot(_: { children: ReactNode; onDismiss?: () => void }) {
+export function DesktopFuelAreaSlot(_: { children: ReactNode }) {
   return null;
 }

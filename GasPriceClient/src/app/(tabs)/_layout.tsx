@@ -1,13 +1,15 @@
-import { Link, Tabs } from 'expo-router';
+import { Link, Tabs, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
 
 import { AppFooter } from '@/components/app-footer';
+import { FuelAreaHeader } from '@/components/fuel-area-header';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
 import { WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { DesktopFuelAreaHost, DesktopFuelAreaProvider } from '@/fuel/desktop-fuel-area-slot';
+import { FuelAreaProvider } from '@/fuel/fuel-area';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -27,11 +29,12 @@ function WebNavLink({ selected, compact, ...props }: Omit<PressableProps, 'style
 }
 
 export default function TabLayout() {
+  const pathname = usePathname();
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const desktop = web && width >= 900;
-  return <HeaderPricesProvider><DesktopFuelAreaProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
+  return <HeaderPricesProvider><FuelAreaProvider pathname={pathname}><DesktopFuelAreaProvider><View style={{ flex: 1, backgroundColor: theme.background }}>
     <Tabs screenOptions={{
     headerShown: false,
     tabBarPosition: desktop ? 'top' : 'bottom',
@@ -60,7 +63,7 @@ export default function TabLayout() {
           </WebNavLink>
         </Link>;
       })}</View>
-      {desktop && <View style={styles.fuelAreaSlot}><DesktopFuelAreaHost /></View>}
+      {desktop && <View style={styles.fuelAreaSlot}><FuelAreaHeader desktop summary={<DesktopFuelAreaHost />} /></View>}
       {!desktop && <AppFooter compact lightBackground />}
     </View>
   </View> : undefined}>
@@ -70,7 +73,7 @@ export default function TabLayout() {
       tabBarIcon: ({ color }) => <AppIcon name={item.icon} color={color} />,
     }} />)}
   </Tabs>
-  </View></DesktopFuelAreaProvider></HeaderPricesProvider>;
+  </View></DesktopFuelAreaProvider></FuelAreaProvider></HeaderPricesProvider>;
 }
 const styles = StyleSheet.create({
   nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },

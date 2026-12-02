@@ -4,11 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppFooter } from '@/components/app-footer';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
-import { GasUpBrand } from '@/components/gasup-brand';
+import { MobileWebFuelAreaHeader } from '@/components/fuel-area-header';
 import { MobileHeader } from '@/components/mobile-header';
 import { RefreshableScrollView, type RefreshableScrollViewProps } from '@/components/refreshable-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { outsidePressEvent, useFuelArea } from '@/fuel/fuel-area';
 
 type DashboardPageProps = Pick<RefreshableScrollViewProps, 'refreshing' | 'onRefresh' | 'refreshEnabled'> & {
   title: string;
@@ -17,17 +18,18 @@ type DashboardPageProps = Pick<RefreshableScrollViewProps, 'refreshing' | 'onRef
 };
 
 export function DashboardPage({ title, description, children, ...refresh }: DashboardPageProps) {
+  const { citySearchSource, closeCitySearch } = useFuelArea();
   const { width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const wide = width >= 900;
   const desktop = web && wide;
 
-  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
+  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}
+    {...(!web && citySearchSource === 'header' && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={dashboard.page}>
-      {web && !desktop && <View style={dashboard.mobileBrandArea}>
-        <View style={dashboard.mobileBrandBar}><GasUpBrand /></View>
-      </View>}
-      <RefreshableScrollView {...refresh} lightBackground={web} contentContainerStyle={dashboard.scroll}>
+      {web && !desktop && <MobileWebFuelAreaHeader />}
+      <RefreshableScrollView {...refresh} lightBackground={web} contentContainerStyle={dashboard.scroll}
+        keyboardShouldPersistTaps="handled">
         {!web && <MobileHeader style={styles.nativeHeader} />}
         <View style={dashboard.hero}>
           <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>

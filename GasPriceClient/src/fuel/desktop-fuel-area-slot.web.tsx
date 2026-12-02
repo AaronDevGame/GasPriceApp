@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode, type RefCallback } from 'react';
+import { createContext, useContext, useState, type ReactNode, type RefCallback } from 'react';
 import { createPortal } from 'react-dom';
 
 const HostContext = createContext<HTMLDivElement | null>(null);
@@ -16,17 +16,7 @@ export function DesktopFuelAreaHost() {
   return <div ref={hostRef} />;
 }
 
-export function DesktopFuelAreaSlot({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+export function DesktopFuelAreaSlot({ children }: { children: ReactNode }) {
   const host = useContext(HostContext);
-
-  useEffect(() => {
-    if (!host || !onDismiss) return;
-    const dismissOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !host.contains(event.target)) onDismiss();
-    };
-    document.addEventListener('pointerdown', dismissOutside, true);
-    return () => document.removeEventListener('pointerdown', dismissOutside, true);
-  }, [host, onDismiss]);
-
   return host ? createPortal(children, host) : null;
 }

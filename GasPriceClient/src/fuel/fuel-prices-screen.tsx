@@ -1,33 +1,32 @@
 import { AppIcon } from '@/components/app-icon';
 import { dashboardStyles as dashboard, webChangeStyles } from '@/components/dashboard.styles';
 import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
-import { GasUpBrand } from '@/components/gasup-brand';
+import { MobileWebFuelAreaHeader } from '@/components/fuel-area-header';
 import { MobileHeader } from '@/components/mobile-header';
-import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
-import { ApiError, errorMessage } from '@/auth/http';
+import { errorMessage } from '@/auth/http';
 import { ThemedText } from '@/components/themed-text';
 import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
 import { AppFooter } from '@/components/app-footer';
 import { ThemedView } from '@/components/themed-view';
-import { doeCoverageLabel, doeLocationLabel, getDoePriceBrowse, type DoePreviousPrice, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
+import { doeCoverageLabel, doeLocationLabel, type DoePreviousPrice, type DoePriceBrowseFeed, type DoePriceLocation } from '@/fuel/api';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { DesktopFuelAreaSlot } from '@/fuel/desktop-fuel-area-slot';
-import { useFuelPrices } from '@/fuel/use-fuel-prices';
+import { browseKey, defaultLocation, keepSearchOpen, outsidePressEvent, useFuelArea } from '@/fuel/fuel-area';
 import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
+import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
-import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
+import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
 import { containsFeature } from '@/map/geometry';
@@ -47,40 +46,7 @@ const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
 const compactPrice = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 });
-const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
-const savedAreaKey = 'gaspriceapp.fuel-area';
-
-function readSavedArea(): DoePriceLocation | null {
-  if (Platform.OS !== 'web') return null;
-  try {
-    const area = JSON.parse(localStorage.getItem(savedAreaKey) ?? 'null');
-    if (typeof area?.city === 'string' && typeof area?.province === 'string' && area.province.trim()) {
-      return { city: area.city, province: area.province };
-    }
-  } catch {
-    // Storage may be unavailable or contain an older value.
-  }
-  return null;
-}
-const browseCacheMs = 5 * 60 * 1000;
-const cityResultLimit = 10;
-const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
-const keepSearchOpen = { [outsidePressEvent]: (event: { stopPropagation(): void }) => event.stopPropagation() };
-type BrowseRequest = { promise: Promise<DoePriceBrowseFeed>; expiresAt: number };
 type CompanyReport = { report?: DoePriceBrowseFeed['selected']; error?: string };
-
-function browseKey(location?: DoePriceLocation) {
-  return location ? JSON.stringify([location.city, location.province]) : '';
-}
-
-function locationSearchRank({ city, province }: DoePriceLocation, query: string) {
-  const name = (city || province).toLocaleLowerCase();
-  if (name === query) return 0;
-  if (name.startsWith(query)) return 1;
-  if (name.includes(query)) return 2;
-  if (`${city} ${province}`.toLocaleLowerCase().includes(query)) return 3;
-  return Infinity;
-}
 
 type TablePrice = CompanyPrice & { changePerLiter?: number; previousPrice?: DoePreviousPrice };
 type PriceRange = Pick<TablePrice, 'minPricePerLiter' | 'maxPricePerLiter' | 'changePerLiter' | 'previousPrice'>;
@@ -133,7 +99,10 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
 
 export default function FuelPricesScreen() {
   const focused = useIsFocused();
-  const fuel = useFuelPrices();
+  const { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
+    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, citySearchSource,
+    citySearchInput, citySearchResults, closeCitySearch, openCitySearch, choose, rememberArea, returnToLocation,
+    searchedSelection } = useFuelArea();
   const { comparison, setComparison } = useHeaderComparison();
   const news = useLatestNews({ refreshOnForeground: false });
   const map = useRef<FuelMapHandle>(null);
@@ -149,43 +118,17 @@ export default function FuelPricesScreen() {
   const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
-  const { session, loading: authLoading, error: authError, restore } = useAuth();
+  const { loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
-  const { fontScale, height, width } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const wide = width >= 900;
   const desktop = web && wide;
   const compactLocationActions = width < 480;
   const gutters = wide ? dashboard.wideGutters : dashboard.gutters;
-  const identity = session?.state === 'authenticated' ? String(session.playerId ?? 'authenticated') : null;
-  const authenticated = identity !== null;
-  const browseSession = useMemo(() => ({ identity }), [identity]);
-  const browseRequests = useRef(new Map<string, BrowseRequest>());
-  const [selection, setSelection] = useState<{ location: DoePriceLocation; focus: DoePriceLocation | null;
-    session: typeof browseSession; cityId?: string } | null>(null);
-  const [directory, setDirectory] = useState<{ session: typeof browseSession; locations?: DoePriceLocation[]; error?: string }>();
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
   const [reportRetry, setReportRetry] = useState(0);
-  const [search, setSearch] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [citySearchSource, setCitySearchSource] = useState<'header' | 'map' | null>(null);
-  const showCities = citySearchSource !== null;
-  const [savedArea, setSavedArea] = useState(readSavedArea);
   const [refreshing, setRefreshing] = useState(false);
-  const rememberArea = useCallback((area: DoePriceLocation | null) => {
-    if (Platform.OS !== 'web') return;
-    setSavedArea(area);
-    try {
-      if (area) localStorage.setItem(savedAreaKey, JSON.stringify(area));
-      else localStorage.removeItem(savedAreaKey);
-    } catch {
-      // The selection still works for this visit.
-    }
-  }, []);
-  const returnToLocation = () => {
-    rememberArea(null);
-    setSelection(null);
-  };
   const requestCityLocation = () => {
     void fuel.useLocation(() => {
       map.current?.clearSelection();
@@ -193,15 +136,9 @@ export default function FuelPricesScreen() {
     });
   };
   const [, updateMapPrices] = useState(0);
-  const rememberedSelection = useMemo(() => savedArea && authenticated
-    ? { location: savedArea, focus: savedArea, cityId: undefined } : null, [authenticated, savedArea]);
-  const manual = selection?.session === browseSession ? selection : rememberedSelection;
-  const localArea = fuel.localItem?.area ?? fuel.resolvedArea;
-  const detectedLocation = useMemo(() => localLocation(localArea, fuel.doePrices), [localArea, fuel.doePrices]);
-  const deviceLocation = useMemo(() => localLocation(localArea, null), [localArea]);
-  const mapLocation = manual ? manual.focus : deviceLocation;
-  const visibleSelection = authenticated ? manual?.location ?? detectedLocation ??
-    (!fuel.initialLocationPending ? defaultLocation : null) : null;
+  useEffect(() => {
+    if (searchedSelection) map.current?.clearSelection();
+  }, [searchedSelection]);
   const showingLocal = visibleSelection && detectedLocation && sameLocation(visibleSelection, detectedLocation);
   const showLocal = showingLocal ? fuel.localItem : null;
   const index = mapCache.index;
@@ -225,43 +162,6 @@ export default function FuelPricesScreen() {
     }
   }, [focused, authenticated, selectedCity, cachedPrices]);
 
-  useEffect(() => {
-    const requests = new Map<string, BrowseRequest>();
-    browseRequests.current = requests;
-    return () => { requests.clear(); };
-  }, [browseSession]);
-  const browse = useCallback((location?: DoePriceLocation) => {
-    const requests = browseRequests.current;
-    const key = browseKey(location);
-    const cached = requests.get(key);
-    if (cached && cached.expiresAt > Date.now()) return cached.promise;
-    const request: BrowseRequest = {
-      promise: getDoePriceBrowse(location).then(result => {
-        request.expiresAt = Date.now() + browseCacheMs;
-        return result;
-      }, failure => {
-        if (location && failure instanceof ApiError && failure.status === 404) {
-          request.expiresAt = Date.now() + browseCacheMs;
-          return { locations: [], selected: null };
-        }
-        requests.delete(key);
-        throw failure;
-      }),
-      expiresAt: Infinity,
-    };
-    requests.set(key, request);
-    return request.promise;
-  }, []);
-  useEffect(() => {
-    if (!authenticated || !showCities) return;
-    let active = true;
-    void browse().then(result => {
-      if (active) setDirectory({ session: browseSession, locations: result.locations });
-    }, failure => {
-      if (active) setDirectory({ session: browseSession, error: errorMessage(failure) });
-    });
-    return () => { active = false; };
-  }, [authenticated, browse, browseSession, showCities]);
   const reportKey = visibleSelection ? browseKey(visibleSelection) : '';
   const activeDetails = details?.session === browseSession ? details.entries[reportKey] : undefined;
   const saveDetails = useCallback((key: string, report: CompanyReport | undefined) => {
@@ -284,16 +184,7 @@ export default function FuelPricesScreen() {
       if (active) saveDetails(reportKey, { error: errorMessage(failure) });
     });
     return () => { active = false; };
-  }, [browse, reportKey, reportRetry, saveDetails, visibleSelection]);
-  const closeCitySearch = useCallback(() => {
-    setCitySearchSource(null);
-    setSearch('');
-    setSearchFocused(false);
-  }, []);
-  const choose = useCallback((location: DoePriceLocation, focus: DoePriceLocation | null = location, cityId?: string) => {
-    setSelection({ location, focus, cityId, session: browseSession });
-    closeCitySearch();
-  }, [browseSession, closeCitySearch]);
+  }, [browse, browseRequests, reportKey, reportRetry, saveDetails, visibleSelection]);
   const chooseOnMap = useCallback((location: DoePriceLocation, cityId?: string) => {
     rememberArea(location);
     choose(location, mapLocation, cityId);
@@ -331,18 +222,6 @@ export default function FuelPricesScreen() {
   };
   useForegroundRefresh(() => { void refresh(); });
 
-  const areaDirectory = directory?.session === browseSession ? directory : undefined;
-  const directoryLocations = areaDirectory?.locations;
-  const locations = useMemo(() => {
-    if (!showCities || !directoryLocations) return [];
-    const query = search.trim().toLocaleLowerCase();
-    return directoryLocations.map(location => ({
-      location,
-      rank: query ? locationSearchRank(location, query) : visibleSelection && sameLocation(location, visibleSelection) ? 0 : 1,
-    })).filter(result => Number.isFinite(result.rank)).sort((a, b) => a.rank - b.rank ||
-      (a.location.city || a.location.province).localeCompare(b.location.city || b.location.province) ||
-      a.location.province.localeCompare(b.location.province));
-  }, [directoryLocations, search, showCities, visibleSelection]);
   const report = activeDetails?.report;
   const newerCityReport = report?.city && report.scope !== 'province' &&
     report.weekEnd && mapPrices?.weekEnd && report.weekEnd > mapPrices.weekEnd;
@@ -433,8 +312,6 @@ export default function FuelPricesScreen() {
     }
   };
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
-  const place = visibleSelection ? doeLocationLabel(visibleSelection) : null;
-  const areaTitle = place ?? (authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' : 'Choose an area');
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
   const localPending = authenticated && !manual && !mapPrices && !report?.prices.length &&
     !(showingLocal && fuel.doePrices?.prices.length) && !showLocal &&
@@ -449,40 +326,6 @@ export default function FuelPricesScreen() {
     return { borderTopLeftRadius: radius, borderTopRightRadius: radius, marginTop: fuelAreaTopGap * separation };
   });
   const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
-  const openCitySearch = (source: 'header' | 'map') => {
-    if (citySearchSource === source) {
-      closeCitySearch();
-      return;
-    }
-    if (areaDirectory?.error) setDirectory(undefined);
-    setCitySearchSource(source);
-  };
-  const citySearchInput = showCities && <TextInput {...keepSearchOpen}
-    autoFocus value={search} onChangeText={setSearch} placeholder="Search city or province"
-    placeholderTextColor={theme.textSecondary} accessibilityLabel="Search city or province"
-    underlineColorAndroid="transparent"
-    onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-    onKeyPress={event => {
-      if (event.nativeEvent.key === 'Escape') closeCitySearch();
-    }}
-    style={[styles.search, web && styles.webSearch, web && searchFocused && styles.webSearchFocused, { color: theme.text }]} />;
-  const citySearchResults = showCities && <View {...keepSearchOpen} style={[styles.panel, styles.cityList]}>
-    {locations.slice(0, cityResultLimit).map(({ location }) => <Pressable key={`${location.city}|${location.province}`}
-      accessibilityRole="button" onPress={() => {
-        map.current?.clearSelection();
-        rememberArea(location);
-        choose(location);
-      }}
-      style={({ hovered, pressed }) => [styles.cityOption, (hovered || pressed) && styles.cityOptionActive]}>
-      <ThemedText>{location.city || location.province}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">{location.city ? location.province : 'Province-level DOE range'}</ThemedText>
-    </Pressable>)}
-    {!areaDirectory && <ThemedText type="small" themeColor="textSecondary">Loading locations…</ThemedText>}
-    {areaDirectory?.error && <ThemedText accessibilityRole="alert">{areaDirectory.error}</ThemedText>}
-    {areaDirectory?.locations && locations.length === 0 &&
-      <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
-  </View>;
-  const shortAreaTitle = (visibleSelection?.city || visibleSelection?.province) ?? areaTitle;
   const areaPrices = web ? ([
     { label: 'Gas 91', grade: 'RON 91', range: mapEstimate?.gasoline },
     { label: 'Diesel', grade: 'DIESEL', range: mapEstimate?.diesel },
@@ -504,42 +347,11 @@ export default function FuelPricesScreen() {
     </ThemedText>)}
   </View>;
 
-  const areaSelector = <View style={[styles.heroAreaDetails, desktop && styles.desktopAreaDetails]}>
-    <Pressable {...keepSearchOpen} accessibilityRole="button"
-      accessibilityLabel={`Change fuel area. ${areaTitle}`}
-      accessibilityState={{ expanded: citySearchSource === 'header', disabled: !authenticated }}
-      disabled={!authenticated} onPress={() => openCitySearch('header')}
-      style={({ pressed, hovered }) => [styles.heroAreaButton, hovered && styles.heroAreaButtonHovered,
-        pressed && styles.controlDimmed]}>
-      <AppIcon name="location-pin" color={WebHeaderAccent} />
-      <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
-      <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
-    </Pressable>
-    {areaPriceSummary}
-  </View>;
-  const headerSearch = citySearchSource === 'header' && <View
-    style={[styles.heroAreaSearch, desktop && styles.desktopAreaSearch]}>
-    {citySearchInput}
-    {desktop ? citySearchResults : <ScrollView
-      keyboardShouldPersistTaps="handled" style={{ maxHeight: height * 0.4 }}>
-      {citySearchResults}
-    </ScrollView>}
-  </View>;
-
-  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
-    {desktop && focused && <DesktopFuelAreaSlot
-      onDismiss={citySearchSource === 'header' ? closeCitySearch : undefined}>
-      {areaSelector}
-      {headerSearch}
-    </DesktopFuelAreaSlot>}
+  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}
+    {...(citySearchSource && (!web || citySearchSource === 'map') && { [outsidePressEvent]: closeCitySearch })}>
+    {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
     <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
-      {web && !desktop && <View style={dashboard.mobileBrandArea}>
-        <View style={dashboard.mobileBrandBar}>
-          <GasUpBrand />
-          {areaSelector}
-        </View>
-        {headerSearch}
-      </View>}
+      {web && !desktop && <MobileWebFuelAreaHeader summary={areaPriceSummary} />}
       <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? dashboard.webBackground : undefined}
         contentContainerStyle={dashboard.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
@@ -694,7 +506,7 @@ export default function FuelPricesScreen() {
                       accessibilityHint: 'Zooms to the station and opens its price details.',
                       onPress: () => focusStation(station),
                       style: ({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) =>
-                        [rowStyle, (pressed || hovered) && (web ? dashboard.webBackground : styles.cityOptionActive)],
+                        [rowStyle, (pressed || hovered) && (web ? dashboard.webBackground : styles.companyLinkActive)],
                     } : { style: rowStyle })}>
                       <ThemedText type="smallBold" style={[styles.company, station && styles.companyLink, web && dashboard.webText]}>
                         {company.name}
@@ -745,19 +557,8 @@ export default function FuelPricesScreen() {
 }
 
 const styles = StyleSheet.create({
-  heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
   areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
   areaPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
-  desktopAreaDetails: { paddingTop: 0 },
-  heroAreaButton: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
-    gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
-    borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
-  heroAreaButtonHovered: { borderColor: WebHeaderAccent },
-  heroAreaName: { flexShrink: 1, color: WebHeaderText },
-  heroAreaArrow: { color: WebHeaderText },
-  heroAreaSearch: { gap: 6 },
-  desktopAreaSearch: { position: 'absolute', top: '100%', right: 0, width: 300, padding: 8, borderRadius: 12,
-    backgroundColor: colors.panel },
   heroLead: { gap: 20 },
   desktopHeroLead: { flexDirection: 'row', alignItems: 'center', gap: 24 },
   heroIntro: { gap: 20 },
@@ -786,13 +587,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9, gap: 6, borderWidth: 1, borderRadius: 10, borderColor: colors.border, backgroundColor: colors.raised },
   controlActive: { borderColor: colors.accent, backgroundColor: colors.accentSurface },
   controlDimmed: { opacity: 0.65 },
-  cityList: { gap: 6, padding: 12 },
-  search: { flex: 1, minWidth: 0, minHeight: 44, borderWidth: 1, borderRadius: pill.frame.borderRadius,
-    paddingHorizontal: 16, paddingVertical: 10, borderColor: FuelAccent, backgroundColor: colors.inset },
-  webSearch: { outlineWidth: 0 },
-  webSearchFocused: { outlineStyle: 'solid', outlineOffset: 1, outlineWidth: 2, outlineColor: FuelAccent },
-  cityOption: { paddingHorizontal: 9, paddingVertical: 8, borderRadius: 8 },
-  cityOptionActive: { backgroundColor: colors.raised },
+  companyLinkActive: { backgroundColor: colors.raised },
   comparison: { padding: 12, gap: 12 },
   comparisonTitle: { flexGrow: 1, flexShrink: 1, gap: 2 },
   comparisonControls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

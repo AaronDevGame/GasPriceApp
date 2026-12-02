@@ -82,12 +82,15 @@ function harness(options = {}) {
   const equal = (a, b) => a && b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
   const memo = (fn, deps) => { const i = cursor++; if (!cells[i] || !equal(cells[i].deps, deps)) cells[i] = { deps, value: fn() }; return cells[i].value; };
   const react = {
+    createContext: () => ({ Provider: 'Provider' }),
+    useContext: () => area,
     useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = options.snapshot && initial?.index === null && 'viewport' in initial ? options.snapshot : typeof initial === 'function' ? initial() : initial;
       return [cells[i], value => { const next = typeof value === 'function' ? value(cells[i]) : value; if (!Object.is(next, cells[i])) { cells[i] = next; dirty = true; } }]; },
     useMemo: memo, useImperativeHandle: (ref, create) => { if (ref) ref.current = create(); },
     useRef: current => memo(() => ({ current }), []), useCallback: (fn, deps) => memo(() => fn, deps),
     useEffect: (fn, deps) => { const i = cursor++; if (!cells[i] || !equal(cells[i].deps, deps)) pendingEffects.push(() => { cells[i]?.cleanup?.(); cells[i] = { deps, cleanup: fn() }; }); },
   };
+  react.useLayoutEffect = react.useEffect;
   const api = { getDoePriceBrowse: location => { calls.push(location ?? 'default'); return response(location ?? manila); },
     doeLocationLabel: location => location.city || location.province, doeCoverageLabel: report => report.city || report.province };
   const setComparison = value => { options.comparison = value; dirty = true; };
@@ -117,11 +120,11 @@ function harness(options = {}) {
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
-      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390 }),
+      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390, height: 800 }),
       Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
-    '@/fuel/api': api, '@/fuel/selection': selection, '@/fuel/use-fuel-prices': { useFuelPrices: () => fuel },
+    '@/fuel/api': api, './api': api, '@/fuel/selection': selection, './use-fuel-prices': { useFuelPrices: () => fuel },
     '@/fuel/desktop-fuel-area-slot': { DesktopFuelAreaSlot: 'DesktopFuelAreaSlot' },
     '@/fuel/header-prices': { useHeaderComparison: () => ({ comparison: options.comparison ?? null, setComparison }) },
     '@/news/use-latest-news': { useLatestNews: () => news }, '@/hooks/use-theme': { useTheme: () => ({}) },
@@ -134,10 +137,52 @@ function harness(options = {}) {
   overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
-  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, { localStorage: options.storage }).default;
-  const render = () => { dirty = false; cursor = 0; tree = Screen(options.props); while (pendingEffects.length) pendingEffects.shift()(); };
+  const globals = { localStorage: options.storage, document: { addEventListener() {}, removeEventListener() {} } };
+  const areaModule = compile('fuel/fuel-area', overrides, globals);
+  overrides['@/fuel/fuel-area'] = areaModule;
+  const headers = compile('components/fuel-area-header', overrides, globals);
+  overrides['@/components/fuel-area-header'] = headers;
+  const { DashboardPage } = compile('components/dashboard-page', overrides);
+  const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, globals).default;
+  let area;
+  const visit = (n, fn) => {
+    if (Array.isArray(n)) return n.forEach(child => visit(child, fn));
+    if (!n || typeof n !== 'object') return;
+    fn(n);
+    visit(n.props?.children, fn);
+  };
+  const render = () => {
+    dirty = false; cursor = 0;
+    if (options.snapshot) tree = Screen(options.props);
+    else {
+      const pathname = options.pathname ?? '/';
+      area = areaModule.FuelAreaProvider({ pathname }).props.value;
+      cursor = pathname === '/' ? 100 : 200;
+      tree = pathname === '/' ? Screen(options.props) : DashboardPage({
+        title: pathname === '/news' ? 'News' : 'Weekly Changes', children: 'Tab content',
+      });
+      if (options.width >= 900) {
+        let summary;
+        visit(tree, node => { if (node.type === 'DesktopFuelAreaSlot') summary = node.props.children; });
+        cursor = 400;
+        tree = [headers.FuelAreaHeader({ desktop: true, summary }), tree];
+      } else {
+        visit(tree, node => {
+          if (node.type === headers.MobileWebFuelAreaHeader) {
+            cursor = 300;
+            Object.assign(node, node.type(node.props));
+          }
+          if (node.type === headers.FuelAreaHeader) {
+            cursor = 400;
+            Object.assign(node, node.type(node.props));
+          }
+        });
+      }
+    }
+    while (pendingEffects.length) pendingEffects.shift()();
+  };
   const settle = async () => { for (let i = 0; i < 30; i++) { if (dirty || !tree) render(); await Promise.resolve(); } assert(!dirty, 'Screen must settle'); };
-  const nodes = () => { const out = []; const visit = n => { if (Array.isArray(n)) return n.forEach(visit); if (!n || typeof n !== 'object') return; out.push(n); visit(n.props?.children); }; visit(tree); return out; };
+  const nodes = () => { const out = []; visit(tree, node => out.push(node)); return out; };
   const button = text => nodes().find(n => n.type === 'Pressable' && (nodesText(n).includes(text) || n.props.accessibilityLabel === text));
   const nodesText = n => !n ? '' : typeof n === 'string' ? n : Array.isArray(n) ? n.map(nodesText).join('') : nodesText(n.props?.children);
   const mountChild = node => {
@@ -149,6 +194,7 @@ function harness(options = {}) {
     };
   };
   return { settle, nodes, button, calls, fuel, auth, render, mountChild,
+    navigate(pathname) { options.pathname = pathname; dirty = true; },
     setMapPrice(id, price) { prices.set(id, price); for (const listener of listeners) listener(); }, foreground: () => foreground(), setResponse: fn => { response = fn; } };
 }
 (async () => {
@@ -171,9 +217,9 @@ function harness(options = {}) {
   };
   const mobile = harness({ locationPermission: 'blocked', storage });
   const areaButton = screen => screen.nodes().find(node =>
-    node.props?.accessibilityLabel?.startsWith('Change fuel area.'));
+    node.props?.accessibilityLabel?.startsWith('Change fuel price location.'));
   await mobile.settle();
-  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel area. Manila');
+  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(mobile).props.onPress();
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityState.expanded, true);
@@ -181,7 +227,7 @@ function harness(options = {}) {
   assert.equal(map(mobile).citySearchButton.accessibilityState.expanded, false);
   mobile.button('Cebu City').props.onPress();
   await mobile.settle();
-  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel area. Cebu City');
+  assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert.equal(areaButton(mobile).props.accessibilityState.expanded, false);
   const nextVisit = harness({ initialLocationPending: true, storage });
   await nextVisit.settle();
@@ -357,18 +403,47 @@ function harness(options = {}) {
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
-  const desktopHeader = () => desktop.nodes().find(n => n.type === 'DesktopFuelAreaSlot').props;
-  const desktopSelector = desktopHeader().children[0];
-  const desktopSummary = desktopSelector.props.children[1];
+  const desktopSummary = desktop.nodes().find(n => n.type === 'DesktopFuelAreaSlot').props.children;
   assert.deepEqual(Array.from(desktopSummary.props.children.flat(), node => node.props.children),
     ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows estimates below the top header selector');
-  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel area. Manila');
+  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(desktop).props.onPress(); await desktop.settle();
   assert.equal(areaButton(desktop).props.accessibilityState.expanded, true);
-  assert(desktopHeader().children[1], 'Desktop opens the picker in the header');
+  assert(desktop.nodes().some(n => n.type === 'TextInput' && n.props.placeholder === 'Search city or province'));
   desktop.button('Cebu City').props.onPress(); await desktop.settle();
-  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel area. Cebu City');
+  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert(!hasText(desktop, 'Est. ₱/L'), 'Switching area clears the previous estimates');
+  for (const width of [390, 1024]) {
+    const tabs = harness({ width, pathname: '/news', initialLocationPending: true });
+    await tabs.settle();
+    assert(hasText(tabs, 'News'));
+    assert.equal(tabs.calls.length, 0, 'The directory is fetched only when opened');
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    const input = () => tabs.nodes().find(n => n.type === 'TextInput');
+    input().props.onChangeText('cebu'); await tabs.settle();
+    tabs.button('Cebu City').props.onPress(); await tabs.settle();
+    assert(hasText(tabs, 'News'), 'Choosing a location keeps the user on News');
+    assert.equal(areaButton(tabs).props.accessibilityLabel, 'Change fuel price location. Cebu City');
+    assert.equal(input(), undefined);
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    input().props.onChangeText('cebu'); await tabs.settle();
+    tabs.navigate('/weekly-changes'); await tabs.settle();
+    assert(hasText(tabs, 'Weekly Changes'));
+    assert.equal(input(), undefined, 'Switching tabs closes the picker');
+    assert.equal(areaButton(tabs).props.accessibilityLabel, 'Change fuel price location. Cebu City');
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    assert.equal(input().props.value, '', 'Reopening on another tab clears the previous query');
+    input().props.onKeyPress({ nativeEvent: { key: 'Escape' } }); await tabs.settle();
+    assert.equal(input(), undefined, 'Escape dismisses the header picker');
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    tabs.button('Cavite').props.onPress(); await tabs.settle();
+    assert(hasText(tabs, 'Weekly Changes'), 'Choosing a location keeps the user on Weekly Changes');
+    assert.deepEqual(tabs.calls, ['default'], 'All tabs share one directory request');
+    tabs.navigate('/'); await tabs.settle();
+    assert.equal(areaHeading(tabs), 'Cavite');
+    assert(selection.sameLocation(map(tabs).location, cavite));
+    assert(selection.sameLocation(tabs.calls.at(-1), cavite), 'Fuel Prices fetches the selected area');
+  }
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
   assert.equal(h.button('View DOE company prices'), undefined);

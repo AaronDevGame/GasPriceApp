@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Show the fuel location picker on Fuel Prices, News, and Weekly Changes, with one selection across tabs.
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed

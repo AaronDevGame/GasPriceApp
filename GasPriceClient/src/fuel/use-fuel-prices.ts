@@ -6,7 +6,7 @@ import { requestLocation } from './location';
 import { locationErrorMessage, type LocationPermission, type LocationRequestMode } from './location-error';
 import { useSetHeaderLocation } from './header-prices';
 
-export function useFuelPrices() {
+export function useFuelPrices(startupEnabled = true) {
   const { session, loading: authLoading, error: authError, restore, logout } = useAuth();
   const setHeaderLocation = useSetHeaderLocation();
   const [localItem, setLocalItem] = useState<FeedItem | null>(null);
@@ -119,7 +119,7 @@ export function useFuelPrices() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated || !startupEnabled) return;
     if (checkedPermission.current) return cancel;
     void run(async ticket => {
       // Give the screen a chance to render before starting the location check.
@@ -131,7 +131,7 @@ export function useFuelPrices() {
       setInitialLocationPending(false);
     });
     return cancel;
-  }, [authenticated, run, locate, cancel]);
+  }, [authenticated, startupEnabled, run, locate, cancel]);
 
   const refresh = () => {
     if (!authenticated || authError) return restore();
