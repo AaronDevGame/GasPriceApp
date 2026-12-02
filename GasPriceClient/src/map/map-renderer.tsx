@@ -14,7 +14,7 @@ import { hasStationPrices, stationHasCard } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels, regionFuelColors, regionPriceGap } from './labels';
+import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { routeColor, routePadding } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
@@ -215,18 +215,17 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       tappable onPress={() => onSelect(shape.areaId)} strokeWidth={shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={area.fill + alpha} />;
   }), [shapes, visibleBounds, selected, onSelect]);
-  const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected), [priceMode, snapshot, selected]);
+  const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
   const userPosition = userPoint && labelViewport && inBox(userPoint, labelViewport.bounds)
     ? project(userPoint, labelViewport) : null;
-  const contentSized = !!labelViewport && (level === 'city' || level === 'province');
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const measuredSizes = new Map<string, { width: number; height: number }>();
   const toMeasure: { label: MapLabel; key: string }[] = [];
-  if (contentSized) {
+  if (labelViewport) {
     for (const label of candidates) {
-      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.pending]);
+      const key = JSON.stringify([size.width, label.name, label.priceRows, label.horizontalPrices, label.coverage, label.pending]);
       const measured = measurements.get(label.id);
       if (measured?.key === key) measuredSizes.set(label.id, { width: measured.width, height: measured.height });
       else toMeasure.push({ label, key });
@@ -293,16 +292,16 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
       : { fontSize: label.fontSize, lineHeight: mapLabelCard.lineHeight }];
     return <>
-      <Text numberOfLines={contentSized && !edge ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
-        contentSized && !edge && styles.labelName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
+      <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
+        muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
       {!pending && <>
         {hasPrices && <View style={edge ? styles.edgePrices : [styles.priceRows, label.horizontalPrices && styles.horizontalPrices]}>
           {label.priceRows.map(({ fuel, text, edgeText, fuelLabel }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
-              {!edge && fuelLabel
-                ? <Text allowFontScaling={false} style={[priceStyle, { color: regionFuelColors[fuel] }]}>{fuelLabel}</Text>
-                : <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />}
-              <Text numberOfLines={contentSized && !edge ? 1 : undefined} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
+              {edge
+                ? <Image source={fuelNozzles[fuel]} style={styles.edgeNozzle} contentFit="contain" accessible={false} />
+                : <Text allowFontScaling={false} style={[priceStyle, { color: mapLabelFuelColors[fuel] }]}>{fuelLabel}</Text>}
+              <Text numberOfLines={edge ? undefined : 1} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
             </View>
           ))}
         </View>}
@@ -345,15 +344,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const { position } = label;
         const edge = position.tailAngle !== undefined;
         const scale = edge ? position.scale ?? 1 : 1;
-        const fullContentCard = contentSized && !edge;
         const { width, height } = position;
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
         const pending = label.pending;
         const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
         const { leader, pin } = position;
-        const surfaceStyle = [styles.label, edge && styles.edgeLabel, fullContentCard && styles.contentCard,
-          fullContentCard && pending && styles.loadingCard, { width, height,
+        const surfaceStyle = [styles.label, edge ? styles.edgeLabel : styles.contentCard,
+          !edge && pending && styles.loadingCard, { width, height,
             backgroundColor: colors.background, borderColor: colors.border }, pin && styles.cityPin];
         const contents = <>
           {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
@@ -430,12 +428,11 @@ const styles = StyleSheet.create({
   noReport: { fontStyle: 'italic' },
   retry: { padding: 10, marginTop: 6, borderRadius: 8, backgroundColor: '#354B64' },
   priceRows: { alignItems: 'center' },
-  horizontalPrices: { flexDirection: 'row', columnGap: regionPriceGap },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: mapLabelNozzle.gap },
+  horizontalPrices: { flexDirection: 'row', columnGap: mapLabelPriceGap.fuels },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: mapLabelPriceGap.label },
   edgePrices: { flexDirection: 'row', width: 2 * edgeMarker.columnWidth },
   edgeColumn: { width: edgeMarker.columnWidth, alignItems: 'center' },
   edgeDiesel: { marginLeft: 'auto' },
   edgeNozzle: { width: edgeMarker.nozzleSize, height: edgeMarker.nozzleSize },
-  nozzle: { width: mapLabelNozzle.size, height: mapLabelNozzle.size },
   price: { color: '#FFFFFF', fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
 });

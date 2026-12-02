@@ -10,7 +10,7 @@
 
 ### Changed
 - Place the static Beta badge beside the GasUp wordmark.
-- Place green Gasoline and yellow Diesel labels side by side on region map cards, with white prices. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.
+- Fit fuel price cards to their content at every map level. Show green Gasoline and yellow Diesel labels with white prices, side by side when space allows. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.
 - Hide Weekly Changes cards when all three fuel adjustments are missing.
 - Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
 - Place rounded station price cards near stationary map pins and remove card tails.

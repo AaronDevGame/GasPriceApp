@@ -603,8 +603,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     ['diesel', `₱${imusPrices.diesel.minPrice.toFixed(2)}`],
   ]);
   assert.equal(compact.coverage, '');
-  assert.equal(compact.height, 14 + 3 * 16);
-  assert.match(compact.accessibilityLabel, /RON 91 lowest price .+ per liter, Diesel lowest price .+ per liter/);
+  assert.equal(compact.height, 14 + 2 * 16);
+  assert.match(compact.accessibilityLabel, /Gasoline lowest price .+ per liter, Diesel lowest price .+ per liter/);
   assert.deepEqual(Array.from(imusLabel.priceRows, row => row.text), [rangeText(imusPrices.gasoline), rangeText(imusPrices.diesel)]);
   assert.equal(imusLabel.coverage, h.load('labels').cityPriceLabel(imusPrices));
   const [withoutPrices] = placeLabels({ ...imusSnapshot, prices: new Map() }, imus.id);
@@ -612,7 +612,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(withoutPrices.priceRows.length, 0);
   assert.equal(withoutPrices.coverage, 'No recent report');
   assert.equal(withoutPrices.accessibilityLabel, `${withoutPrices.name}, No recent report`);
-  assert.equal(withoutPrices.height, imusLabel.height - 32, 'Omitting both price rows shrinks the card');
+  assert.equal(withoutPrices.height, imusLabel.height - 16, 'Omitting the price line shrinks the card');
   const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
   assert(pendingDuringPan.pending);
@@ -624,7 +624,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.deepEqual(updatedDuringPan.priceRows, imusLabel.priceRows);
   assert.equal(updatedDuringPan.pending, false);
   const [longitude, latitude] = imus.labelPoint;
-  const edgeViewport = { ...clipped, bounds: [longitude - 0.075, latitude - 0.015, longitude - 0.015, latitude + 0.015] };
+  const edgeViewport = { ...clipped, bounds: [longitude - 0.084, latitude - 0.015, longitude - 0.024, latitude + 0.015] };
   const [edgeCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport }, imus.id);
   assert.equal(edgeCard.name, 'City of Imus');
   assert.equal(edgeCard.edgeName, 'Imus');
@@ -1004,15 +1004,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     { ...imusPrices, status: 'unavailable', gasoline: null, diesel: null }]]) }, imus.id);
   assert.equal(noReport.pending, false, 'A confirmed empty report has no skeleton');
   assert.equal(noReport.coverage, 'No recent report');
-  for (const [missing, fuel, name] of [['gasoline', 'diesel', 'Diesel'], ['diesel', 'gasoline', 'RON 91']]) {
+  for (const [missing, fuel, name] of [['gasoline', 'diesel', 'Diesel'], ['diesel', 'gasoline', 'Gasoline']]) {
     const partialSnapshot = { ...imusSnapshot, prices: new Map([[imus.id, { ...imusPrices, [missing]: null }]]) };
     const [partial] = placeLabels(partialSnapshot, imus.id);
-    assert.deepEqual(displayRows(partial), [[fuel, `${name} ${rangeText(imusPrices[fuel])}`]]);
-    assert.equal(partial.height, imusLabel.height - 16);
+    assert.deepEqual(displayRows(partial), [[fuel, rangeText(imusPrices[fuel])]]);
+    assert.equal(partial.priceRows[0].fuelLabel, name);
+    assert.equal(partial.height, imusLabel.height, 'Both cards use a single price line');
     const [compactPartial] = placeLabels(partialSnapshot, null);
     assert.deepEqual(displayRows(compactPartial), displayRows(compact).filter(([grade]) => grade === fuel));
     assert.equal(compactPartial.coverage, '');
-    assert.equal(compactPartial.height, compact.height - 16);
+    assert.equal(compactPartial.height, compact.height);
+    assert(compactPartial.width < compact.width);
   }
   const hierarchy = h.load('hierarchy');
   for (const [width, height] of [[400, 600], [1200, 560]]) {
@@ -1060,17 +1062,24 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   const countryLabels = placeLabels(overview, null);
   assert.equal(countryLabels.length, 1, 'National overview shows a single card');
   assert.equal(countryLabels[0].name, 'Philippines');
-  const regionSnapshot = { ...overview, prices: new Map([[imus.id, imusPrices]]),
-    viewport: { ...overview.viewport, zoom: overview.viewport.zoom + 2.5 } };
-  const [regionCard] = mapLabels(regionSnapshot, null);
-  assert.deepEqual(Array.from(regionCard.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel']);
-  assert.equal(regionCard.horizontalPrices, true);
-  const [narrowRegionCard] = mapLabels({ ...regionSnapshot, viewport: {
-    ...regionSnapshot.viewport, width: 200, zoom: hierarchy.zoomForLevel(index, { width: 200, height: 560 }, 'region'),
-  } }, null);
-  assert.equal(narrowRegionCard.id, regionCard.id);
-  assert.equal(narrowRegionCard.horizontalPrices, false);
-  assert.equal(narrowRegionCard.height, regionCard.height + 16);
+  for (const level of ['country', 'island', 'region', 'province', 'city']) {
+    const labelsAtWidth = width => {
+      const viewport = { ...overview.viewport, width, zoom: hierarchy.zoomForLevel(index, { width, height: 560 }, level) };
+      return mapLabels({ ...overview, viewport, prices: new Map([[imus.id, imusPrices]]) }, null);
+    };
+    const [card] = labelsAtWidth(1200);
+    assert.deepEqual(Array.from(card.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel'], level);
+    assert.equal(card.horizontalPrices, true, level);
+    const measured = { width: 185, height: 28 };
+    const placed = placeFuelMapLabels({ labels: [card], viewport: overview.viewport, level, selected: null,
+      projectPoint: () => [600, 280], sizes: new Map([[card.id, measured]]), locationControlWidth: 0,
+      hasZoomControl: false, collisionHidden: new Set() }).get(card.id);
+    assert.deepEqual([placed.width, placed.height], [measured.width, measured.height], level);
+    const [narrowCard] = labelsAtWidth(200);
+    assert.equal(narrowCard.id, card.id, level);
+    assert.equal(narrowCard.horizontalPrices, false, level);
+    assert.equal(narrowCard.height, card.height + 16, level);
+  }
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
   const dense = { ...snap, index: { ...snap.index, cities: denseCities }, cities: denseCities,
     prices: new Map(denseCities.map(c => [c.id, { ...price, cityId: c.id }])) };
