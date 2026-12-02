@@ -42,6 +42,7 @@ const fuelAreaRadius = 18;
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
+const compactPrice = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 });
 const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
 const savedAreaKey = 'gaspriceapp.fuel-area';
 
@@ -471,6 +472,20 @@ export default function FuelPricesScreen() {
       <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
   </View>;
   const shortAreaTitle = (visibleSelection?.city || visibleSelection?.province) ?? areaTitle;
+  const heroPrices = web && !desktop ? ([
+    { label: 'Gas 91', grade: 'RON 91', range: mapEstimate?.gasoline },
+    { label: 'Diesel', grade: 'DIESEL', range: mapEstimate?.diesel },
+  ] as const).flatMap(({ label, grade, range }) => {
+    const estimates = fallbackEstimate?.prices.filter(price => price.fuelGrade === grade);
+    const bounds = fallbackEstimate ? estimates?.length && {
+      minPrice: Math.min(...estimates.map(price => price.minPricePerLiter)),
+      maxPrice: Math.max(...estimates.map(price => price.maxPricePerLiter)),
+    } : range;
+    if (!bounds) return [];
+    const low = compactPrice.format(bounds.minPrice);
+    const high = compactPrice.format(bounds.maxPrice);
+    return [`${label} ${low === high ? low : `${low}–${high}`}`];
+  }) : [];
 
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
@@ -489,16 +504,22 @@ export default function FuelPricesScreen() {
               {!desktop && <View style={styles.heroArea}>
                 <View style={styles.heroBar}>
                   <GasUpBrand />
-                  <Pressable {...keepSearchOpen} accessibilityRole="button"
-                    accessibilityLabel={`Change fuel area. ${areaTitle}`}
-                    accessibilityState={{ expanded: citySearchSource === 'header', disabled: !authenticated }}
-                    disabled={!authenticated} onPress={() => openCitySearch('header')}
-                    style={({ pressed, hovered }) => [styles.heroAreaButton, hovered && styles.heroAreaButtonHovered,
-                      pressed && styles.controlDimmed]}>
-                    <AppIcon name="location-pin" color={WebHeaderAccent} />
-                    <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
-                    <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
-                  </Pressable>
+                  <View style={styles.heroAreaDetails}>
+                    <Pressable {...keepSearchOpen} accessibilityRole="button"
+                      accessibilityLabel={`Change fuel area. ${areaTitle}`}
+                      accessibilityState={{ expanded: citySearchSource === 'header', disabled: !authenticated }}
+                      disabled={!authenticated} onPress={() => openCitySearch('header')}
+                      style={({ pressed, hovered }) => [styles.heroAreaButton, hovered && styles.heroAreaButtonHovered,
+                        pressed && styles.controlDimmed]}>
+                      <AppIcon name="location-pin" color={WebHeaderAccent} />
+                      <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
+                      <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
+                    </Pressable>
+                    {!!heroPrices.length && <View style={styles.heroPrices}>
+                      <ThemedText style={styles.heroPriceText}>Est. ₱/L</ThemedText>
+                      {heroPrices.map(price => <ThemedText key={price} style={styles.heroPriceText}>{`· ${price}`}</ThemedText>)}
+                    </View>}
+                  </View>
                 </View>
                 {citySearchSource === 'header' && <View style={styles.heroAreaSearch}>
                   {citySearchInput}
@@ -703,8 +724,11 @@ const styles = StyleSheet.create({
   heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
   desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
   heroArea: { gap: 12 },
-  heroBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  heroAreaButton: { minHeight: 44, minWidth: 0, flexShrink: 1, flexDirection: 'row', alignItems: 'center',
+  heroBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
+  heroPrices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
+  heroPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  heroAreaButton: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
     gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
   heroAreaButtonHovered: { borderColor: WebHeaderAccent },

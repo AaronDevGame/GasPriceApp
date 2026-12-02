@@ -153,6 +153,7 @@ function harness(options = {}) {
   await dismissed.settle();
   assert(!hasText(dismissed, 'See fuel prices near you'), 'Dismissal leaves the main view free of the location card');
   assert.equal(areaHeading(dismissed), 'Manila');
+  assert(!hasText(dismissed, 'Est. ₱/L'), 'Hide the header summary without estimates');
   map(dismissed).onRequestLocation();
   assert(dismissed.calls.includes('request location'));
   const storageEntries = new Map();
@@ -235,6 +236,9 @@ function harness(options = {}) {
   await imusEstimate.settle();
   assert(hasText(imusEstimate, 'Lowest estimated price first'));
   assert(hasText(imusEstimate, 'Estimated pump prices in Imus'));
+  assert(hasText(imusEstimate, 'Est. ₱/L'));
+  assert(hasText(imusEstimate, '· Gas 91 61–64.6'));
+  assert(hasText(imusEstimate, '· Diesel 81.49–81.5'));
   assert(hasText(imusEstimate, '₱81.49–81.50'));
   assert(hasText(imusEstimate, '₱61.00–64.60'));
   assert(hasText(imusEstimate, '₱62.00–65.60'));
@@ -339,6 +343,8 @@ function harness(options = {}) {
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
+  assert(hasText(h, '· Gas 91 60–68'), 'The header can show map estimates without company rows');
+  assert(hasText(h, '· Diesel 52–58'));
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
   assert.equal(h.button('View DOE company prices'), undefined);
@@ -360,6 +366,7 @@ function harness(options = {}) {
   map(h).onLocationChange(imusLocation, cityId(imusLocation)); await h.settle();
   const empty = 'No recent DOE company prices are available for this area.';
   assert(hasText(h, empty));
+  assert(!hasText(h, 'Est. ₱/L'), 'Changing to an area without estimates clears the summary');
   assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 3,
     'The header, area summary and company section name the selected area');
   finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
