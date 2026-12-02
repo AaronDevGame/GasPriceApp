@@ -706,6 +706,7 @@ function harness(options = {}) {
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
+  assert.equal(metroButton().props.disabled, true, 'Selecting another city disables the Metro Manila button');
   assert(renderer().stationPricing, 'A highlighted city supports station cards without GPS');
   assert.equal(selectedCity.id, imus.id, 'A city without cached prices still updates the screen selection');
   assert(selection.sameLocation(selectedCity.location, imusLocation));
@@ -734,6 +735,7 @@ function harness(options = {}) {
   assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'My city recenters the default Manila view');
   assert.equal(renderer().selected, index.defaultCityId);
   assert.equal(locationAttempts, 1, 'Only Allow location requested permission');
+  assert.equal(metroButton().props.disabled, false, 'Returning to Manila re-enables the Metro Manila button');
   metroButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset uses the same camera as startup');
   assert.equal(renderer().selected, index.defaultCityId, 'Metro Manila reset restores the Manila highlight');

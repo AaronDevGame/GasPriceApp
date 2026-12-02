@@ -4,6 +4,7 @@
 
 ### Fixed
 - Keep the news ticker label width consistent as headlines rotate.
+- Match the Metro Manila button to the map navigation and disable it while another city is selected.
 
 ## [1.6.0] - 2026-12-02
 

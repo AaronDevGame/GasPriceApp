@@ -325,6 +325,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     }
   }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
+  const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
+  const metroButtonActive = defaultCityView && centeredOnCity && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
@@ -348,13 +350,20 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
         <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
-        {!canLocate && metroBounds && snapshot.viewport && <Pressable
-          accessibilityRole="button" accessibilityLabel="Center on Metro Manila"
-          onPress={centerOnMetroManila}
-          style={({ hovered, pressed }) => [pill.item, styles.metroButton,
-            hovered && styles.metroButtonHovered, pressed && styles.metroButtonPressed]}>
-          <ThemedText type="smallBold" style={styles.metroButtonLabel}>Center on Metro Manila</ThemedText>
-        </Pressable>}
+        {!canLocate && metroBounds && snapshot.viewport && <View
+          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.metroButtonFrame]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Center on Metro Manila"
+            accessibilityState={{ selected: metroButtonActive, disabled: metroButtonDisabled }}
+            disabled={metroButtonDisabled} onPress={centerOnMetroManila}
+            style={({ hovered, pressed }) => [pill.item,
+              !metroButtonDisabled && (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover),
+              metroButtonActive && (web ? pill.webItemSelected : styles.levelButtonSelected),
+              metroButtonDisabled && styles.levelButtonDisabled]}>
+            <ThemedText type="smallBold" style={[styles.metroButtonLabel, web && pill.webLabel,
+              !web && metroButtonActive && styles.levelButtonTextSelected]}>Center on Metro Manila</ThemedText>
+            {!web && metroButtonActive && <View style={styles.nativeLevelIndicator} />}
+          </Pressable>
+        </View>}
       </View>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
         {citySearchOpen ? citySearchInput : <View
@@ -537,10 +546,8 @@ const styles = StyleSheet.create({
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
   nativeLevelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
-  metroButton: { backgroundColor: FuelAccent, flexShrink: 1, paddingHorizontal: 12 },
-  metroButtonHovered: { backgroundColor: '#FFA366' },
-  metroButtonPressed: { backgroundColor: '#EB7830' },
-  metroButtonLabel: { color: WebHeaderText, textAlign: 'center' },
+  metroButtonFrame: { flexShrink: 1 },
+  metroButtonLabel: { textAlign: 'center' },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
     borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
