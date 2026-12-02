@@ -9,7 +9,7 @@
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
-- Place the static Beta badge beside the GasUp wordmark.
+- Place the Beta badge beside the GasUp wordmark and give it a richer gradient and a soft, periodic shine.
 - Fit fuel price cards to their content at every map level. Show green Gasoline and yellow Diesel labels with white prices, side by side when space allows. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.
 - Hide Weekly Changes cards when all three fuel adjustments are missing.
 - Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
