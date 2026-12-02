@@ -603,7 +603,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     ['diesel', `₱${imusPrices.diesel.minPrice.toFixed(2)}`],
   ]);
   assert.equal(compact.coverage, '');
-  assert.equal(compact.height, 14 + 2 * 16);
+  assert.equal(compact.height, 14 + 3 * 16);
   assert.match(compact.accessibilityLabel, /Gasoline lowest price .+ per liter, Diesel lowest price .+ per liter/);
   assert.deepEqual(Array.from(imusLabel.priceRows, row => row.text), [rangeText(imusPrices.gasoline), rangeText(imusPrices.diesel)]);
   assert.equal(imusLabel.coverage, h.load('labels').cityPriceLabel(imusPrices));
@@ -612,7 +612,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(withoutPrices.priceRows.length, 0);
   assert.equal(withoutPrices.coverage, 'No recent report');
   assert.equal(withoutPrices.accessibilityLabel, `${withoutPrices.name}, No recent report`);
-  assert.equal(withoutPrices.height, imusLabel.height - 16, 'Omitting the price line shrinks the card');
+  assert.equal(withoutPrices.height, imusLabel.height - 30, 'Omitting both price rows shrinks the card');
   const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
   assert(pendingDuringPan.pending);
@@ -624,7 +624,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.deepEqual(updatedDuringPan.priceRows, imusLabel.priceRows);
   assert.equal(updatedDuringPan.pending, false);
   const [longitude, latitude] = imus.labelPoint;
-  const edgeViewport = { ...clipped, bounds: [longitude - 0.084, latitude - 0.015, longitude - 0.024, latitude + 0.015] };
+  const edgeOffset = (imusLabel.width / 2 + 24) * 0.06 / clipped.width;
+  const edgeViewport = { ...clipped, bounds: [longitude - edgeOffset - 0.06, latitude - 0.015,
+    longitude - edgeOffset, latitude + 0.015] };
   const [edgeCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport }, imus.id);
   assert.equal(edgeCard.name, 'City of Imus');
   assert.equal(edgeCard.edgeName, 'Imus');
@@ -1009,12 +1011,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     const [partial] = placeLabels(partialSnapshot, imus.id);
     assert.deepEqual(displayRows(partial), [[fuel, rangeText(imusPrices[fuel])]]);
     assert.equal(partial.priceRows[0].fuelLabel, name);
-    assert.equal(partial.height, imusLabel.height, 'Both cards use a single price line');
+    assert.equal(partial.height, imusLabel.height - 16, 'A missing fuel removes its row');
     const [compactPartial] = placeLabels(partialSnapshot, null);
     assert.deepEqual(displayRows(compactPartial), displayRows(compact).filter(([grade]) => grade === fuel));
     assert.equal(compactPartial.coverage, '');
-    assert.equal(compactPartial.height, compact.height);
-    assert(compactPartial.width < compact.width);
+    assert.equal(compactPartial.height, compact.height - 16);
+    assert(compactPartial.width <= compact.width);
   }
   const hierarchy = h.load('hierarchy');
   for (const [width, height] of [[400, 600], [1200, 560]]) {
@@ -1069,7 +1071,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     };
     const [card] = labelsAtWidth(1200);
     assert.deepEqual(Array.from(card.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel'], level);
-    assert.equal(card.horizontalPrices, true, level);
+    assert.equal(card.height, 14 + 3 * 16, level);
     const measured = { width: 185, height: 28 };
     const placed = placeFuelMapLabels({ labels: [card], viewport: overview.viewport, level, selected: null,
       projectPoint: () => [600, 280], sizes: new Map([[card.id, measured]]), locationControlWidth: 0,
@@ -1077,8 +1079,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     assert.deepEqual([placed.width, placed.height], [measured.width, measured.height], level);
     const [narrowCard] = labelsAtWidth(200);
     assert.equal(narrowCard.id, card.id, level);
-    assert.equal(narrowCard.horizontalPrices, false, level);
-    assert.equal(narrowCard.height, card.height + 16, level);
+    assert.equal(narrowCard.height, card.height, level);
+    assert.equal(narrowCard.width, Math.min(card.width, 184), level);
   }
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
   const dense = { ...snap, index: { ...snap.index, cities: denseCities }, cities: denseCities,

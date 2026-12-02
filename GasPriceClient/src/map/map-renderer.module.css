@@ -1,6 +1,6 @@
 .contentCard button {
   width: max-content !important;
-  min-width: min-content;
+  min-width: 0;
   max-width: var(--content-card-max-width);
   height: auto !important;
   padding: var(--content-card-padding-y) var(--content-card-padding-x) !important;

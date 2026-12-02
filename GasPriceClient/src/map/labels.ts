@@ -14,7 +14,8 @@ export const mapLabelShimmer = {
   durationMs: 1400,
   gradient: 'linear-gradient(105deg, transparent 20%, rgba(175, 212, 239, 0.28) 50%, transparent 80%)',
 };
-export const mapLabelPriceGap = { label: 4, fuels: 12 };
+export const mapLabelPriceGap = 8;
+export const mapLabelCoverage = { fontSize: 10, lineHeight: 14 };
 export const mapLabelFuelColors = { gasoline: '#85E3A4', diesel: '#FFD36A' };
 export const edgeMarker = {
   diameter: 60, minDiameter: 48, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,
@@ -50,7 +51,6 @@ const mapFuels = ['gasoline', 'diesel'] as const;
 export type MapLabel = {
   id: string; name: string; edgeName: string;
   priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string; fuelLabel: string }[];
-  horizontalPrices: boolean;
   pending: boolean; coverage: string; accessibilityLabel: string; outdated: boolean;
   center: Point; labelPoint: Point; bounds: Bounds; width: number; height: number; fontSize: number;
 };
@@ -265,19 +265,17 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null, cardVi
       [name, ...priceRows.map(({ fuelLabel, text }) => compact ?
         `${fuelLabel} lowest price ${text} per liter` : `${fuelLabel} ${text}`), coverage].filter(Boolean).join(', ');
     const coverageLines = coverage ? coverage.split('\n') : [];
-    const textWidth = (line: string) => line.length * fontSize * 0.64;
-    const priceWidths = priceRows.map(({ fuelLabel, text }) => textWidth(fuelLabel + text) + mapLabelPriceGap.label);
-    const pairedWidth = priceWidths.reduce((total, width) => total + width, mapLabelPriceGap.fuels);
+    const textWidth = (line: string, size = fontSize) => line.length * size * 0.64;
+    const priceWidths = priceRows.map(({ fuelLabel, text }) => textWidth(fuelLabel + text) + mapLabelPriceGap);
     const horizontalPadding = 2 * (mapLabelCard.contentPaddingX + mapLabelCard.borderWidth);
     const maxWidth = Math.max(0, (cardViewportWidth || viewport.width) - 2 * cityCardInset);
-    const horizontalPrices = priceRows.length === 2 && pairedWidth + horizontalPadding <= maxWidth;
-    const priceLines = horizontalPrices ? 1 : priceRows.length;
-    const height = pending ? 24 : 14 + (1 + priceLines + coverageLines.length) * 16;
-    const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
-      horizontalPrices ? pairedWidth : Math.max(0, ...priceWidths));
+    const coverageFontSize = priceRows.length ? mapLabelCoverage.fontSize : fontSize;
+    const coverageLineHeight = priceRows.length ? mapLabelCoverage.lineHeight : mapLabelCard.lineHeight;
+    const height = pending ? 24 : 14 + (1 + priceRows.length) * mapLabelCard.lineHeight + coverageLines.length * coverageLineHeight;
+    const contentWidth = Math.max(textWidth(name), ...coverageLines.map(line => textWidth(line, coverageFontSize)), ...priceWidths);
     const width = Math.min(maxWidth, contentWidth + horizontalPadding);
     const pointOverride = fuelCardPointOverride(area);
-    return { id: area.id, priceRows, horizontalPrices, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
+    return { id: area.id, priceRows, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
       center: pointOverride ?? boundsCenter(area.bbox), labelPoint: pointOverride ?? area.labelPoint, bounds: area.bbox, width };
   });
 }

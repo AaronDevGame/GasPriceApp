@@ -13,7 +13,7 @@ import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } fro
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
-import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
@@ -145,16 +145,19 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               card.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
             } else {
               const prices = document.createElement('span');
-              prices.style.cssText = `display:flex;flex-wrap:wrap;justify-content:center;max-width:100%;column-gap:${mapLabelPriceGap.fuels}px;`;
+              prices.style.cssText = 'display:flex;flex-direction:column;align-self:stretch;max-width:100%;';
               if (hasPrices) regular.append(prices);
               if (hasPrices && compact) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
               for (const { fuel, text, edgeText, fuelLabel } of label.priceRows) {
                 const row = document.createElement('span');
-                row.style.cssText = `display:flex;flex:none;align-items:center;gap:${mapLabelPriceGap.label}px;`;
+                row.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:${mapLabelPriceGap}px;`;
                 const grade = document.createElement('span');
                 grade.textContent = fuelLabel;
                 grade.style.color = mapLabelFuelColors[fuel];
-                row.append(grade, text);
+                const amount = document.createElement('span');
+                amount.textContent = text;
+                amount.style.cssText = 'min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere;';
+                row.append(grade, amount);
                 prices.append(row);
                 if (!compact) continue;
                 const column = document.createElement('span');
@@ -173,6 +176,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 const status = document.createElement(hasPrices ? 'span' : 'em');
                 status.className = classes.labelStatus;
                 status.textContent = label.coverage;
+                if (hasPrices) status.style.font = `500 ${mapLabelCoverage.fontSize}px/${mapLabelCoverage.lineHeight}px system-ui`;
                 regular.append(status);
               }
             }
