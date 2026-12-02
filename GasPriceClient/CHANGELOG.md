@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
+
 ### Changed
 - Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
 - Place rounded station price cards near stationary map pins and remove card tails.
