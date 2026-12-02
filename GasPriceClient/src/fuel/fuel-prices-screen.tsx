@@ -24,7 +24,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { localLocation, mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -536,7 +536,7 @@ export default function FuelPricesScreen() {
       {areaSelector}
       {headerSearch}
     </DesktopFuelAreaSlot>}
-    <SafeAreaView style={styles.page}>
+    <SafeAreaView style={[styles.page, web && styles.webBackground]}>
       {web && !desktop && <View style={styles.heroArea}>
         <View style={styles.heroBar}>
           <GasUpBrand />
@@ -544,7 +544,8 @@ export default function FuelPricesScreen() {
         </View>
         {headerSearch}
       </View>}
-      <RefreshableScrollView ref={scroll} lightBackground={web} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
+      <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? styles.webBackground : undefined}
+        contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
@@ -587,9 +588,11 @@ export default function FuelPricesScreen() {
           </View>}
         </View>
         <View style={[styles.dashboardWidth, styles.stickyBar, !hasNews && styles.dashboardTopSpacing, gutters,
-          { backgroundColor: web ? WebHeaderBackground : theme.background }]}
+          { backgroundColor: web ? WebHeaderBackground : theme.background },
+          web && !desktop && areaAnchored && styles.anchoredAreaShadow]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel, priceGroupColors, areaCorners]}>
+          <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
+            priceGroupColors, web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaCorners]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
@@ -783,6 +786,8 @@ const styles = StyleSheet.create({
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
   stickyBar: { paddingBottom: 7 },
+  anchoredAreaShadow: { boxShadow: WebHeaderShadow },
+  anchoredAreaPanel: { borderTopColor: 'transparent' },
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },

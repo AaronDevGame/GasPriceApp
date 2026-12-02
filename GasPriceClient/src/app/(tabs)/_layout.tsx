@@ -6,7 +6,7 @@ import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { DesktopFuelAreaHost, DesktopFuelAreaProvider } from '@/fuel/desktop-fuel-area-slot';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
 import { useTheme } from '@/hooks/use-theme';
@@ -74,7 +74,7 @@ export default function TabLayout() {
 }
 const styles = StyleSheet.create({
   nav: { alignItems: 'center', backgroundColor: WebHeaderBackground },
-  desktopNav: { zIndex: 1, boxShadow: '0px 6px 14px -6px rgba(27, 52, 90, 0.28)' },
+  desktopNav: { zIndex: 1, boxShadow: WebHeaderShadow },
   navInner: {
     width: '100%', maxWidth: 1072, minHeight: 88, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 24, paddingVertical: 12,

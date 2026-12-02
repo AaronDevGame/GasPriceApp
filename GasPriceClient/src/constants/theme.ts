@@ -18,6 +18,7 @@ const palette = {
 
 export const Colors = { light: palette, dark: palette } as const;
 export const WebHeaderBackground = '#EBEFF4';
+export const WebHeaderShadow = '0px 6px 14px -6px rgba(27, 52, 90, 0.28)';
 export const WebHeaderText = '#1B345A';
 export const WebHeaderMutedText = '#526380';
 export const FuelAccent = '#FF8A3D';
