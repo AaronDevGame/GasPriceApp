@@ -6,7 +6,7 @@
 - Remove the three price cards above the fuel map so more of the map is visible sooner.
 
 ### Added
-- Show estimated Gas 91 and Diesel price ranges below the mobile website’s area selector and beside the desktop Fuel area heading.
+- Show the active area and estimated Gas 91 and Diesel prices in the mobile and desktop website headers.
 - Show the active fuel area beside the logo on the mobile website and remember manually selected areas between visits.
 - Show rollbacks from the immediately preceding week in fuel advice details for companies without a rollback in the latest week for that fuel.
 - Add a gradient Beta badge to the GasUp header logo.
