@@ -131,6 +131,7 @@ function harness(options = {}) {
   for (const name of ['mobile-header', 'themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
   overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
+  overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
   const Screen = compile(options.snapshot ? 'map/fuel-map' : 'fuel/fuel-prices-screen', overrides, { localStorage: options.storage }).default;
