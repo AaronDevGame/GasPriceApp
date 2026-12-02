@@ -6,6 +6,7 @@
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
+- Place green Gasoline and yellow Diesel labels side by side on region map cards, with white prices. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.
 - Match News and Weekly Changes to the homepage’s web typography, panels, and navigation colors.
 - Place rounded station price cards near stationary map pins and remove card tails.
 - Use a charcoal fuel map with orange highlights for selected areas, station price cards, and station details. Prioritize priced and selected stations when cards compete for space.

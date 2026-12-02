@@ -1060,6 +1060,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   const countryLabels = placeLabels(overview, null);
   assert.equal(countryLabels.length, 1, 'National overview shows a single card');
   assert.equal(countryLabels[0].name, 'Philippines');
+  const regionSnapshot = { ...overview, prices: new Map([[imus.id, imusPrices]]),
+    viewport: { ...overview.viewport, zoom: overview.viewport.zoom + 2.5 } };
+  const [regionCard] = mapLabels(regionSnapshot, null);
+  assert.deepEqual(Array.from(regionCard.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel']);
+  assert.equal(regionCard.horizontalPrices, true);
+  const [narrowRegionCard] = mapLabels({ ...regionSnapshot, viewport: {
+    ...regionSnapshot.viewport, width: 200, zoom: hierarchy.zoomForLevel(index, { width: 200, height: 560 }, 'region'),
+  } }, null);
+  assert.equal(narrowRegionCard.id, regionCard.id);
+  assert.equal(narrowRegionCard.horizontalPrices, false);
+  assert.equal(narrowRegionCard.height, regionCard.height + 16);
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
   const dense = { ...snap, index: { ...snap.index, cities: denseCities }, cities: denseCities,
     prices: new Map(denseCities.map(c => [c.id, { ...price, cityId: c.id }])) };
@@ -1163,8 +1174,8 @@ const lookup = stationPriceLookup([
   { oilCompany: 'PETRON', fuelGrade: 'DIESEL', minPricePerLiter: 83, maxPricePerLiter: 83 },
 ]);
 assert.deepEqual(Array.from(lookup('FlyingV Anabu').rows, row => [row.label, row.price]),
-  [['Diesel', '81.49–81.50'], ['RON 91', '61.00–65.00'], ['RON 95', '62.00–65.60']]);
-assert.deepEqual(Array.from(lookup('Petron').rows, row => row.price), ['83.00', '—', '—']);
+  [['Gasoline 91', '61.00–65.00'], ['Gasoline 95', '62.00–65.60'], ['Diesel', '81.49–81.50']]);
+assert.deepEqual(Array.from(lookup('Petron').rows, row => row.price), ['—', '—', '83.00']);
 assert.equal(lookup('Petron Gasul'), undefined);
 assert.equal(lookup('Petronized Fuel'), undefined);
 assert.equal(lookup('Flying V and Petron'), undefined);

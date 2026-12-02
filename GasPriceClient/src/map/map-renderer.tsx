@@ -14,7 +14,7 @@ import { hasStationPrices, stationHasCard } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels, regionFuelColors, regionPriceGap } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { routeColor, routePadding } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
@@ -296,10 +296,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       <Text numberOfLines={contentSized && !edge ? undefined : 1} allowFontScaling={false} style={[priceStyle, edge && styles.edgeName,
         contentSized && !edge && styles.labelName, muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
       {!pending && <>
-        {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
-          {label.priceRows.map(({ fuel, text, edgeText }) => (
+        {hasPrices && <View style={edge ? styles.edgePrices : [styles.priceRows, label.horizontalPrices && styles.horizontalPrices]}>
+          {label.priceRows.map(({ fuel, text, edgeText, fuelLabel }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
-              <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />
+              {!edge && fuelLabel
+                ? <Text allowFontScaling={false} style={[priceStyle, { color: regionFuelColors[fuel] }]}>{fuelLabel}</Text>
+                : <Image source={fuelNozzles[fuel]} style={edge ? styles.edgeNozzle : styles.nozzle} contentFit="contain" accessible={false} />}
               <Text numberOfLines={contentSized && !edge ? 1 : undefined} allowFontScaling={false} style={priceStyle}>{edge ? edgeText : text}</Text>
             </View>
           ))}
@@ -428,6 +430,7 @@ const styles = StyleSheet.create({
   noReport: { fontStyle: 'italic' },
   retry: { padding: 10, marginTop: 6, borderRadius: 8, backgroundColor: '#354B64' },
   priceRows: { alignItems: 'center' },
+  horizontalPrices: { flexDirection: 'row', columnGap: regionPriceGap },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: mapLabelNozzle.gap },
   edgePrices: { flexDirection: 'row', width: 2 * edgeMarker.columnWidth },
   edgeColumn: { width: edgeMarker.columnWidth, alignItems: 'center' },

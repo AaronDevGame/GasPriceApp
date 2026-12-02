@@ -68,7 +68,7 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
     if (!company) return undefined;
     return { name: company.name, rows: companyFuelGrades.map(grade => {
       const range = company.grades.get(grade.value);
-      return { label: grade.shortLabel, fuel: grade.value === 'DIESEL' ? 'diesel' as const : 'gasoline' as const, price: range ? companyPriceLabel(range) : '—' };
+      return { label: grade.label, fuel: grade.value === 'DIESEL' ? 'diesel' as const : 'gasoline' as const, price: range ? companyPriceLabel(range) : '—' };
     }) };
   };
   const matchesByName = new Map<string, ReturnType<typeof match>>();

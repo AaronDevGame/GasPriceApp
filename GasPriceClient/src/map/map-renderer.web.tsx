@@ -13,7 +13,7 @@ import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } fro
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
-import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels, regionFuelColors, regionPriceGap } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
@@ -96,7 +96,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           labels.forEach((label, priority) => {
             const selected = label.id === selectedId;
             const appearance = JSON.stringify([selected, label.center, label.accessibilityLabel, label.name, label.edgeName,
-              label.priceRows, label.pending, label.coverage, label.width, label.height, label.fontSize]);
+              label.priceRows, label.horizontalPrices, label.pending, label.coverage, label.width, label.height, label.fontSize]);
             const previous = this.cards.get(label.id);
             const positioner = previous?.positioner ?? document.createElement('div');
             if (!previous) {
@@ -144,27 +144,42 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               card.style.setProperty('--shimmer-gradient', mapLabelShimmer.gradient);
               card.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
             } else {
+              const prices = document.createElement('span');
+              prices.style.cssText = label.horizontalPrices
+                ? `display:flex;align-items:center;gap:${regionPriceGap}px;`
+                : 'display:contents;';
+              if (hasPrices) regular.append(prices);
               if (hasPrices && compact) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
-              for (const { fuel, text, edgeText } of label.priceRows) {
+              for (const { fuel, text, edgeText, fuelLabel } of label.priceRows) {
                 const row = document.createElement('span');
                 row.style.cssText = `display:flex;align-items:center;gap:${mapLabelNozzle.gap}px;`;
-                const nozzle = document.createElement('img');
-                nozzle.src = nozzleUris[fuel];
-                nozzle.alt = '';
-                nozzle.width = mapLabelNozzle.size;
-                nozzle.height = mapLabelNozzle.size;
-                nozzle.style.objectFit = 'contain';
-                row.append(nozzle, text);
-                regular.append(row);
-                if (!compact) continue;
-                const column = document.createElement('span');
-                column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;`;
-                if (fuel === 'diesel') column.style.marginLeft = 'auto';
-                const compactNozzle = nozzle.cloneNode() as HTMLImageElement;
-                compactNozzle.width = edgeMarker.nozzleSize;
-                compactNozzle.height = edgeMarker.nozzleSize;
-                column.append(compactNozzle, edgeText);
-                compact.append(column);
+                if (fuelLabel) {
+                  const grade = document.createElement('span');
+                  grade.textContent = fuelLabel;
+                  grade.style.color = regionFuelColors[fuel];
+                  row.append(grade);
+                }
+                if (!fuelLabel || compact) {
+                  const nozzle = document.createElement('img');
+                  nozzle.src = nozzleUris[fuel];
+                  nozzle.alt = '';
+                  nozzle.width = mapLabelNozzle.size;
+                  nozzle.height = mapLabelNozzle.size;
+                  nozzle.style.objectFit = 'contain';
+                  if (!fuelLabel) row.append(nozzle);
+                  if (compact) {
+                    const column = document.createElement('span');
+                    column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;`;
+                    if (fuel === 'diesel') column.style.marginLeft = 'auto';
+                    const compactNozzle = fuelLabel ? nozzle : nozzle.cloneNode() as HTMLImageElement;
+                    compactNozzle.width = edgeMarker.nozzleSize;
+                    compactNozzle.height = edgeMarker.nozzleSize;
+                    column.append(compactNozzle, edgeText);
+                    compact.append(column);
+                  }
+                }
+                row.append(text);
+                prices.append(row);
               }
               if (label.coverage) {
                 const status = document.createElement(hasPrices ? 'span' : 'em');

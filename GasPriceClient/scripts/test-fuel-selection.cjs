@@ -666,7 +666,8 @@ function harness(options = {}) {
   renderer().stationPricing.open(group); await mapHarness.settle();
   const stationDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails');
   assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
-  assert.equal(stationDetails.props.lookup('Flying V Anabu').rows[0].price, '84.09–84.10');
+  assert.deepEqual(Array.from(stationDetails.props.lookup('Flying V Anabu').rows, ({ label, price }) => [label, price]),
+    [['Gasoline 91', '64.00–67.60'], ['Gasoline 95', '65.00–68.60'], ['Diesel', '84.09–84.10']]);
   assert.equal(renderer().zoomFocus, null, 'Viewing a priced cluster keeps the current camera');
   const branch = { id: 'branch', name: 'Flying V Anabu', count: 1, lng: 120.94, lat: 14.43 };
   renderer().stationPricing.open(branch); await mapHarness.settle();
@@ -682,7 +683,7 @@ function harness(options = {}) {
   assert.equal(renderer().zoomFocus.zoom, compile('map/geometry').MAX_ZOOM);
   const branchDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails').props;
   assert.equal(branchDetails.station, branch);
-  assert.equal(branchDetails.lookup(branch.name).rows[0].price, '84.09–84.10');
+  assert.equal(branchDetails.lookup(branch.name).rows.find(row => row.fuel === 'diesel').price, '84.09–84.10');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'My city fits the detected city again');
   assert.equal(myLocation().accessibilityState.selected, false);

@@ -15,6 +15,8 @@ export const mapLabelShimmer = {
   gradient: 'linear-gradient(105deg, transparent 20%, rgba(175, 212, 239, 0.28) 50%, transparent 80%)',
 };
 export const mapLabelNozzle = { size: 14, gap: 4 };
+export const regionPriceGap = 12;
+export const regionFuelColors = { gasoline: '#85E3A4', diesel: '#FFD36A' };
 export const edgeMarker = {
   diameter: 60, minDiameter: 48, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,
   fontSize: 9, nameFontSize: 8, lineHeight: 11, padding: 4, columnWidth: 24, nozzleSize: 11,
@@ -47,7 +49,9 @@ export function priceLabel(price: ReturnType<typeof areaPrices>) {
 const fuelNames = { gasoline: 'RON 91', diesel: 'Diesel' };
 const mapFuels = ['gasoline', 'diesel'] as const;
 export type MapLabel = {
-  id: string; name: string; edgeName: string; priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string }[];
+  id: string; name: string; edgeName: string;
+  priceRows: { fuel: typeof mapFuels[number]; text: string; edgeText: string; fuelLabel?: string }[];
+  horizontalPrices?: boolean;
   pending: boolean; coverage: string; accessibilityLabel: string; outdated: boolean;
   center: Point; labelPoint: Point; bounds: Bounds; width: number; height: number; fontSize: number;
 };
@@ -246,6 +250,7 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     }
     const fontSize = 11;
     const isSelected = area.id === selected;
+    const region = level === 'region';
     const prices = mapFuels.flatMap(fuel => {
       const range = price[fuel];
       if (!range) return [];
@@ -254,7 +259,8 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
     });
     const compact = !isSelected && prices.length > 0;
     const priceRows = prices.map(({ fuel, amount, edgeText }) => ({
-      fuel, edgeText, text: isSelected && prices.length === 1 ? `${fuelNames[fuel]} ${amount}` : amount,
+      fuel, edgeText, text: !region && isSelected && prices.length === 1 ? `${fuelNames[fuel]} ${amount}` : amount,
+      fuelLabel: region ? (fuel === 'gasoline' ? 'Gasoline' : 'Diesel') : undefined,
     }));
     const coverage = pending || compact ? '' : [priceLabel(price), !prices.length ? '' : level === 'city' ? (price.complete ? '' : 'Incomplete') :
       `${price.reported}/${price.total} cities with prices${price.complete ? '' : ' · incomplete'}`].filter(Boolean).join('\n');
@@ -262,13 +268,18 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
       [name, ...prices.map(({ fuel, amount }) => compact ?
         `${fuelNames[fuel]} lowest price ${amount} per liter` : `${fuelNames[fuel]} ${amount}`), coverage].filter(Boolean).join(', ');
     const coverageLines = coverage ? coverage.split('\n') : [];
-    const height = pending ? 24 : 14 + (1 + priceRows.length + coverageLines.length) * 16;
     const textWidth = (line: string) => line.length * fontSize * 0.64;
+    const priceWidths = priceRows.map(({ fuelLabel, text }) => mapLabelNozzle.gap + textWidth(text) +
+      (fuelLabel ? textWidth(fuelLabel) : mapLabelNozzle.size));
+    const pairedWidth = priceWidths.reduce((total, width) => total + width, regionPriceGap);
+    const horizontalPrices = region && priceRows.length === 2 && pairedWidth + 18 <= viewport.width - 16;
+    const priceLines = horizontalPrices ? 1 : priceRows.length;
+    const height = pending ? 24 : 14 + (1 + priceLines + coverageLines.length) * 16;
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(textWidth),
-      ...priceRows.map(({ text }) => mapLabelNozzle.size + mapLabelNozzle.gap + textWidth(text)));
+      horizontalPrices ? pairedWidth : Math.max(0, ...priceWidths));
     const width = Math.min(viewport.width - 16, pending ? contentWidth + 18 : Math.max(130, contentWidth + 18));
     const pointOverride = fuelCardPointOverride(area);
-    return { id: area.id, priceRows, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
+    return { id: area.id, priceRows, horizontalPrices, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
       center: pointOverride ?? boundsCenter(area.bbox), labelPoint: pointOverride ?? area.labelPoint, bounds: area.bbox, width };
   });
 }
