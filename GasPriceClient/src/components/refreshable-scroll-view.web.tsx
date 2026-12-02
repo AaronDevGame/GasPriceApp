@@ -23,6 +23,7 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
   const latest = useRef({ refreshing: active, onRefresh, refreshEnabled });
   const theme = useTheme();
   const indicatorColor = lightBackground ? WebHeaderText : theme.text;
+  const indicatorBackground = lightBackground ? WebHeaderBackground : theme.backgroundElement;
   useEffect(() => { latest.current = { refreshing: active, onRefresh, refreshEnabled }; }, [active, onRefresh, refreshEnabled]);
   useEffect(() => {
     const node = scroll.current?.getScrollableNode();
@@ -64,15 +65,15 @@ export function RefreshableScrollView({ refreshing, onRefresh, refreshEnabled = 
   const visible = offset > 0;
   return <div className={classes.container} style={{ backgroundColor: lightBackground ? WebHeaderBackground : theme.background }}>
     {!desktop && <div className={classes.indicator} data-pulling={pulling} aria-hidden={!visible}
-      style={{ transform: `translate3d(0, ${offset - refreshHoldDistance}px, 0)`, color: indicatorColor }}>
+      style={{ transform: `translate3d(-50%, ${offset - refreshHoldDistance}px, 0)`, color: indicatorColor,
+        backgroundColor: indicatorBackground }}>
       {active ? <ActivityIndicator size="small" color={indicatorColor} /> :
         <span className={classes.arrow} aria-hidden="true" style={{ transform: `rotate(${ready ? 180 : 0}deg)` }}>↓</span>}
       <span className={classes.screenReaderOnly} role="status" aria-live="polite">
         {active ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull down to refresh'}
       </span>
     </div>}
-    <div className={classes.content} data-pulling={pulling}
-      style={{ transform: offset > 0 ? `translate3d(0, ${offset}px, 0)` : 'translate3d(0, 0, 0)' }}>
+    <div className={classes.content}>
       <ScrollView {...props} ref={scroll}
         showsVerticalScrollIndicator={desktop ? false : props.showsVerticalScrollIndicator}>{children}</ScrollView>
     </div>
