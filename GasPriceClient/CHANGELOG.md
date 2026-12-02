@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-02
+
 ### Removed
 - Remove the three price cards above the fuel map so more of the map is visible sooner.
 
@@ -25,6 +27,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Expand the mobile map controls and highlight **Center on Metro Manila** with an orange button next to the Fuel map heading.
 - Use a single-line Fuel News headline and smaller fuel advice cards and text on mobile.
 - Temporarily hide circular edge indicators to reduce text on the fuel map.
 - Center the fuel type and rotating company rollbacks on the fuel advice cards. Show local prices in the details and map.
