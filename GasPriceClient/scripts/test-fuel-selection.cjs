@@ -112,7 +112,7 @@ function harness(options = {}) {
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
-      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
+      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390 }),
       Platform: { OS: 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
@@ -345,6 +345,16 @@ function harness(options = {}) {
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
   assert(hasText(h, '· Gas 91 60–68'), 'The header can show map estimates without company rows');
   assert(hasText(h, '· Diesel 52–58'));
+  const desktop = harness({ width: 1024 });
+  await desktop.settle();
+  assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
+  desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
+  await desktop.settle();
+  const desktopAreaBar = desktop.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
+  const desktopAreaRow = desktopAreaBar.props.children.props.children;
+  const desktopSummary = desktopAreaRow.props.children[1];
+  assert.deepEqual(Array.from(desktopSummary.props.children.flat(), node => node.props.children),
+    ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows the same estimates beside Fuel area');
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
   assert.equal(h.button('View DOE company prices'), undefined);

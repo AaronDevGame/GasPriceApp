@@ -472,7 +472,7 @@ export default function FuelPricesScreen() {
       <ThemedText type="small" themeColor="textSecondary">No matching location.</ThemedText>}
   </View>;
   const shortAreaTitle = (visibleSelection?.city || visibleSelection?.province) ?? areaTitle;
-  const heroPrices = web && !desktop ? ([
+  const areaPrices = web ? ([
     { label: 'Gas 91', grade: 'RON 91', range: mapEstimate?.gasoline },
     { label: 'Diesel', grade: 'DIESEL', range: mapEstimate?.diesel },
   ] as const).flatMap(({ label, grade, range }) => {
@@ -486,6 +486,15 @@ export default function FuelPricesScreen() {
     const high = compactPrice.format(bounds.maxPrice);
     return [`${label} ${low === high ? low : `${low}–${high}`}`];
   }) : [];
+  const areaPriceTextStyle = [styles.areaPriceText, desktop && styles.desktopAreaPriceText,
+    { color: desktop ? theme.textSecondary : WebHeaderMutedText }];
+  const areaPriceSummary = areaPrices.length > 0 && <View
+    style={[styles.areaPriceSummary, desktop && styles.desktopAreaPriceSummary]}>
+    <ThemedText style={areaPriceTextStyle}>Est. ₱/L</ThemedText>
+    {areaPrices.map(price => <ThemedText key={price} style={areaPriceTextStyle}>
+      {`· ${price}`}
+    </ThemedText>)}
+  </View>;
 
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
     <SafeAreaView style={styles.page}>
@@ -515,10 +524,7 @@ export default function FuelPricesScreen() {
                       <ThemedText numberOfLines={1} type="smallBold" style={styles.heroAreaName}>{shortAreaTitle}</ThemedText>
                       <ThemedText accessible={false} aria-hidden style={styles.heroAreaArrow}>▾</ThemedText>
                     </Pressable>
-                    {!!heroPrices.length && <View style={styles.heroPrices}>
-                      <ThemedText style={styles.heroPriceText}>Est. ₱/L</ThemedText>
-                      {heroPrices.map(price => <ThemedText key={price} style={styles.heroPriceText}>{`· ${price}`}</ThemedText>)}
-                    </View>}
+                    {areaPriceSummary}
                   </View>
                 </View>
                 {citySearchSource === 'header' && <View style={styles.heroAreaSearch}>
@@ -567,6 +573,7 @@ export default function FuelPricesScreen() {
                   {areaTitle}
                 </ThemedText>
               </View>
+              {desktop && areaPriceSummary}
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                 onPress={() => {
                   const layout = mapLayout.current;
@@ -726,8 +733,10 @@ const styles = StyleSheet.create({
   heroArea: { gap: 12 },
   heroBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
-  heroPrices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
-  heroPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
+  areaPriceText: { fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  desktopAreaPriceSummary: { alignSelf: 'center', flexShrink: 1, marginEnd: 12, columnGap: 6 },
+  desktopAreaPriceText: { fontSize: 14, lineHeight: 20 },
   heroAreaButton: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
     gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
