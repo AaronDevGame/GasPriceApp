@@ -1,5 +1,5 @@
 import { boundsCenter, project } from './geometry';
-import { areaPrices, fuelCardAreas, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
+import { areaPrices, fuelCardAreas, fuelCardEdgeIndicatorsEnabled, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
 import { cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
@@ -116,6 +116,7 @@ export function labelPosition(label: MapLabel, viewport: LabelSize, projectPoint
 
   const centered = { x: preferred[0], y: preferred[1], width, height };
   if (!cardIsVisible(centered, viewport)) {
+    if (!fuelCardEdgeIndicatorsEnabled) return null;
     const edge = edgeLabelPosition(preferred, centered, viewport);
     return edge ? { ...edge, atEdge: true } : null;
   }
@@ -191,6 +192,7 @@ export function placeDesktopCityLabels(labels: readonly MapLabel[], viewport: La
 
   // Edge circles and fallback pins do not reserve space for each other.
   placeFallbackPins(suppressed, viewport, projectPoint, obstacles, positions);
+  if (!circles.length) return positions;
   const footprint = edgeMarkerFootprint;
   const circleObstacles = obstacles.filter(obstacle => !obstacle.attributionReserve);
   for (const { label, position } of circles) {
@@ -237,15 +239,18 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null): MapLa
   return sorted.map(({ area, price, pending }) => {
     const name = area.name;
     const city = area.members[0];
-    const edgeName = area.id === city.id && city.level === 'City'
-      ? name.replace(/\bCity\s+of\s+/i, '').replace(/\s+City$/i, '') : name;
+    let edgeName = '';
+    if (fuelCardEdgeIndicatorsEnabled) {
+      edgeName = area.id === city.id && city.level === 'City'
+        ? name.replace(/\bCity\s+of\s+/i, '').replace(/\s+City$/i, '') : name;
+    }
     const fontSize = 11;
     const isSelected = area.id === selected;
     const prices = mapFuels.flatMap(fuel => {
       const range = price[fuel];
       if (!range) return [];
       const amount = isSelected ? rangeText(range) : `₱${range.minPrice.toFixed(2)}`;
-      return [{ fuel, amount, edgeText: `₱${Math.round(range.minPrice)}` }];
+      return [{ fuel, amount, edgeText: fuelCardEdgeIndicatorsEnabled ? `₱${Math.round(range.minPrice)}` : '' }];
     });
     const compact = !isSelected && prices.length > 0;
     const priceRows = prices.map(({ fuel, amount, edgeText }) => ({

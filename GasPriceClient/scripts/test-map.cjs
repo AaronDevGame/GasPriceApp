@@ -43,6 +43,7 @@ function harness(overrides = {}) {
         return load(spec.replace('./', ''));
       },
     }, { filename: name });
+    if (name === 'hierarchy' && overrides.edgeIndicators) exports.fuelCardEdgeIndicatorsEnabled = true;
     return exports;
   };
   const cache = new (load('cache').MapDataCache)(api, () => now);
@@ -165,7 +166,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(abandonedSnapshots.length, stoppedCount);
   replacement.dispose();
   console.log('PASS cold/shared/warm index bootstrap, subscription delivery, auth/refocus/remount lifecycle and disposal');
-  const h = harness();
+  const h = harness({ edgeIndicators: true });
   await Promise.all([h.cache.loadIndex(), h.cache.loadIndex()]);
   assert.equal(h.calls.index, 1);
   await Promise.all([h.cache.loadBoundaries([imus]), h.cache.loadBoundaries([imus, bacoor])]);
@@ -633,6 +634,11 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert(Math.abs(edgePosition.tailAngle) < 0.001, 'Point directly right at the geographic anchor');
   assert.equal(edgePosition.x + edgeMarker.diameter / 2 + edgeMarker.tailLength - edgeMarker.tailOverlap,
     edgeViewport.width - 4, 'Keep the tail 4 px inside the right margin');
+  const suspended = harness().load('labels');
+  assert.equal(suspended.labelPosition(edgeCard, edgeViewport, point => geometry.project(point, edgeViewport), []), null,
+    'Skip the edge indicator by default when the card is fully offscreen');
+  assert(suspended.labelPosition({ ...edgeCard, labelPoint: [0, 0] }, edgeViewport, () => [0, 100], []),
+    'Keep partially visible price cards while edge indicators are suspended');
   const [roundedCard] = mapLabels({ ...imusSnapshot, viewport: edgeViewport, prices: new Map([[imus.id, {
     ...imusPrices, gasoline: { minPrice: 60.50, maxPrice: 64.25 }, diesel: { minPrice: 81.49, maxPrice: 84 },
   }]]) }, imus.id);
@@ -954,7 +960,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     const east = lng - (width / 2 + gap) / pixelsPerDegree;
     return { bounds: [east - 960 / pixelsPerDegree, lat - 0.04, east, lat + 0.04], width: 960, height: 600, zoom };
   };
-  const fadeHarness = harness();
+  const fadeHarness = harness({ edgeIndicators: true });
   const fadeLabels = fadeHarness.load('labels').mapLabels;
   const edgeSelections = [];
   const fadeUI = lifecycle(fadeHarness, { onLocationChange: (_location, cityId) => edgeSelections.push(cityId) });

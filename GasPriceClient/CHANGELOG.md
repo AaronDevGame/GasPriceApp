@@ -25,6 +25,7 @@
 - Center the icons and labels inside the My city and My location map buttons.
 
 ### Changed
+- Temporarily hide circular edge indicators to reduce text on the fuel map.
 - Center the fuel type and rotating company rollbacks on the fuel advice cards. Show local prices in the details and map.
 - Match the website’s Company prices card to the light homepage theme and always show the lowest prices first.
 - Keep fuel news and the fuel area in one panel, with the fuel area and dashboard prices staying pinned as the news scrolls away.

@@ -74,15 +74,17 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
 export function visibleAreas(index: GeographicIndex, viewport: Viewport) {
   return mapAreas(index, mapLevel(index, viewport)).filter(area => intersects(area.bbox, viewport.bounds));
 }
+export const fuelCardEdgeIndicatorsEnabled = false;
 export const maxOffscreenCardDistance = 96;
 // Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
 const caviteCityLabelPoint: Point = [120.898, 14.481];
 export const fuelCardPointOverride = (area: MapArea) => area.id === '0402105000' ? caviteCityLabelPoint : undefined;
 export function fuelCardAreas(index: GeographicIndex, viewport: Viewport) {
-  // Keep candidates around the viewport until their measured cards can finish fading.
+  // Keep partially visible cards, plus extra candidates when edge indicators are enabled.
   // The vertical allowance also covers wrapped text in short map layouts.
-  const horizontal = viewport.width / 2 + maxOffscreenCardDistance;
-  const vertical = Math.max(96, viewport.height / 2) + maxOffscreenCardDistance;
+  const edgeAllowance = fuelCardEdgeIndicatorsEnabled ? maxOffscreenCardDistance : 0;
+  const horizontal = viewport.width / 2 + edgeAllowance;
+  const vertical = Math.max(96, viewport.height / 2) + edgeAllowance;
   return mapAreas(index, mapLevel(index, viewport)).filter(area => {
     if (intersects(area.bbox, viewport.bounds)) return true;
     const [x, y] = project(fuelCardPointOverride(area) ?? area.labelPoint, viewport);

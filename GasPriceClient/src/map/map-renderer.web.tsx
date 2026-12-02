@@ -11,7 +11,7 @@ import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { hasStationPrices, stationHasCard } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
-import { areaIdentity, defaultMapCamera, mapLevel, type MapLevel } from './hierarchy';
+import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelColors, mapLabelLayer, mapLabelNozzle, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
@@ -39,9 +39,9 @@ type LabelCard = {
   positioner: HTMLDivElement;
   button: HTMLButtonElement;
   name: HTMLSpanElement;
-  tail: HTMLSpanElement;
+  tail?: HTMLSpanElement;
   regular: HTMLSpanElement;
-  compact: HTMLSpanElement;
+  compact?: HTMLSpanElement;
   edge: boolean;
   appearance: string;
   priority: number;
@@ -61,8 +61,8 @@ function setEdgeAppearance(card: LabelCard, edge: boolean) {
   name.textContent = edge ? label.edgeName : label.name;
   name.style.fontSize = edge ? `${edgeMarker.nameFontSize}px` : '';
   regular.style.display = edge ? 'none' : 'contents';
-  compact.style.display = edge ? 'flex' : 'none';
-  tail.style.display = edge ? 'block' : 'none';
+  if (compact) compact.style.display = edge ? 'flex' : 'none';
+  if (tail) tail.style.display = edge ? 'block' : 'none';
 }
 function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
   drawStations: (frame: StationCardFrame) => boolean,
@@ -131,17 +131,20 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             name.style.cssText = 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
             card.append(name);
             const regular = document.createElement('span');
-            const compact = document.createElement('span');
+            const compact = fuelCardEdgeIndicatorsEnabled ? document.createElement('span') : undefined;
             regular.style.display = 'contents';
-            compact.style.display = 'none';
-            card.append(regular, compact);
+            card.append(regular);
+            if (compact) {
+              compact.style.display = 'none';
+              card.append(compact);
+            }
             if (pending) {
               card.setAttribute('aria-busy', 'true');
               card.className = classes.loadingMarker;
               card.style.setProperty('--shimmer-gradient', mapLabelShimmer.gradient);
               card.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
             } else {
-              if (hasPrices) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
+              if (hasPrices && compact) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
               for (const { fuel, text, edgeText } of label.priceRows) {
                 const row = document.createElement('span');
                 row.style.cssText = `display:flex;align-items:center;gap:${mapLabelNozzle.gap}px;`;
@@ -153,6 +156,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 nozzle.style.objectFit = 'contain';
                 row.append(nozzle, text);
                 regular.append(row);
+                if (!compact) continue;
                 const column = document.createElement('span');
                 column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;`;
                 if (fuel === 'diesel') column.style.marginLeft = 'auto';
@@ -169,18 +173,23 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 regular.append(status);
               }
             }
-            const { diameter, tailLength, tailOverlap, tailHalfWidth } = edgeMarker;
-            const tail = document.createElement('span');
-            tail.style.cssText = `display:none;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;`;
-            const triangle = document.createElement('span');
-            triangle.style.cssText = `position:absolute;left:${diameter / 2 - tailOverlap}px;top:${-tailHalfWidth}px;border-top:${tailHalfWidth}px solid transparent;border-bottom:${tailHalfWidth}px solid transparent;border-left:${tailLength}px solid ${colors.border};`;
-            tail.append(triangle);
-            const edgeHitArea = document.createElement('span');
-            edgeHitArea.style.cssText = `position:absolute;left:0;top:0;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);cursor:pointer;`;
-            edgeHitArea.className = classes.edgeHitArea;
-            google.maps.OverlayView.preventMapHitsFrom(edgeHitArea);
-            edgeHitArea.addEventListener('click', () => card.click());
-            positioner.replaceChildren(edgeHitArea, tail, card);
+            let tail: HTMLSpanElement | undefined;
+            if (compact) {
+              const { diameter, tailLength, tailOverlap, tailHalfWidth } = edgeMarker;
+              tail = document.createElement('span');
+              tail.style.cssText = `display:none;position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;`;
+              const triangle = document.createElement('span');
+              triangle.style.cssText = `position:absolute;left:${diameter / 2 - tailOverlap}px;top:${-tailHalfWidth}px;border-top:${tailHalfWidth}px solid transparent;border-bottom:${tailHalfWidth}px solid transparent;border-left:${tailLength}px solid ${colors.border};`;
+              tail.append(triangle);
+              const edgeHitArea = document.createElement('span');
+              edgeHitArea.style.cssText = `position:absolute;left:0;top:0;width:${diameter}px;height:${diameter}px;transform:translate(-50%,-50%);cursor:pointer;`;
+              edgeHitArea.className = classes.edgeHitArea;
+              google.maps.OverlayView.preventMapHitsFrom(edgeHitArea);
+              edgeHitArea.addEventListener('click', () => card.click());
+              positioner.replaceChildren(edgeHitArea, tail, card);
+            } else {
+              positioner.replaceChildren(card);
+            }
             nextCards.set(label.id, { label, positioner, button: card, name, tail, regular, compact, edge: false, appearance, priority });
           });
           for (const [id, card] of this.cards) {
@@ -258,7 +267,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               positioner.style.opacity = String(position.opacity ?? 1);
               setEdgeAppearance(card, edge);
-              if (edge) {
+              if (edge && card.tail) {
                 const scale = position.scale ?? 1;
                 card.button.style.transform = `translate(-50%,-50%) scale(${scale})`;
                 card.tail.style.transform = `rotate(${position.tailAngle}rad) scale(${scale})`;
