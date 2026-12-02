@@ -39,7 +39,8 @@ import { nearestStationsByCompany, type StationPriceSource } from '@/map/station
 import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
-const fuelAreaRadius = 18;
+const fuelPanelRadius = 18;
+const newsCornerTransitionDistance = 2 * fuelPanelRadius;
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
@@ -147,6 +148,8 @@ export default function FuelPricesScreen() {
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
   const [areaAnchored, setAreaAnchored] = useState(false);
+  const newsRadius = useSharedValue(0);
+  const previousNewsRadius = useRef(0);
   const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
@@ -411,11 +414,19 @@ export default function FuelPricesScreen() {
     const origin = userPoint && containsFeature(cityBoundary, userPoint) ? userPoint : selectedCity.labelPoint;
     return nearestStationsByCompany(cityStations(cityBoundary, selectedCity.bbox), stationPrices, origin);
   }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
+  const hasNews = news.items.length > 0;
   const updateStickyHeader = useCallback(() => {
-    setAreaAnchored(topHeight > 0 && scrollOffset.current >= topHeight);
+    const distanceToAnchor = topHeight - scrollOffset.current;
+    setAreaAnchored(topHeight > 0 && distanceToAnchor <= 0);
+    const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / newsCornerTransitionDistance));
+    const radius = hasNews && topHeight > 0 ? fuelPanelRadius * (reduceMotion ? Math.ceil(progress) : progress) : 0;
+    if (radius !== previousNewsRadius.current) {
+      previousNewsRadius.current = radius;
+      newsRadius.set(radius);
+    }
     const layout = mapLayout.current;
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
-  }, [topHeight]);
+  }, [hasNews, newsRadius, reduceMotion, topHeight]);
   useEffect(updateStickyHeader, [updateStickyHeader]);
   const focusStation = (station: StationMarker) => {
     if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
@@ -432,10 +443,13 @@ export default function FuelPricesScreen() {
   const localPending = authenticated && !manual && !mapPrices && !report?.prices.length &&
     !(showingLocal && fuel.doePrices?.prices.length) && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
-  const hasNews = news.items.length > 0;
-  const areaRadius = useDerivedValue(() => withTiming(areaAnchored ? fuelAreaRadius : 0, { duration: 160 }));
+  const newsCorners = useAnimatedStyle(() => {
+    const radius = newsRadius.get();
+    return { borderBottomLeftRadius: radius, borderBottomRightRadius: radius };
+  });
+  const areaRadius = useDerivedValue(() => withTiming(areaAnchored ? fuelPanelRadius : 0, { duration: 160 }));
   const areaCorners = useAnimatedStyle(() => {
-    const radius = hasNews ? areaRadius.get() : fuelAreaRadius;
+    const radius = hasNews ? areaRadius.get() : fuelPanelRadius;
     return { borderTopLeftRadius: radius, borderTopRightRadius: radius };
   });
   const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
@@ -564,9 +578,9 @@ export default function FuelPricesScreen() {
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
           {hasNews && <View style={[styles.dashboardWidth, styles.dashboardTopSpacing, gutters]}>
-            <View style={[styles.priceGroup, styles.newsPanel, priceGroupColors]}>
+            <Animated.View style={[styles.priceGroup, styles.newsPanel, priceGroupColors, newsCorners]}>
               <FuelNewsHeadline items={news.items} compact={!desktop} />
-            </View>
+            </Animated.View>
           </View>}
         </View>
         <View style={[styles.dashboardWidth, styles.stickyBar, !hasNews && styles.dashboardTopSpacing, gutters,
@@ -769,8 +783,8 @@ const styles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  priceGroup: { padding: 10, borderWidth: 1, borderRadius: fuelAreaRadius },
-  newsPanel: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 0 },
+  priceGroup: { padding: 10, borderWidth: 1, borderRadius: fuelPanelRadius },
+  newsPanel: { borderBottomWidth: 0, paddingBottom: 0, overflow: 'hidden' },
   joinedAreaPanel: { borderTopWidth: 0 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },

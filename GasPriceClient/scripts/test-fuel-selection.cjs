@@ -94,7 +94,12 @@ function harness(options = {}) {
   const components = new Proxy({}, { get: (_, name) => name });
   const overrides = {
     'react-native-reanimated': { __esModule: true, default: { View: 'AnimatedView' },
-      useReducedMotion: () => false, useSharedValue: initial => memo(() => ({ value: initial, set() {} }), []),
+      useReducedMotion: () => false,
+      useSharedValue: initial => memo(() => ({
+        value: initial,
+        get() { return this.value; },
+        set(value) { this.value = value; },
+      }), []),
       useAnimatedStyle: fn => fn(), useDerivedValue: fn => ({ get: fn }), cancelAnimation() {},
       withDelay: (delay, animation) => ({ delay, animation }), withTiming: value => value,
       withRepeat: animation => animation, withSequence: (...animations) => animations,
