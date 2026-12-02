@@ -8,9 +8,10 @@ import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { drivingRouteSummary, type DrivingRoute } from './driving-route';
 import { project } from './geometry';
+import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
-import { stationCard, stationPricesUnavailable, type StationPricing } from './station-prices';
+import { stationCard, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
@@ -25,6 +26,15 @@ function PriceRows({ rows, icons = false, highlighted = false }: { rows: Station
   </View>);
 }
 
+function StationCardContents({ card, selected = false }: { card: StationCard; selected?: boolean }) {
+  return <>
+    {card.names.map((name, index) => <Text key={index} maxFontSizeMultiplier={1}
+      style={styles.company}>{name}</Text>)}
+    <Text maxFontSizeMultiplier={1} style={styles.source}>{card.status}</Text>
+    {card.rows && <PriceRows rows={card.rows} highlighted={selected} />}
+  </>;
+}
+
 export function StationPriceCards({ viewport, stations, userPoint, locationControlWidth, hasZoomControl, pricing }: {
   viewport: Viewport; stations: readonly StationMarker[]; userPoint?: Point | null;
   locationControlWidth: number; hasZoomControl: boolean; pricing: StationPricing;
@@ -32,22 +42,38 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
   const { source, lookup, open, selection } = pricing;
   const cards = useMemo(() => stations.map(station => stationCard(station, { source, lookup, open })),
     [stations, source, lookup, open]);
-  const positions = placeStationCards(cards, viewport, point => project(point, viewport),
+  const maxWidth = Math.max(0, viewport.width - 2 * cityCardInset);
+  const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
+  const sizes = new Map<string, { width: number; height: number }>();
+  const pending = cards.flatMap(card => {
+    const key = JSON.stringify([maxWidth, card.names, card.status, card.rows]);
+    const measured = measurements.get(card.station.id);
+    if (measured?.key !== key) return [{ card, key }];
+    sizes.set(card.station.id, measured);
+    return [];
+  });
+  const positions = placeStationCards(cards, viewport, sizes, point => project(point, viewport),
     userPoint && project(userPoint, viewport), locationControlWidth, hasZoomControl, undefined, selection);
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-    {cards.map(({ station, names, rows, status, interactive }) => {
+    {!!pending.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, styles.measurements]}>
+      {pending.map(({ card, key }) => <View key={card.station.id + key}
+        style={[styles.card, styles.measureCard, { maxWidth }]}
+        onLayout={({ nativeEvent: { layout: { width, height } } }) => {
+          setMeasurements(old => new Map(old).set(card.station.id, { key, width: Math.ceil(width), height: Math.ceil(height) }));
+        }}>
+        <StationCardContents card={card} />
+      </View>)}
+    </View>}
+    {cards.map(card => {
+      const { station, interactive } = card;
       const position = positions.get(station.id);
       if (!position) return null;
       const { x, y, width, height } = position;
       const selected = isSelectedStation(station, selection);
       const style = [styles.card, selected && styles.selectedCard];
-      const contents = <>
-        {names.map((name, index) => <Text key={index} numberOfLines={1} maxFontSizeMultiplier={1}
-          style={styles.company}>{name}</Text>)}
-        <Text numberOfLines={1} maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>
-        {rows && <PriceRows rows={rows} highlighted={selected} />}
-      </>;
+      const contents = <StationCardContents card={card} selected={selected} />;
       return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
       ]}>
@@ -139,11 +165,13 @@ const styles = StyleSheet.create({
   cardPosition: { position: 'absolute' },
   selectedPosition: { zIndex: 1 },
   selectedCard: { borderColor: FuelAccent },
-  card: { flex: 1, borderWidth: 1, borderColor: '#65778E', borderRadius: 9,
+  measurements: { opacity: 0 },
+  measureCard: { position: 'absolute', alignSelf: 'flex-start' },
+  card: { borderWidth: 1, borderColor: '#65778E', borderRadius: 9,
     backgroundColor: Colors.dark.background, paddingHorizontal: 6, paddingVertical: 4 },
   company: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nozzle: { width: 13, height: 13 },
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },

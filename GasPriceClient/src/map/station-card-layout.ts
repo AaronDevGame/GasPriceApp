@@ -8,7 +8,7 @@ import type { Point, Viewport } from './types';
 type Placement = LabelRectangle & { side: number };
 
 export function placeStationCards(cards: readonly StationCard[], viewport: Pick<Viewport, 'width' | 'height'>,
-  projectPoint: (point: Point) => Point | null, userPosition: Point | null | undefined, locationControlWidth: number,
+  sizes: ReadonlyMap<string, Pick<LabelRectangle, 'width' | 'height'>>, projectPoint: (point: Point) => Point | null, userPosition: Point | null | undefined, locationControlWidth: number,
   hasZoomControl: boolean, previous?: ReadonlyMap<string, Placement>, selection?: StationMarker | null) {
   const { width, height } = viewport;
   const obstacles: LabelRectangle[] = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
@@ -24,7 +24,9 @@ export function placeStationCards(cards: readonly StationCard[], viewport: Pick<
   }).sort((a, b) => b.priority - a.priority);
   const placed = new Map<string, Placement>();
   for (const { card, x, y } of positions) {
-    const { width: w, height: h } = card;
+    const size = sizes.get(card.station.id);
+    if (!size) continue;
+    const { width: w, height: h } = size;
     const gap = 6;
     const horizontal = stationPin.width / 2 + w / 2 + gap;
     const vertical = y - stationPin.anchor.y + stationPin.height / 2;

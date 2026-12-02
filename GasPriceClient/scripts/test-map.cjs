@@ -1193,6 +1193,11 @@ class Element {
     this.classList = { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
       contains: name => classes.has(name) };
   }
+  getBoundingClientRect() {
+    assert.equal(this.hidden, false, 'Measure cards even when a previous draw hid them');
+    this.measureCount = (this.measureCount ?? 0) + 1;
+    return this.tag === 'button' ? { width: 158, height: 80 } : { width: 132, height: 38 };
+  }
   setAttribute(name, value) { this.attributes[name] = value; }
   appendChild(child) { this.children.push(child); child.parent = this; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
@@ -1220,10 +1225,14 @@ assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
 pricedElement.click();
 assert.equal(opened, pricedStation);
+assert.equal(pricedElement.style.transform, 'translate3d(272px, 208px, 0)', 'Position the price card using its measured width');
+assert.equal(pricedElement.style.width, undefined, 'Leave the price card width free to fit the price ranges');
+assert.equal(pricedElement.style.height, undefined, 'Leave the price card height free to grow');
 assert.equal(unpricedElement.style.transform, 'translate3d(58px, 208px, 0)', 'The card corner sits close to the pin tip');
 draw({ ...frame, projectPoint: ([x, y]) => [x + 7, y + 3] }, [namedStation, pricedStation], webPricing, 0);
 assert.equal(rootElement.children[0], unpricedElement, 'Dragging moves the mounted name card');
 assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted price card');
+assert.equal(pricedElement.measureCount, 1, 'Panning reuses the measured size');
 assert.equal(unpricedElement.style.transform, 'translate3d(65px, 211px, 0)');
 assert.equal(unpricedElement.children.length, 2, 'Station cards render without a tail');
 draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } }, 0);
@@ -1232,6 +1241,9 @@ assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persis
 assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
 draw(frame, [namedStation, pricedStation], webPricing, 0);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
+draw({ ...frame, viewport: { ...frame.viewport, width: 580 } }, [namedStation, pricedStation], webPricing, 0);
+assert.equal(pricedElement.measureCount, 2, 'A map resize remeasures the card');
+assert.equal(pricedElement.style.maxWidth, '564px');
 draw(frame, [], undefined, 0);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 

@@ -28,7 +28,7 @@ export function stationCard(station: StationMarker, pricing: StationPricing) {
   const interactive = !!rows || (station.count > 1 && hasStationPrices(station, pricing));
   const status = rows && source ? `${source.label} · ₱/L`
     : interactive ? 'View station prices' : stationPricesUnavailable;
-  return { station, names, rows, interactive, status, width: 132, height: 24 + names.length * 14 + (rows?.length ?? 0) * 14 };
+  return { station, names, rows, interactive, status };
 }
 
 export type StationCard = ReturnType<typeof stationCard>;

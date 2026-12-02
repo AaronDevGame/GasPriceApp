@@ -1,3 +1,4 @@
+import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { stationCard, type StationCard, type StationPricing } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
@@ -42,13 +43,11 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     row.append(grade, value);
     element.appendChild(row);
   }
-  element.style.width = `${card.width}px`;
-  element.style.height = `${card.height}px`;
   return element;
 }
 
 export function createStationCards() {
-  const entries = new Map<string, { card: StationCard; element: HTMLElement }>();
+  const entries = new Map<string, { card: StationCard; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition, zoomControl }: StationCardFrame,
@@ -78,7 +77,20 @@ export function createStationCards() {
       entries.get(id)?.element.remove();
       entries.delete(id);
     }
-    positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, projectPoint,
+    const pending = [...entries.values()].filter(entry => entry.measured?.mapWidth !== viewport.width);
+    for (const { element } of pending) {
+      element.hidden = false;
+      element.style.maxWidth = `${Math.max(0, viewport.width - 2 * cityCardInset)}px`;
+    }
+    for (const entry of pending) {
+      const { width, height } = entry.element.getBoundingClientRect();
+      entry.measured = { mapWidth: viewport.width, width: Math.ceil(width), height: Math.ceil(height) };
+    }
+    const sizes = new Map<string, { width: number; height: number }>();
+    for (const [id, { measured }] of entries) {
+      if (measured) sizes.set(id, measured);
+    }
+    positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, sizes, projectPoint,
       userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
     for (const [id, { card, element }] of entries) {
       const position = positions.get(id);

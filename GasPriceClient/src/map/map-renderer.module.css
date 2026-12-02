@@ -101,6 +101,8 @@
 }
 
 .stationCard {
+  appearance: none;
+  width: max-content;
   position: absolute;
   top: 0;
   left: 0;
@@ -123,9 +125,7 @@ button.stationCard {
 .stationName,
 .stationStatus {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .stationName {
@@ -139,9 +139,14 @@ button.stationCard {
 
 .stationPriceRow {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px;
   font-variant-numeric: tabular-nums;
+}
+
+.stationPriceRow > * {
+  white-space: nowrap;
 }
 
 .stationCardSelected {
