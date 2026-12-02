@@ -155,7 +155,7 @@ export default function FuelPricesScreen() {
   const [mapRefreshing, setMapRefreshing] = useState(false);
   const { session, loading: authLoading, error: authError, restore } = useAuth();
   const theme = useTheme();
-  const { fontScale, width } = useWindowDimensions();
+  const { fontScale, height, width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const wide = width >= 900;
   const desktop = web && wide;
@@ -524,7 +524,10 @@ export default function FuelPricesScreen() {
   const headerSearch = citySearchSource === 'header' && <View
     style={[styles.heroAreaSearch, desktop && styles.desktopAreaSearch]}>
     {citySearchInput}
-    {citySearchResults}
+    {desktop ? citySearchResults : <ScrollView
+      keyboardShouldPersistTaps="handled" style={{ maxHeight: height * 0.4 }}>
+      {citySearchResults}
+    </ScrollView>}
   </View>;
 
   return <ThemedView style={[styles.page, web && styles.webBackground]} {...(showCities && { [outsidePressEvent]: closeCitySearch })}>
@@ -534,6 +537,13 @@ export default function FuelPricesScreen() {
       {headerSearch}
     </DesktopFuelAreaSlot>}
     <SafeAreaView style={styles.page}>
+      {web && !desktop && <View style={styles.heroArea}>
+        <View style={styles.heroBar}>
+          <GasUpBrand />
+          {areaSelector}
+        </View>
+        {headerSearch}
+      </View>}
       <RefreshableScrollView ref={scroll} lightBackground={web} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
@@ -546,13 +556,6 @@ export default function FuelPricesScreen() {
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           {web ? <View style={styles.hero}>
             <View style={[styles.heroContent, desktop && styles.desktopHeroContent]}>
-              {!desktop && <View style={styles.heroArea}>
-                <View style={styles.heroBar}>
-                  <GasUpBrand />
-                  {areaSelector}
-                </View>
-                {headerSearch}
-              </View>}
               <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
                 <View style={[styles.heroIntro, desktop && styles.desktopHeroIntro]}>
                   <View style={styles.heroCopy}>
@@ -750,7 +753,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center' },
   heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
   desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },
-  heroArea: { gap: 12 },
+  heroArea: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
   heroBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroAreaDetails: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
   areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
