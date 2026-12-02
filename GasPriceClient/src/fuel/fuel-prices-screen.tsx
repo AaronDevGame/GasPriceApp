@@ -7,7 +7,7 @@ import { navigationPillStyles as pill } from '@/components/navigation-pill.style
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -41,7 +41,7 @@ import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-co
 
 const scrollPadding = 20;
 const fuelPanelRadius = 18;
-const newsCornerTransitionDistance = 2 * fuelPanelRadius;
+const fuelPanelCornerTransitionDistance = 2 * fuelPanelRadius;
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
@@ -143,8 +143,8 @@ export default function FuelPricesScreen() {
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
   const [areaAnchored, setAreaAnchored] = useState(false);
-  const newsRadius = useSharedValue(0);
-  const previousNewsRadius = useRef(0);
+  const sharedCornerRadius = useSharedValue(0);
+  const previousCornerRadius = useRef(0);
   const [pastMap, setPastMap] = useState(false);
   const [comparisonY, setComparisonY] = useState<number | null>(null);
   const [mapRefreshing, setMapRefreshing] = useState(false);
@@ -413,15 +413,15 @@ export default function FuelPricesScreen() {
   const updateStickyHeader = useCallback(() => {
     const distanceToAnchor = topHeight - scrollOffset.current;
     setAreaAnchored(topHeight > 0 && distanceToAnchor <= 0);
-    const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / newsCornerTransitionDistance));
+    const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / fuelPanelCornerTransitionDistance));
     const radius = hasNews && topHeight > 0 ? fuelPanelRadius * (reduceMotion ? Math.ceil(progress) : progress) : 0;
-    if (radius !== previousNewsRadius.current) {
-      previousNewsRadius.current = radius;
-      newsRadius.set(radius);
+    if (radius !== previousCornerRadius.current) {
+      previousCornerRadius.current = radius;
+      sharedCornerRadius.set(radius);
     }
     const layout = mapLayout.current;
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
-  }, [hasNews, newsRadius, reduceMotion, topHeight]);
+  }, [hasNews, reduceMotion, sharedCornerRadius, topHeight]);
   useEffect(updateStickyHeader, [updateStickyHeader]);
   const focusStation = (station: StationMarker) => {
     if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
@@ -439,12 +439,11 @@ export default function FuelPricesScreen() {
     !(showingLocal && fuel.doePrices?.prices.length) && !showLocal &&
     (fuel.initialLocationPending || fuel.busy);
   const newsCorners = useAnimatedStyle(() => {
-    const radius = newsRadius.get();
+    const radius = sharedCornerRadius.get();
     return { borderBottomLeftRadius: radius, borderBottomRightRadius: radius };
   });
-  const areaRadius = useDerivedValue(() => withTiming(areaAnchored ? fuelPanelRadius : 0, { duration: 160 }));
   const areaCorners = useAnimatedStyle(() => {
-    const radius = hasNews ? areaRadius.get() : fuelPanelRadius;
+    const radius = hasNews ? sharedCornerRadius.get() : fuelPanelRadius;
     return { borderTopLeftRadius: radius, borderTopRightRadius: radius };
   });
   const priceGroupColors = { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected };
