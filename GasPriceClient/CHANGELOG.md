@@ -14,6 +14,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Join two-station pins into a balanced fan and bring the lower available Gas price forward.
 - Keep neighboring station cards from changing sides or covering pins as they pan across the map edge.
 - Keep partially visible station pins and fuel cards on the map until their last pixels leave the viewport.
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.

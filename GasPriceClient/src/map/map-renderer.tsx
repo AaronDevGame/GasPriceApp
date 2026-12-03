@@ -8,10 +8,10 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { fuelNozzles } from '@/fuel/nozzles';
 import { StationLogo } from '@/components/station-brand';
 
-import { stationOverlayCandidates, stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
+import { stationOverlayCandidates, stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayers, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
 import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
+import { stationHasCard, stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
@@ -258,25 +258,26 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         return null;
       }
     }
-    const { width, height, anchor, pins } = layout;
+    const { width, height, anchor, badge } = layout;
+    const pins = stationPinLayers(layout, stationPairFrontId(station, stationPricing));
     const isCluster = station.count > 1;
-    const front = pins.at(-1);
+    const layered = pins.length > 0;
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
       accessibilityLabel={stationPinTitle(station, stationPricing)}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
       zIndex={highlighted ? 2 : 1} onPress={() => onStationPress(station)}>
       <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {front ? <>
-          {pins.map(({ brand, x, y, angle }) => <View key={brand.logo}
+        {layered ? <>
+          {pins.map(({ id, brand, x, y, angle }) => <View key={id}
             style={[styles.stationFanPin, { left: x, top: y, transform: [{ rotate: `${angle}deg` }] }]}>
             <Image source={stationPinImage(1, highlighted)} style={stationPinSize} />
-            <View style={styles.stationLogoBackground}>
+            {brand && <View style={styles.stationLogoBackground}>
               <StationLogo {...brand} size={stationPinLogo.size} circular />
-            </View>
+            </View>}
           </View>)}
           {isCluster && <View style={[styles.stationBadge, highlighted && styles.stationBadgeSelected,
-            { top: front.y + stationPinBadge.top, left: anchor.x + stationPinBadge.offsetX, transform: [{ translateX: '-50%' }] }]}>
+            { top: badge.y, left: badge.x, transform: [{ translateX: '-50%' }] }]}>
             <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
           </View>}
         </> : <>

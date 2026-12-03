@@ -1235,19 +1235,19 @@ assert.equal(compactPair.status, 'View all fuel prices');
 assert.deepEqual(pairPrices(compactPair), [['₱65.00'], ['₱62.00']]);
 assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
 
-const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
-const { stationPinOpensDetails } = stationHarness.load('station-prices');
+const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
+const { stationPairFrontId, stationPinOpensDetails } = stationHarness.load('station-prices');
 const group = (...names) => ({
   ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
 });
 const fourStations = group('Petron Makati', 'Caltex', 'Shell C5 North', 'Seaoil');
 const fiveStations = group('Petron Makati', 'Petron Corporation', 'Caltex', 'Shell C5 North', 'Seaoil');
-const fanBrands = station => Array.from(stationPinLayout(station).pins, ({ brand }) => brand.logo).reverse();
+const fanBrands = station => Array.from(stationPinLayout(station).pins, ({ brand }) => brand?.logo).filter(Boolean).reverse();
 assert.deepEqual(fanBrands(fourStations), ['petron', 'caltex', 'shell'], 'Four distinct companies still show only three logos');
 assert.deepEqual(fanBrands(fiveStations), ['petron', 'caltex', 'shell'],
   'Large fans show the first distinct brands in station details order');
 assert.deepEqual(fanBrands(group('Independent fuel depot', 'Petron Gasul')), []);
-assert.deepEqual(fanBrands(group('Petron', 'Petron Corporation')), ['petron']);
+assert.deepEqual(fanBrands(group('Petron', 'Petron Corporation', 'Petron Makati')), ['petron']);
 assert.equal(stationPinOpensDetails(fiveStations, { lookup }), true, 'Branded fans open every station even before prices load');
 const compactFan = stationPinLayout(fiveStations);
 const [rightPin, leftPin, centerPin] = compactFan.pins;
@@ -1255,8 +1255,24 @@ assert(leftPin.x < centerPin.x && centerPin.x < rightPin.x);
 assert.equal(centerPin.x - leftPin.x, rightPin.x - centerPin.x, 'The fan overlaps the center pin symmetrically');
 assert(centerPin.x - leftPin.x < 16, 'Side logos sit close enough to overlap the front pin');
 assert.equal(centerPin.x + 20, compactFan.anchor.x, 'The tighter fan keeps the front pin anchored');
-const [pairSide, pairFront] = stationPinLayout(group('Petron', 'Caltex')).pins;
-assert.equal(pairFront.x - pairSide.x, 23, 'A two-logo group retains its original spacing');
+const pairLayout = stationPinLayout(comparisonPair);
+const [rightPairPin, leftPairPin] = pairLayout.pins;
+assert.equal(rightPairPin.x - leftPairPin.x, 10, 'Two station pins overlap');
+assert.equal(rightPairPin.angle, -leftPairPin.angle, 'Their tilt is symmetric');
+assert.equal(rightPairPin.y, leftPairPin.y, 'Their logos are vertically aligned');
+assert.equal((rightPairPin.x + leftPairPin.x) / 2 + 20, pairLayout.anchor.x, 'The two pins share a centered anchor');
+assert.equal(pairLayout.badge.x, pairLayout.anchor.x, 'The count sits on the centerline');
+assert.equal(stationPairFrontId(comparisonPair, comparisonPricing), globalOil.id);
+assert.equal(stationPairFrontId(comparisonPair, { ...pricing, priceFor: member => member === globalOil ? bacoorPrices : undefined }), globalOil.id,
+  'Prefer the station with a known Gas price');
+assert.equal(stationPairFrontId(comparisonPair, { ...pricing, priceFor: () => undefined }), undefined,
+  'Without Gas prices the original order remains stable');
+const tiedPrices = { ...bacoorPrices, prices: bacoorPrices.prices.map(row => ({ ...row, minPricePerLiter: 65 })) };
+assert.equal(stationPairFrontId(comparisonPair, { ...pricing, priceFor: member => member === petron ? imusPrices : tiedPrices }), undefined,
+  'Equal Gas prices keep the original order');
+assert.equal(stationPinLayers(pairLayout, globalOil.id).at(-1), rightPairPin, 'The cheaper pin moves forward without changing sides');
+assert.equal(stationPinLayout(group('Petron', 'Unbranded station')).pins.length, 2,
+  'Include a generic pin for an unbranded member');
 assert.equal(stationPinOverlaps([180, 200], compactFan,
   [{ x: 204, y: 175, width: 10, height: 10 }]), true, 'Collision checks include the compact side pins');
 assert.equal(stationPinOverlaps([180, 200], compactFan,
@@ -1292,12 +1308,22 @@ const webHarness = harness({ globals: {
   google: { maps: { OverlayView: { preventMapHitsFrom() {} } } },
 } });
 const webCards = webHarness.load('station-cards.web');
-const { createStationPin } = webHarness.load('station-marker.web');
+const { createStationPin, renderStationPin } = webHarness.load('station-marker.web');
 const webFan = createStationPin(fiveStations, true);
 assert.equal(webFan.tag, 'button');
 assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
 assert.equal(webFan.children.at(-1).textContent, '5', 'The badge shows every station in the group');
 assert.match(webFan.children.at(-2).children[1].children[0].children[0].src, /petron\.png$/, 'The first brand is in front');
+const webPair = createStationPin(comparisonPair, false, stationPairFrontId(comparisonPair, comparisonPricing));
+const logoSource = layer => layer.children[1].children[0].children[0].src;
+assert.equal(webPair.children.length, 3, 'A pair displays two pins and its count');
+assert.match(logoSource(webPair.children.at(-2)), /globaloil\.png$/, 'The cheaper Gas price paints in front');
+assert.equal(webPair.children.at(-1).style.left, '21px');
+const globalOilPosition = webPair.children.at(-2).style.cssText;
+renderStationPin(webPair, comparisonPair, false);
+assert.match(logoSource(webPair.children.at(-2)), /petron\.png$/);
+assert.equal(webPair.children[0].style.cssText, globalOilPosition, 'Changing the front pin preserves its position');
+
 const rootElement = new Element('div');
 const draw = webCards.createStationCards();
 let opened;

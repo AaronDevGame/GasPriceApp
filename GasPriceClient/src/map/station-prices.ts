@@ -58,10 +58,23 @@ export function stationPinTitle(station: StationMarker, pricing?: StationPricing
   return `${station.count} fuel stations. ${stationPinOpensDetails(station, pricing) ? 'View station details' : 'Zoom in'}`;
 }
 
-function previewPrice(member: Station, pricing: StationPricing, grade: string) {
+function lowestStationPrice(member: Station, pricing: StationPricing, grade: string) {
   const { source, company } = stationCompanyPrice(member, pricing);
-  const range = source && company?.rows.find(row => row.range?.fuelGrade === grade)?.range;
-  return range ? `₱${range.minPricePerLiter.toFixed(2)}` : undefined;
+  const minimum = source && company?.rows.find(row => row.range?.fuelGrade === grade)?.range?.minPricePerLiter;
+  return minimum !== undefined && Number.isFinite(minimum) && minimum > 0 ? minimum : undefined;
+}
+
+function previewPrice(member: Station, pricing: StationPricing, grade: string) {
+  const minimum = lowestStationPrice(member, pricing, grade);
+  return minimum === undefined ? undefined : `₱${minimum.toFixed(2)}`;
+}
+
+export function stationPairFrontId(station: StationMarker, pricing?: StationPricing) {
+  if (station.count !== 2 || station.members?.length !== 2 || !pricing) return undefined;
+  const [first, second] = station.members;
+  const firstPrice = lowestStationPrice(first, pricing, 'RON 91') ?? Infinity;
+  const secondPrice = lowestStationPrice(second, pricing, 'RON 91') ?? Infinity;
+  return secondPrice < firstPrice ? second.id : undefined;
 }
 
 const previewFuels = [

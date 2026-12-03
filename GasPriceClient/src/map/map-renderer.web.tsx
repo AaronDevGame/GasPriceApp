@@ -9,7 +9,7 @@ import { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, s
 import { createStationPin, renderStationPin } from './station-marker.web';
 import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
-import { stationPinOpensDetails, stationPinTitle } from './station-prices';
+import { stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
@@ -386,7 +386,7 @@ export default function MapRenderer(props: MapRendererProps) {
         backgroundColor: fuelMapBackground, styles: fuelMapBaseStyle,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
-      const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean }>();
+      const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean; frontId?: string }>();
       const drawStationCards = createStationCards();
       const labels = createLabels(instance, label => latest.current.onSelect(label.id, true), (frame, pinRoot) => {
         const { stationPricing } = latest.current;
@@ -423,9 +423,10 @@ export default function MapRenderer(props: MapRendererProps) {
           let entry = markers.get(station.id);
           const highlighted = isSelectedStation(station, stationPricing?.selection);
           const title = stationPinTitle(station, stationPricing);
+          const frontId = stationPairFrontId(station, stationPricing);
           if (!entry) {
-            const button = createStationPin(station, highlighted);
-            const marker = { button, station, highlighted };
+            const button = createStationPin(station, highlighted, frontId);
+            const marker = { button, station, highlighted, frontId };
             button.addEventListener('click', () => {
               const pricing = latest.current.stationPricing;
               const current = marker.station;
@@ -435,10 +436,11 @@ export default function MapRenderer(props: MapRendererProps) {
             pinRoot.appendChild(button);
             markers.set(station.id, marker);
             entry = marker;
-          } else if (entry.station !== station || entry.highlighted !== highlighted) {
-            renderStationPin(entry.button, station, highlighted);
+          } else if (entry.station !== station || entry.highlighted !== highlighted || entry.frontId !== frontId) {
+            renderStationPin(entry.button, station, highlighted, frontId);
             entry.station = station;
             entry.highlighted = highlighted;
+            entry.frontId = frontId;
           }
           if (entry.button.title !== title) {
             entry.button.title = title;
