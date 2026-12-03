@@ -19,6 +19,7 @@
 - Use a charcoal fuel map with orange highlights for selected areas, station price cards, and station details. Prioritize priced and selected stations when cards compete for space.
 
 ### Fixed
+- Keep mobile web content in place during pull-to-refresh and show the pull arrow, release arrow, and spinner in a floating badge.
 - Size station cards to fit their names and price ranges without overflowing.
 - Keep the news ticker label width consistent as headlines rotate.
 - Match the Metro Manila button to the map navigation and disable it while another city is selected.
