@@ -37,8 +37,8 @@ export function stationPinLayout(station: StationMarker): PinLayout {
   const cached = layouts.get(station);
   if (cached) return cached;
   const brands = new Map<MapBrand['logo'], MapBrand>();
-  for (const member of station.members ?? []) {
-    const brand = stationMapBrand(member.name);
+  for (const member of station.members ?? [station]) {
+    const brand = stationMapBrand(member.name, member.id);
     if (brand?.logo && !brands.has(brand.logo)) brands.set(brand.logo, { name: brand.name, logo: brand.logo });
     if (brands.size === fanPositions.length) break;
   }

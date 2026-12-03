@@ -269,10 +269,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
               <StationLogo {...brand} size={stationPinLogo.size} circular />
             </View>
           </View>)}
-          <View style={[styles.stationBadge, highlighted && styles.stationBadgeSelected,
+          {isCluster && <View style={[styles.stationBadge, highlighted && styles.stationBadgeSelected,
             { top: front.y + stationPinBadge.top, left: anchor.x + stationPinBadge.offsetX, transform: [{ translateX: '-50%' }] }]}>
             <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
-          </View>
+          </View>}
         </> : <>
           <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
           {isCluster && <View style={styles.stationLabel}>

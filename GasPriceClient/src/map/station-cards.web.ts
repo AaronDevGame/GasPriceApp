@@ -27,10 +27,10 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     element.addEventListener('click', () => open(card.station));
     google.maps.OverlayView.preventMapHitsFrom(element);
   }
-  for (const name of card.names) {
+  for (const { id, name } of card.station.members ?? [card.station]) {
     const heading = document.createElement('span');
     heading.className = classes.stationHeading;
-    const logo = stationMapBrand(name)?.logo;
+    const logo = stationMapBrand(name, id)?.logo;
     if (logo) {
       const mark = document.createElement('span');
       mark.className = classes.stationLogo;

@@ -4,6 +4,7 @@
 
 ### Added
 - Compare fuel prices by a 5, 10, or 20 km drive from your location or the map center, with city and brand price ranges and estimated drive times.
+- Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
 - Show stations across city and municipal boundaries in Cities view.
