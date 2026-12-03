@@ -1,41 +1,49 @@
 import type { LabelRectangle } from './labels';
 import { cityLabelControls } from './mobile-city-labels';
-import { stationPin } from './station-pin';
+import { stationPinLayout, stationPinRectangle } from './station-pin';
 import type { StationCard } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 
 type Placement = LabelRectangle & { side: number };
 
-export function placeStationCards(cards: readonly StationCard[], viewport: Pick<Viewport, 'width' | 'height'>,
+export function placeStationCards(cards: readonly StationCard[], stations: readonly StationMarker[], viewport: Pick<Viewport, 'width' | 'height'>,
   sizes: ReadonlyMap<string, Pick<LabelRectangle, 'width' | 'height'>>, projectPoint: (point: Point) => Point | null, userPosition: Point | null | undefined, locationControlWidth: number,
   hasZoomControl: boolean, previous?: ReadonlyMap<string, Placement>, selection?: StationMarker | null) {
   const { width, height } = viewport;
   const obstacles: LabelRectangle[] = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
   if (userPosition) obstacles.push({ x: userPosition[0], y: userPosition[1], width: 16, height: 16 });
-  const positions = cards.flatMap(card => {
-    const { lng, lat } = card.station;
+  const pins = new Map<string, { point: Point; pin: LabelRectangle }>();
+  for (const station of stations) {
+    const { id, lng, lat } = station;
     const point = projectPoint([lng, lat]);
-    if (!point || point[0] < 0 || point[0] > width || point[1] < 0 || point[1] > height) return [];
-    const [x, y] = point;
-    obstacles.push({ x, y: y - stationPin.anchor.y + stationPin.height / 2, width: stationPin.width, height: stationPin.height });
+    if (!point) continue;
+    const pin = stationPinRectangle(point, stationPinLayout(station));
+    pins.set(id, { point, pin });
+    obstacles.push(pin);
+  }
+  const positions = cards.flatMap(card => {
+    const placement = pins.get(card.station.id);
+    if (!placement) return [];
+    const { point: [x, y], pin } = placement;
+    if (x < 0 || x > width || y < 0 || y > height) return [];
     const priority = isSelectedStation(card.station, selection) ? 2 : Number(!!card.rows);
-    return [{ card, x, y, priority }];
+    return [{ card, x, pin, priority }];
   }).sort((a, b) => b.priority - a.priority);
   const placed = new Map<string, Placement>();
-  for (const { card, x, y } of positions) {
+  for (const { card, x, pin } of positions) {
     const size = sizes.get(card.station.id);
     if (!size) continue;
     const { width: w, height: h } = size;
     const gap = 6;
-    const horizontal = stationPin.width / 2 + w / 2 + gap;
-    const vertical = y - stationPin.anchor.y + stationPin.height / 2;
-    const above = y - stationPin.anchor.y - h / 2 - gap;
-    const below = y - stationPin.anchor.y + stationPin.height + h / 2 + gap;
+    const horizontal = pin.width / 2 + w / 2 + gap;
+    const vertical = pin.y;
+    const above = vertical - (pin.height + h) / 2 - gap;
+    const below = vertical + (pin.height + h) / 2 + gap;
     // Keep a corner near the pin tip whenever there is room below it.
     const candidates = [[x - w / 2 + 10, below], [x + w / 2 - 10, below], [x, above],
-      [x + horizontal, vertical], [x - horizontal, vertical],
-      [x + horizontal, above], [x - horizontal, above], [x + horizontal, below], [x - horizontal, below]];
+      [pin.x + horizontal, vertical], [pin.x - horizontal, vertical],
+      [pin.x + horizontal, above], [pin.x - horizontal, above], [pin.x + horizontal, below], [pin.x - horizontal, below]];
     const preferred = previous?.get(card.station.id)?.side;
     const order = candidates.map((_, side) => side).filter(side => side !== preferred);
     if (preferred !== undefined) order.unshift(preferred);

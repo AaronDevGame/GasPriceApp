@@ -4,7 +4,7 @@ import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/sta
 
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
-import { stationCard, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationHasCard, type StationCard, type StationPricing } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 import classes from './map-renderer.module.css';
@@ -74,7 +74,7 @@ export function createStationCards() {
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition, zoomControl }: StationCardFrame,
-    stations: Iterable<StationMarker>, pricing: StationPricing | undefined, locationControlWidth: number) => {
+    stations: readonly StationMarker[], pricing: StationPricing | undefined, locationControlWidth: number) => {
     if (!pricing || data?.source?.label !== pricing.source?.label || data?.lookup !== pricing.lookup) {
       for (const { element } of entries.values()) element.remove();
       entries.clear();
@@ -87,6 +87,7 @@ export function createStationCards() {
     data = pricing;
     const remaining = new Set(entries.keys());
     for (const station of stations) {
+      if (!stationHasCard(station)) continue;
       remaining.delete(station.id);
       const previous = entries.get(station.id);
       if (previous?.card.station === station) continue;
@@ -113,7 +114,7 @@ export function createStationCards() {
     for (const [id, { measured }] of entries) {
       if (measured) sizes.set(id, measured);
     }
-    positions = placeStationCards([...entries.values()].map(({ card }) => card), viewport, sizes, projectPoint,
+    positions = placeStationCards([...entries.values()].map(({ card }) => card), stations, viewport, sizes, projectPoint,
       userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
     for (const [id, { card, element }] of entries) {
       const position = positions.get(id);

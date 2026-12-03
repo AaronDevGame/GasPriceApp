@@ -1,5 +1,6 @@
 import { companyFuelGrades, companyPriceLabel } from '@/fuel/company-prices';
 import { companyKey } from '@/fuel/weekly-adjustment-estimate';
+import { stationPinLayout } from './station-pin';
 import type { StationMarker } from './stations';
 import type { CompanyPrice, Point } from './types';
 
@@ -19,6 +20,16 @@ export const stationPricesUnavailable = 'Prices unavailable';
 
 export function hasStationPrices(station: StationMarker, pricing: StationPricing) {
   return !!pricing.source && (station.members ?? [station]).some(member => !!pricing.lookup(member.name));
+}
+
+export function stationPinOpensDetails(station: StationMarker, pricing?: StationPricing) {
+  return !!pricing && (station.count === 1 || stationPinLayout(station).pins.length > 0 ||
+    (stationHasCard(station) && hasStationPrices(station, pricing)));
+}
+
+export function stationPinTitle(station: StationMarker, pricing?: StationPricing) {
+  if (station.count === 1) return `${station.name}. View station details`;
+  return `${station.count} fuel stations. ${stationPinOpensDetails(station, pricing) ? 'View station details' : 'Zoom in'}`;
 }
 
 export function stationCard(station: StationMarker, pricing: StationPricing) {

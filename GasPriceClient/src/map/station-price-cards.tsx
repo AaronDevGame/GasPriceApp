@@ -47,13 +47,13 @@ function StationCardContents({ card, selected = false }: { card: StationCard; se
   </>;
 }
 
-export function StationPriceCards({ viewport, stations, userPoint, locationControlWidth, hasZoomControl, pricing }: {
-  viewport: Viewport; stations: readonly StationMarker[]; userPoint?: Point | null;
+export function StationPriceCards({ viewport, stations, cardStations, userPoint, locationControlWidth, hasZoomControl, pricing }: {
+  viewport: Viewport; stations: readonly StationMarker[]; cardStations: readonly StationMarker[]; userPoint?: Point | null;
   locationControlWidth: number; hasZoomControl: boolean; pricing: StationPricing;
 }) {
   const { source, lookup, open, selection } = pricing;
-  const cards = useMemo(() => stations.map(station => stationCard(station, { source, lookup, open })),
-    [stations, source, lookup, open]);
+  const cards = useMemo(() => cardStations.map(station => stationCard(station, { source, lookup, open })),
+    [cardStations, source, lookup, open]);
   const maxWidth = Math.max(0, viewport.width - 2 * cityCardInset);
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const sizes = new Map<string, { width: number; height: number }>();
@@ -64,7 +64,7 @@ export function StationPriceCards({ viewport, stations, userPoint, locationContr
     sizes.set(card.station.id, measured);
     return [];
   });
-  const positions = placeStationCards(cards, viewport, sizes, point => project(point, viewport),
+  const positions = placeStationCards(cards, stations, viewport, sizes, point => project(point, viewport),
     userPoint && project(userPoint, viewport), locationControlWidth, hasZoomControl, undefined, selection);
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>

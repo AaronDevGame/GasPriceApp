@@ -1204,6 +1204,22 @@ assert.equal(stationCard(pricedStation, pricing).names[0], 'Flying V Anabu', 'Us
 const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
 assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
 assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
+const { stationPinLayout, stationPinOverlaps } = stationHarness.load('station-pin');
+const { stationPinOpensDetails } = stationHarness.load('station-prices');
+const group = (...names) => ({
+  ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
+});
+const fourStations = group('Petron Makati', 'Caltex', 'Shell C5 North', 'Seaoil');
+const fiveStations = group('Petron Makati', 'Petron Corporation', 'Caltex', 'Shell C5 North', 'Seaoil');
+const fanBrands = station => Array.from(stationPinLayout(station).pins, ({ brand }) => brand.logo).reverse();
+assert.deepEqual(fanBrands(fourStations), ['petron', 'caltex', 'shell', 'seaoil']);
+assert.deepEqual(fanBrands(fiveStations), ['petron', 'caltex', 'shell'],
+  'Large fans show the first distinct brands in station details order');
+assert.deepEqual(fanBrands(group('Independent fuel depot', 'Petron Gasul')), []);
+assert.deepEqual(fanBrands(group('Petron', 'Petron Corporation')), ['petron']);
+assert.equal(stationPinOpensDetails(fiveStations, { lookup }), true, 'Branded fans open every station even before prices load');
+assert.equal(stationPinOverlaps([180, 200], stationPinLayout(fiveStations),
+  [{ x: 214, y: 175, width: 10, height: 10 }]), true, 'Collision checks include the outside pins');
 
 // Drive two live projection draws and ensure existing station elements move with the map.
 class Element {
@@ -1224,15 +1240,23 @@ class Element {
   setAttribute(name, value) { this.attributes[name] = value; }
   appendChild(child) { this.children.push(child); child.parent = this; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
   addEventListener(name, callback) { this[name] = callback; }
   remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
 }
 class Button extends Element {}
-const webCards = harness({ globals: {
+const webHarness = harness({ globals: {
   HTMLButtonElement: Button,
   document: { createElement: tag => tag === 'button' ? new Button(tag) : new Element(tag) },
   google: { maps: { OverlayView: { preventMapHitsFrom() {} } } },
-} }).load('station-cards.web');
+} });
+const webCards = webHarness.load('station-cards.web');
+const { createStationPin } = webHarness.load('station-marker.web');
+const webFan = createStationPin(fiveStations, true);
+assert.equal(webFan.tag, 'button');
+assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
+assert.equal(webFan.children.at(-1).textContent, '5', 'The badge shows every station in the group');
+assert.match(webFan.children.at(-2).children[1].children[0].children[0].src, /petron\.png$/, 'The first brand is in front');
 const rootElement = new Element('div');
 const draw = webCards.createStationCards();
 let opened;

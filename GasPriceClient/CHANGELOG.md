@@ -9,6 +9,7 @@
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
+- Fan out distinct company logos on grouped fuel map pins and show the total station count. Groups with more than four stations show up to three logos.
 - Show the location picker only on Fuel Prices and remember the selected city when switching tabs.
 - Place the Beta badge beside the GasUp wordmark and give it a richer gradient and a soft, periodic shine.
 - Fit fuel price cards to their content at every map level. Stack green Gasoline above yellow Diesel, align prices on the right, and show report details in smaller text. List Gasoline 91, Gasoline 95, and Diesel in that order on station cards.

@@ -6,11 +6,12 @@ import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, type Region } from
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { fuelNozzles } from '@/fuel/nozzles';
+import { StationLogo } from '@/components/station-brand';
 
-import { stationPin, stationPinImage, stationPinLabel, stationPinOverlaps } from './station-pin';
+import { stationPinBadge, stationPinImage, stationPinLabel, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinSize } from './station-pin';
 import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { hasStationPrices, stationHasCard } from './station-prices';
+import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
@@ -197,7 +198,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && cardStations.length > 0;
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
-    if (station.count === 1 || (stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing))) stationPricing?.open(station);
+    if (stationPinOpensDetails(station, stationPricing)) stationPricing?.open(station);
     else {
       const camera = { center: { latitude: station.lat, longitude: station.lng },
         zoom: stationClusterZoom(stationViewport?.zoom ?? 10) };
@@ -248,26 +249,37 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     .map(({ position }) => position) : [];
   const stationOverlays = stations.map(station => {
     const highlighted = isSelectedStation(station, stationPricing?.selection);
-    if (!highlighted && labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), cityCards)) {
+    const layout = stationPinLayout(station);
+    if (!highlighted && labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), layout, cityCards)) {
       return null;
     }
-    const { width, height, anchor } = stationPin;
+    const { width, height, anchor, pins } = layout;
     const isCluster = station.count > 1;
-    const canOpenPrices = stationPricing && stationHasCard(station) && hasStationPrices(station, stationPricing);
-    const pin = <>
-      <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
-      {isCluster && <View style={styles.stationLabel}>
-        <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
-      </View>}
-    </>;
+    const front = pins.at(-1);
     return <Marker key={station.id}
       coordinate={{ latitude: station.lat, longitude: station.lng }}
-      accessibilityLabel={canOpenPrices ? `${(station.members ?? [station]).map(member => member.name).join(', ')}. View prices`
-        : isCluster ? station.count + ' fuel stations. Zoom in' : `${station.name}. View station details`}
+      accessibilityLabel={stationPinTitle(station, stationPricing)}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
       zIndex={highlighted ? 2 : 1} onPress={() => onStationPress(station)}>
-      <View style={{ width, height }}>
-        {pin}
+      <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {front ? <>
+          {pins.map(({ brand, x, y, angle }) => <View key={brand.logo}
+            style={[styles.stationFanPin, { left: x, top: y, transform: [{ rotate: `${angle}deg` }] }]}>
+            <Image source={stationPinImage(1, highlighted)} style={stationPinSize} />
+            <View style={styles.stationLogoBackground}>
+              <StationLogo {...brand} size={stationPinLogo.size} />
+            </View>
+          </View>)}
+          <View style={[styles.stationBadge, highlighted && styles.stationBadgeSelected,
+            { top: front.y + stationPinBadge.top, left: anchor.x + stationPinBadge.offsetX, transform: [{ translateX: '-50%' }] }]}>
+            <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
+          </View>
+        </> : <>
+          <Image source={stationPinImage(station.count, highlighted)} style={{ width, height }} />
+          {isCluster && <View style={styles.stationLabel}>
+            <Text allowFontScaling={false} style={styles.stationCount}>{station.count}</Text>
+          </View>}
+        </>}
       </View>
     </Marker>;
   });
@@ -326,7 +338,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         strokeColor={routeColor} strokeWidth={5} zIndex={5} />)}
       {stationOverlays}
     </MapView>
-    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={cardStations} userPoint={userPoint}
+    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={stations} cardStations={cardStations} userPoint={userPoint}
       locationControlWidth={locationControlWidth} hasZoomControl={Platform.OS === 'android'} pricing={stationPricing} />}
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
@@ -396,6 +408,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
 }
 const styles = StyleSheet.create({
   basemap: { flex: 1, backgroundColor: fuelMapBackground },
+  stationFanPin: { position: 'absolute', ...stationPinSize },
+  stationLogoBackground: { position: 'absolute', left: stationPinLabel.x - stationPinLogo.background / 2,
+    top: stationPinLabel.y - stationPinLogo.background / 2, width: stationPinLogo.background, height: stationPinLogo.background,
+    borderRadius: stationPinLogo.background / 2, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  stationBadge: { position: 'absolute', minWidth: stationPinBadge.height, height: stationPinBadge.height, paddingHorizontal: 3,
+    borderRadius: stationPinBadge.height / 2, borderWidth: 1, borderColor: '#fff', backgroundColor: '#34383f',
+    alignItems: 'center', justifyContent: 'center' },
+  stationBadgeSelected: { backgroundColor: '#175DB4' },
   stationLabel: { position: 'absolute', top: stationPinLabel.y - 7, height: 14,
     left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   stationCount: { color: 'white', fontSize: 10, lineHeight: 14, fontWeight: '700', includeFontPadding: false },
