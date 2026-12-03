@@ -1169,8 +1169,8 @@ assert(imusIndividuals.every(station => visibleIds.has(station.id)));
 assert(bacoorIndividuals.every(station => visibleIds.has(station.id)), 'Visible pins include stations across the city boundary');
 assert.equal(cityForStation(bacoorIndividuals[0], [imus, bacoor], id => stationBoundary(stationFeatures, id))?.id, bacoor.id);
 assert(imusIndividuals.every(({ lng, lat }) => containsFeature(imusBoundary, [lng, lat])));
-assert.equal(cityMarkers.reduce((count, marker) => count + marker.count, 0), individuals.length,
-  'Clusters include every station in the viewport, even when a cluster anchor is offscreen');
+assert(cityMarkers.every(marker => visibleIds.has(marker.id.replace(/^group:/, ''))),
+  'Every visible cluster is drawn at the mapped station that anchors it');
 assert.deepEqual(stationMarkers(stationView), cityMarkers, 'Panning back restores the same clusters');
 assert(streetMarkers.length > cityMarkers.length, 'Stations open up at street zoom');
 assert(streetMarkers.some(marker => marker.count === 1), 'Street zoom shows individual stations');
@@ -1288,6 +1288,24 @@ assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted
 assert.equal(pricedElement.measureCount, 1, 'Panning reuses the measured size');
 assert.equal(unpricedElement.style.transform, 'translate3d(65px, 211px, 0)');
 assert.equal(unpricedElement.children.length, 2, 'Station cards render without a tail');
+const panPriceCard = (dx, dy) => draw({
+  ...frame, projectPoint: ([x, y]) => [x + dx, y + dy],
+}, [namedStation, pricedStation], webPricing, 0);
+panPriceCard(-354, 0);
+assert.equal(pricedElement.hidden, false, 'The card can be partially visible at the left edge');
+assert.equal(pricedElement.style.transform, 'translate3d(-82px, 208px, 0)', 'Clipping does not push the card inward');
+panPriceCard(175, 0);
+assert.equal(pricedElement.hidden, false, 'The card can be partially visible at the right edge');
+assert.equal(pricedElement.style.transform, 'translate3d(447px, 208px, 0)', 'The card keeps its pin-relative offset');
+panPriceCard(0, 110);
+assert.equal(pricedElement.hidden, true, 'A card reaching the attribution area stays on the same side of the pin');
+panPriceCard(0, 205);
+assert.equal(pricedElement.hidden, true, 'A card leaving the bottom does not flip above its pin');
+panPriceCard(0, 210);
+assert.equal(pricedElement.hidden, true, 'The card stays hidden on subsequent pan frames');
+panPriceCard(0, 0);
+assert.equal(pricedElement.style.transform, 'translate3d(272px, 208px, 0)', 'Panning back restores the same card position');
+
 const { stationMapBrand } = stationHarness.load('../fuel/station-brands');
 assert.equal(stationMapBrand('Caltex')?.logo, 'caltex');
 assert.equal(stationMapBrand('Shell C5 North')?.logo, 'shell');
@@ -1319,7 +1337,7 @@ assert.equal(pricedElement.style.maxWidth, '564px');
 draw(frame, [], undefined, 0);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 
-const crowdedFrame = { ...frame, viewport: { width: 230, height: 145 },
+const crowdedFrame = { ...frame, viewport: { width: 230, height: 280 },
   projectPoint: ([x]) => [x === namedStation.lng ? 95 : 140, 130] };
 draw(crowdedFrame, [namedStation, pricedStation], webPricing, 0);
 const [crowdedName, crowdedPrice] = rootElement.children;
@@ -1343,8 +1361,13 @@ assert(cluster, 'There is a station cluster at city zoom');
 const { lat, lng } = cluster;
 const edgeView = { ...stationView, bounds: [lng, lat - 0.000001, lng + 0.000001, lat + 0.000001] };
 const atEdge = stationMarkers(edgeView).find(marker => marker.id === cluster.id);
-assert.equal(atEdge.lng, lng, 'A visible cluster anchor keeps its position as the map moves');
-assert(atEdge.count < cluster.count, 'The count reflects stations that remain visible');
+assert.equal(atEdge, cluster, 'Panning across the edge preserves the pin, logo arrangement, and membership');
+const offAnchor = cluster.members.find(member => Math.abs(member.lng - lng) > 0.000002 || Math.abs(member.lat - lat) > 0.000002);
+assert(offAnchor, 'The cluster contains a station away from its anchor');
+const memberView = { ...edgeView, bounds: [offAnchor.lng - 0.000001, offAnchor.lat - 0.000001,
+  offAnchor.lng + 0.000001, offAnchor.lat + 0.000001] };
+assert(!stationMarkers(memberView).some(marker => marker.id === cluster.id),
+  'The cluster leaves the map with its anchor instead of jumping to a member');
 console.log('PASS station markers cross city boundaries, stay spaced, and follow the map viewport');
 
 (async () => {

@@ -118,11 +118,11 @@ export function createStationCards() {
       userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
     for (const [id, { card, element }] of entries) {
       const position = positions.get(id);
-      element.hidden = !position;
+      element.hidden = !position?.visible;
       const selected = isSelectedStation(card.station, pricing.selection);
       element.classList.toggle(classes.stationCardSelected, selected);
       if (element instanceof HTMLButtonElement) element.setAttribute('aria-pressed', String(selected));
-      if (!position) continue;
+      if (!position?.visible) continue;
       element.style.transform = `translate3d(${origin[0] + position.x - position.width / 2}px, ${origin[1] + position.y - position.height / 2}px, 0)`;
     }
   };

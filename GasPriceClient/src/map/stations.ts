@@ -83,13 +83,8 @@ export function stationMarkers(view: Viewport | null): StationMarker[] {
     }
     mapClusters.set(zoom, groups);
   }
-  return groups.flatMap(group => {
-    if (!group.members) return withinBounds(group, view.bounds) ? [group] : [];
-    const visible = group.members.filter(station => withinBounds(station, view.bounds));
-    if (visible.length === group.count) return [group];
-    // Use the first visible member when the original cluster anchor is offscreen.
-    return visible.length ? [{ ...visible[0], id: group.id, count: visible.length, members: visible }] : [];
-  });
+  // Keep the anchor and membership fixed while panning, then cull the whole pin.
+  return groups.filter(group => withinBounds(group, view.bounds));
 }
 
 export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {

@@ -80,7 +80,7 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
     {cards.map(card => {
       const { station, interactive } = card;
       const position = positions.get(station.id);
-      if (!position) return null;
+      if (!position?.visible) return null;
       const { x, y, width, height } = position;
       const selected = isSelectedStation(station, selection);
       const style = [styles.card, selected && styles.selectedCard];
