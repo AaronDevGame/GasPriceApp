@@ -5,6 +5,9 @@
 ### Changed
 - Show circular company logos on individual and grouped fuel map pins.
 
+### Fixed
+- Show a bottom shadow beneath the header and Fuel area on mobile and web, including before the Fuel area pins.
+
 ### Removed
 - Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
 
