@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Added
 - Show company logos beside station names on map cards and in station details.
 - Add “AI-powered fuel price intelligence” and a static sparkle below the GasUp wordmark.
@@ -20,6 +22,7 @@
 - Use a charcoal fuel map with orange highlights for selected areas, station price cards, and station details. Prioritize priced and selected stations when cards compete for space.
 
 ### Fixed
+- Match the pinned fuel area shadow to the header.
 - Keep mobile web content in place during pull-to-refresh and show the pull arrow, release arrow, and spinner in a floating badge.
 - Size station cards to fit their names and price ranges without overflowing.
 - Keep the news ticker label width consistent as headlines rotate.
