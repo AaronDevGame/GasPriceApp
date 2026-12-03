@@ -1226,6 +1226,11 @@ const lookup = stationPriceLookup([
 assert.deepEqual(Array.from(lookup('FlyingV Anabu').rows, row => [row.label, row.price]),
   [['Gasoline 91', '61.00–65.00'], ['Gasoline 95', '62.00–65.60'], ['Diesel', '81.49–81.50']]);
 assert.deepEqual(Array.from(lookup('Petron').rows, row => row.price), ['—', '—', '83.00']);
+const { fuelNozzles } = stationHarness.load('../fuel/nozzles');
+assert.deepEqual(Array.from(lookup('FlyingV Anabu').rows, row => fuelNozzles[row.fuel]),
+  ['@/assets/images/fuel-nozzles/gasoline-green.png', '@/assets/images/fuel-nozzles/gasoline-red.png',
+    '@/assets/images/fuel-nozzles/diesel-yellow.png']);
+assert.equal(lookup('Petron').rows[1].fuel, 'gasoline95', 'The RON 95 icon stays red even when the price is missing');
 assert.equal(lookup('Petron Gasul'), undefined);
 assert.equal(lookup('Petronized Fuel'), undefined);
 assert.equal(lookup('Flying V and Petron'), undefined);

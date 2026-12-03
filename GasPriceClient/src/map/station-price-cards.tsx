@@ -19,13 +19,13 @@ import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
 
-function PriceRows({ rows, icons = false, highlighted = false }: { rows: StationPriceRows; icons?: boolean; highlighted?: boolean }) {
+function PriceRows({ rows }: { rows: StationPriceRows }) {
   return rows.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
     <View style={styles.fuelLabel}>
-      {icons && <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain" accessible={false} />}
+      <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain" accessible={false} />
       <Text maxFontSizeMultiplier={1.1} style={styles.grade}>{label}</Text>
     </View>
-    <Text maxFontSizeMultiplier={1.1} style={[styles.amount, highlighted && styles.highlightedAmount]}>{price}</Text>
+    <Text maxFontSizeMultiplier={1.1} style={[styles.amount, styles.detailsAmount]}>{price}</Text>
   </View>);
 }
 
@@ -136,8 +136,8 @@ export function StationPriceDetails({ station, source, priceFor, lookup, directi
         return <View key={member.id} style={styles.detailsStation}>
           {station.count > 1 && <StationHeading station={member} />}
           {company && memberSource ? <>
-            <Text style={styles.grade}>{memberSource.label} · {company.name} · ₱/L</Text>
-            <PriceRows rows={company.rows} icons highlighted />
+            <Text style={styles.grade}>{memberSource.label} · ₱/L</Text>
+            <PriceRows rows={company.rows} />
           </> : <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel={`Get directions to ${member.name}`}
             accessibilityState={{ disabled: trip?.loading }} disabled={trip?.loading}
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   nozzle: { width: 13, height: 13 },
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },
   amount: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  highlightedAmount: { color: FuelAccent },
+  detailsAmount: { color: '#FFFFFF' },
   details: { position: 'absolute', bottom: 28, left: 12, right: 12, maxWidth: 290, zIndex: 15,
     backgroundColor: Colors.dark.background, borderColor: FuelAccent, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,

@@ -101,6 +101,8 @@ export function stationCardContentKey(card: StationCard) {
   return JSON.stringify([card.names, card.status, card.rows, card.interactive]);
 }
 
+const stationPriceNozzles = { 'RON 91': 'gasoline', 'RON 95': 'gasoline95', DIESEL: 'diesel' } as const;
+
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {
   const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();
   for (const price of prices) {
@@ -136,7 +138,7 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
     if (!company) return undefined;
     return { name: company.name, rows: companyFuelGrades.map(grade => {
       const range = company.grades.get(grade.value);
-      return { label: grade.label, fuel: grade.value === 'DIESEL' ? 'diesel' as const : 'gasoline' as const, price: range ? companyPriceLabel(range) : '—', range };
+      return { label: grade.label, fuel: stationPriceNozzles[grade.value], price: range ? companyPriceLabel(range) : '—', range };
     }) };
   };
   const matchesByName = new Map<string, ReturnType<typeof match>>();
