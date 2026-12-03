@@ -51,8 +51,8 @@ export function LocationSearchShimmer({ active }: { active: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  field: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 4 },
-  column: { gap: 5 },
-  dot: { width: 3, height: 3, borderRadius: 1.5 },
+  field: { width: '72%', maxWidth: 320, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  column: { gap: 9 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
   still: { opacity: 0.48 },
 });
