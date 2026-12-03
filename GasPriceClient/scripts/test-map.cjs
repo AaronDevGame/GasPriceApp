@@ -1211,22 +1211,29 @@ assert.equal(pricedPreview.status, undefined, 'The price source remains in detai
 const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
 assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
 assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
-assert.equal(namedGroup.status, 'Gas');
-assert.deepEqual(Array.from(namedGroup.pricesByMember), ['—', '₱61.00'], 'A pair compares the same fuel grade and marks a missing price');
+assert.equal(namedGroup.status, undefined);
+const pairPrices = card => Array.from(card.pair.prices, row => Array.from(row));
+assert.deepEqual(pairPrices(namedGroup), [['—', '—'], ['₱61.00', '₱81.49']],
+  'A pair compares both fuel grades and marks missing prices');
 const petron = { ...namedStation, id: 'petron', name: 'Petron' };
 const globalOil = { ...pricedStation, id: 'global-oil', name: 'Global Oil' };
 const comparisonPair = { ...petron, count: 2, members: [petron, globalOil] };
 const imusPrices = { cityId: 'imus', label: 'DOE city range', prices: [
   { oilCompany: 'Petron', fuelGrade: 'RON 91', minPricePerLiter: 65, maxPricePerLiter: 70 },
+  { oilCompany: 'Petron', fuelGrade: 'DIESEL', minPricePerLiter: 68, maxPricePerLiter: 72 },
   { oilCompany: 'Global Oil', fuelGrade: 'RON 91', minPricePerLiter: 66, maxPricePerLiter: 71 },
 ] };
 const bacoorPrices = { cityId: 'bacoor', label: 'City estimate', prices: [
   { oilCompany: 'Global Oil', fuelGrade: 'RON 91', minPricePerLiter: 62, maxPricePerLiter: 68 },
 ] };
 const comparisonPricing = { ...pricing, priceFor: member => member === petron ? imusPrices : bacoorPrices };
-assert.deepEqual(Array.from(stationCard(comparisonPair, comparisonPricing).pricesByMember), ['₱65.00', '₱62.00'],
-  'A two-station card uses each station’s own city and brand');
-assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View station prices');
+assert.deepEqual(pairPrices(stationCard(comparisonPair, comparisonPricing)), [['₱65.00', '₱68.00'], ['₱62.00', '—']],
+  'Both columns use each station’s own city and brand');
+const compactPair = stationCard(comparisonPair, comparisonPricing, true);
+assert.equal(compactPair.pair.heading, 'Gas prices');
+assert.equal(compactPair.status, 'View all fuel prices');
+assert.deepEqual(pairPrices(compactPair), [['₱65.00'], ['₱62.00']]);
+assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
 
 const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
 const { stationPinOpensDetails } = stationHarness.load('station-prices');
@@ -1386,15 +1393,27 @@ draw(frame, [], undefined);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 draw(frame, [comparisonPair], comparisonPricing);
 const pairElement = rootElement.children[0];
-assert.equal(pairElement.children[0].textContent, 'Gas');
-assert.equal(pairElement.children[0].style.color, mapLabelFuelColors.gasoline);
-assert.deepEqual(pairElement.children.slice(1).map(row => row.children[1].textContent), ['₱65.00', '₱62.00']);
+const pairHeadings = pairElement.children[0].children.slice(1);
+assert.deepEqual(pairHeadings.map(heading => [heading.textContent, heading.style.color]),
+  [['Gas', mapLabelFuelColors.gasoline], ['Diesel', mapLabelFuelColors.diesel]]);
+const renderedPairPrices = element => element.children.slice(1, 3).map(row => row.children.slice(1).map(cell => cell.textContent));
+assert.deepEqual(renderedPairPrices(pairElement), [['₱65.00', '₱68.00'], ['₱62.00', '—']]);
 draw(frame, [comparisonPair], { ...comparisonPricing, priceFor: member => comparisonPricing.priceFor(member) });
 assert.equal(rootElement.children[0], pairElement, 'An unchanged preview keeps its mounted card as pricing resolves');
 draw(frame, [comparisonPair], { ...comparisonPricing, priceFor: member => member === petron ? imusPrices : undefined });
 const updatedPair = rootElement.children[0];
-assert.deepEqual(updatedPair.children.slice(1).map(row => row.children[1].textContent), ['₱65.00', '—'],
+assert.deepEqual(renderedPairPrices(updatedPair), [['₱65.00', '₱68.00'], ['—', '—']],
   'The existing pair reflects price availability changes');
+draw({ ...frame, viewport: { ...frame.viewport, width: 225 } }, [comparisonPair], { ...comparisonPricing, open: webPricing.open });
+const compactPairElement = rootElement.children[0];
+assert.equal(compactPairElement.children[0].textContent, 'Gas prices');
+assert.deepEqual(renderedPairPrices(compactPairElement), [['₱65.00'], ['₱62.00']]);
+assert.equal(compactPairElement.children.at(-1).textContent, 'View all fuel prices');
+compactPairElement.click();
+assert.equal(opened, comparisonPair, 'The tap label still opens the pair’s full prices');
+draw(frame, [comparisonPair], comparisonPricing);
+assert.deepEqual(renderedPairPrices(rootElement.children[0]), [['₱65.00', '₱68.00'], ['₱62.00', '—']],
+  'Widening the map restores Diesel');
 draw(frame, [], undefined);
 
 

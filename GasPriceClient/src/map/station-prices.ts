@@ -64,32 +64,38 @@ function previewPrice(member: Station, pricing: StationPricing, grade: string) {
   return range ? `₱${range.minPricePerLiter.toFixed(2)}` : undefined;
 }
 
-export function stationCard(station: StationMarker, pricing: StationPricing) {
+const previewFuels = [
+  { label: 'Gas', grade: 'RON 91', fuel: 'gasoline' },
+  { label: 'Diesel', grade: 'DIESEL', fuel: 'diesel' },
+] as const;
+
+export const stationPairMinWidth = 220;
+
+export function stationCard(station: StationMarker, pricing: StationPricing, compactPair = false) {
   const members = station.members ?? [station];
   const names = members.map(member => member.name);
   if (station.count === 2) {
-    const pricesByMember = members.map(member => previewPrice(member, pricing, 'RON 91') ?? '—');
-    return { station, names, pricesByMember, interactive: true, status: 'Gas',
-      hasPreviewPrices: pricesByMember.some(price => price !== '—') };
+    const columns = compactPair ? previewFuels.slice(0, 1) : previewFuels;
+    const prices = members.map(member => columns.map(({ grade }) => previewPrice(member, pricing, grade) ?? '—'));
+    const pair = { columns, prices, heading: compactPair ? 'Gas prices' : undefined };
+    return { station, names, pair, interactive: true, status: compactPair ? 'View all fuel prices' : undefined,
+      hasPreviewPrices: prices.some(row => row.some(price => price !== '—')) };
   }
 
-  const rows = station.count === 1 ? ([
-    { label: 'Gas', grade: 'RON 91', fuel: 'gasoline' },
-    { label: 'Diesel', grade: 'DIESEL', fuel: 'diesel' },
-  ] as const).flatMap(({ label, grade, fuel }) => {
+  const rows = station.count === 1 ? previewFuels.flatMap(({ label, grade, fuel }) => {
     const price = previewPrice(station, pricing, grade);
     return price ? [{ label, price, fuel }] : [];
   }) : [];
   const hasPreviewPrices = rows.length > 0;
   const interactive = station.count > 1 || hasPreviewPrices || hasStationPrices(station, pricing);
-  const status = hasPreviewPrices ? undefined : interactive ? 'View station prices' : stationPricesUnavailable;
+  const status = hasPreviewPrices ? undefined : interactive ? 'View prices' : stationPricesUnavailable;
   return { station, names, rows, interactive, status, hasPreviewPrices };
 }
 
 export type StationCard = ReturnType<typeof stationCard>;
 
 export function stationCardContentKey(card: StationCard) {
-  return JSON.stringify([card.names, card.status, card.rows, card.pricesByMember, card.interactive]);
+  return JSON.stringify([card.names, card.status, card.rows, card.pair, card.interactive]);
 }
 
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {

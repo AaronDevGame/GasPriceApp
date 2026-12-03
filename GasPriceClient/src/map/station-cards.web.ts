@@ -5,7 +5,7 @@ import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/sta
 import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
-import { stationCard, stationCardContentKey, stationHasCard, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationCardContentKey, stationHasCard, stationPairMinWidth, type StationCard, type StationPricing } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 import classes from './map-renderer.module.css';
@@ -27,14 +27,24 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     element.addEventListener('click', () => open(card.station));
     google.maps.OverlayView.preventMapHitsFrom(element);
   }
-  const status = card.status && document.createElement('span');
-  if (status) {
-    status.className = classes.stationStatus;
-    status.textContent = card.status ?? '';
-    if (card.pricesByMember) {
-      status.style.color = mapLabelFuelColors.gasoline;
-      element.appendChild(status);
+  const { pair } = card;
+  if (pair?.heading) {
+    element.classList.toggle(classes.stationPairCompact, true);
+    const title = document.createElement('span');
+    title.textContent = pair.heading;
+    title.style.color = mapLabelFuelColors.gasoline;
+    element.appendChild(title);
+  } else if (pair) {
+    const headings = document.createElement('span');
+    headings.className = classes.stationPairRow;
+    headings.appendChild(document.createElement('span'));
+    for (const { label, fuel } of pair.columns) {
+      const title = document.createElement('span');
+      title.textContent = label;
+      title.style.color = mapLabelFuelColors[fuel];
+      headings.appendChild(title);
     }
+    element.appendChild(headings);
   }
   const members = card.station.members ?? [card.station];
   for (const [index, { id, name }] of members.entries()) {
@@ -60,18 +70,26 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     label.className = classes.stationName;
     label.textContent = name;
     heading.appendChild(label);
-    if (card.pricesByMember) {
+    if (pair) {
       const row = document.createElement('span');
       row.className = classes.stationPairRow;
-      const value = document.createElement('strong');
-      value.textContent = card.pricesByMember[index];
-      row.append(heading, value);
+      row.appendChild(heading);
+      for (const price of pair.prices[index]) {
+        const value = document.createElement('strong');
+        value.textContent = price;
+        row.appendChild(value);
+      }
       element.appendChild(row);
     } else {
       element.appendChild(heading);
     }
   }
-  if (status && !card.pricesByMember) element.appendChild(status);
+  if (card.status) {
+    const status = document.createElement('span');
+    status.className = classes.stationStatus;
+    status.textContent = card.status;
+    element.appendChild(status);
+  }
   for (const { label, price, fuel } of card.rows ?? []) {
     const row = document.createElement('span');
     row.className = classes.stationPriceRow;
@@ -89,6 +107,7 @@ function createCard(card: StationCard, open: StationPricing['open']) {
 export function createStationCards() {
   const entries = new Map<string, { card: StationCard; contentKey: string; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
   let data: StationPricing | undefined;
+  let compactPair: boolean | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition }: StationCardFrame,
     stations: readonly StationMarker[], pricing: StationPricing | undefined) => {
@@ -99,15 +118,19 @@ export function createStationCards() {
       positions = undefined;
       return false;
     }
-    const pricingChanged = data?.source !== pricing.source || data?.lookup !== pricing.lookup || data?.priceFor !== pricing.priceFor;
+    const maxWidth = Math.max(0, viewport.width - 2 * cityCardInset);
+    const nextCompactPair = maxWidth < stationPairMinWidth;
+    const contentChanged = data?.source !== pricing.source || data?.lookup !== pricing.lookup ||
+      data?.priceFor !== pricing.priceFor || compactPair !== nextCompactPair;
     data = pricing;
+    compactPair = nextCompactPair;
     const remaining = new Set(entries.keys());
     for (const station of stations) {
       if (!stationHasCard(station)) continue;
       remaining.delete(station.id);
       const previous = entries.get(station.id);
-      if (previous?.card.station === station && !pricingChanged) continue;
-      const card = stationCard(station, pricing);
+      if (previous?.card.station === station && !contentChanged) continue;
+      const card = stationCard(station, pricing, compactPair);
       const contentKey = stationCardContentKey(card);
       if (previous?.card.station === station && previous.contentKey === contentKey) continue;
       previous?.element.remove();
@@ -122,7 +145,7 @@ export function createStationCards() {
     const pending = [...entries.values()].filter(entry => entry.measured?.mapWidth !== viewport.width);
     for (const { element } of pending) {
       element.hidden = false;
-      element.style.maxWidth = `${Math.max(0, viewport.width - 2 * cityCardInset)}px`;
+      element.style.maxWidth = `${maxWidth}px`;
     }
     for (const entry of pending) {
       const { width, height } = entry.element.getBoundingClientRect();
