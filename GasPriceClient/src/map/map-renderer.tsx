@@ -267,7 +267,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             style={[styles.stationFanPin, { left: x, top: y, transform: [{ rotate: `${angle}deg` }] }]}>
             <Image source={stationPinImage(1, highlighted)} style={stationPinSize} />
             <View style={styles.stationLogoBackground}>
-              <StationLogo {...brand} size={stationPinLogo.size} />
+              <StationLogo {...brand} size={stationPinLogo.size} circular />
             </View>
           </View>)}
           <View style={[styles.stationBadge, highlighted && styles.stationBadgeSelected,

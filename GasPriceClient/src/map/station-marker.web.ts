@@ -40,12 +40,13 @@ export function renderStationPin(button: HTMLButtonElement, station: StationMark
       const { size, background: diameter } = stationPinLogo;
       background.style.cssText = `position:absolute;display:grid;place-items:center;left:${stationPinLabel.x - diameter / 2}px;top:${stationPinLabel.y - diameter / 2}px;width:${diameter}px;height:${diameter}px;border-radius:50%;background:white`;
       const mark = document.createElement('span');
-      mark.style.cssText = `position:relative;display:block;overflow:hidden;width:${size}px;height:${size}px`;
+      mark.className = classes.stationLogo;
+      mark.style.width = `${size}px`;
+      mark.style.height = `${size}px`;
       const logo = document.createElement('img');
       logo.src = Asset.fromModule(stationLogoAssets[brand.logo]).uri;
       logo.alt = '';
       logo.draggable = false;
-      logo.style.cssText = `position:absolute;width:${size}px;height:${size}px;left:0;top:0;object-fit:contain`;
       if (brand.logo === 'cleanfuel' || brand.logo === 'ecooil') {
         const crop = stationLogoCrops[brand.logo];
         logo.style.width = `${crop.width * size / 44}px`;

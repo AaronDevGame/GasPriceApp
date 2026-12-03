@@ -5,8 +5,13 @@ import { stationBrand, stationLogoAssets, stationLogoCrops } from '@/fuel/statio
 
 export { stationBrand } from '@/fuel/station-brands';
 
-export function StationLogo({ name, logo, size = 44 }: { name: string; logo: ReturnType<typeof stationBrand>['logo']; size?: number }) {
-  const dimensions = { width: size, height: size };
+export function StationLogo({ name, logo, size = 44, circular = false }: {
+  name: string;
+  logo: ReturnType<typeof stationBrand>['logo'];
+  size?: number;
+  circular?: boolean;
+}) {
+  const dimensions = { width: size, height: size, ...(circular && { borderRadius: size / 2 }) };
   const scale = size / 44;
   if (logo === 'caltex') return <Image source={stationLogoAssets[logo]} style={dimensions} resizeMode="contain" accessibilityLabel="Caltex logo" />;
   if (logo === 'cleanfuel' || logo === 'ecooil') {
