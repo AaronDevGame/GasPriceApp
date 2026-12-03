@@ -97,6 +97,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
+    if (spec === './location-search-shimmer') return { LocationSearchShimmer: 'LocationSearchShimmer' };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
     if (spec === './nearby-fuel-comparison') return { __esModule: true, default: 'NearbyFuelComparison' };

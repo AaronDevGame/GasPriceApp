@@ -15,6 +15,7 @@ import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './drivi
 import MapRenderer from './map-renderer';
 import NearbyFuelComparison from './nearby-fuel-comparison';
 import { LocationPulse } from './location-pulse';
+import { LocationSearchShimmer } from './location-search-shimmer';
 import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
@@ -282,6 +283,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   useImperativeHandle(ref, () => ({ refresh, clearSelection, focusStation }),
     [refresh, clearSelection, focusStation]);
   const waitingForLocation = initialLocationPending && !canLocate && !target;
+  const findingArea = waitingForLocation && authenticated;
   const defaultCityId = !waitingForLocation && !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
   const showLocationControl = !!snapshot.index && !waitingForLocation;
   const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
@@ -463,7 +465,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
-        <View style={styles.initial}><ActivityIndicator /><ThemedText>{waitingForLocation && authenticated ? 'Finding your area…' : 'Loading Philippine map…'}</ThemedText></View>}
+        <View style={styles.initial} accessibilityLiveRegion="polite">
+          {findingArea ? <LocationSearchShimmer active={mapActive} /> : <ActivityIndicator />}
+          <ThemedText>{findingArea ? 'Finding your area…' : 'Loading Philippine map…'}</ThemedText>
+        </View>}
       {showLocationControl && <View style={styles.locationControls}
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
