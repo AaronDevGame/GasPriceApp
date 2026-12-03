@@ -11,7 +11,7 @@
 - Show company logos on Weekly Changes cards across the current estimate and historical DOE notices.
 
 ### Changed
-- Fan out distinct company logos on grouped fuel map pins and show the total station count. Groups with more than four stations show up to three logos.
+- Fan out up to three distinct company logos on grouped fuel map pins and show the total station count.
 - Replace the location button with search while the picker is open. Browse all map cities and municipalities, with the current location first, or search by city or province.
 - Show the location picker only on Fuel Prices and remember the selected city when switching tabs.
 - Place the Beta badge beside the GasUp wordmark and give it a richer gradient and a soft, periodic shine.
