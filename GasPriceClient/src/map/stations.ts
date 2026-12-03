@@ -69,9 +69,20 @@ export function cityStations(boundary: Feature, cityBounds: Bounds) {
   return cityPins(boundary, cityBounds).pins.map(({ station }) => station);
 }
 
-export function stationMarkers(view: Viewport | null): StationMarker[] {
+export function stationMarkers(view: Viewport | null, padding = 0): StationMarker[] {
   if (!view) return [];
-  if (view.zoom >= MAX_ZOOM) return stationPins.filter(station => withinBounds(station, view.bounds));
+  let bounds = view.bounds;
+  if (padding && view.width > 0 && view.height > 0) {
+    const [west, south, east, north] = bounds;
+    const longitudePadding = (east - west) * padding / view.width;
+    const northY = world([west, north])[1];
+    const southY = world([east, south])[1];
+    const latitudePadding = (southY - northY) * padding / view.height;
+    const latitudeAt = (y: number) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+    bounds = [west - longitudePadding, latitudeAt(southY + latitudePadding),
+      east + longitudePadding, latitudeAt(northY - latitudePadding)];
+  }
+  if (view.zoom >= MAX_ZOOM) return stationPins.filter(station => withinBounds(station, bounds));
 
   const zoom = Math.floor(view.zoom * 2) / 2;
   let groups = mapClusters.get(zoom);
@@ -84,7 +95,7 @@ export function stationMarkers(view: Viewport | null): StationMarker[] {
     mapClusters.set(zoom, groups);
   }
   // Keep the anchor and membership fixed while panning, then cull the whole pin.
-  return groups.filter(group => withinBounds(group, view.bounds));
+  return groups.filter(group => withinBounds(group, bounds));
 }
 
 export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {

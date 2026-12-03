@@ -1,8 +1,8 @@
 import { stationMapBrand, type stationLogoAssets } from '@/fuel/station-brands';
 
 import type { LabelRectangle } from './labels';
-import type { StationMarker } from './stations';
-import type { Point } from './types';
+import { stationMarkers, type StationMarker } from './stations';
+import type { Point, Viewport } from './types';
 
 const singlePin: number = require('./data/station-pin-single.svg');
 const pairPin: number = require('./data/station-pin-pair.svg');
@@ -62,6 +62,20 @@ export function stationPinImage(count: number, selected = false) {
 
 export function stationPinRectangle([x, y]: Point, { width, height, anchor }: PinLayout): LabelRectangle {
   return { x: x - anchor.x + width / 2, y: y - anchor.y + height / 2, width, height };
+}
+
+export function stationOverlayCandidates(view: Viewport) {
+  // Include anchors just outside the map so their cards and pins can clip naturally.
+  return stationMarkers(view, Math.max(view.width, view.height) + Math.max(...fanBounds.map(bounds => bounds.width)));
+}
+
+export function stationOverlayVisibility(rectangle: LabelRectangle, viewport: Pick<Viewport, 'width' | 'height'>) {
+  const left = rectangle.x - rectangle.width / 2;
+  const top = rectangle.y - rectangle.height / 2;
+  const right = left + rectangle.width;
+  const bottom = top + rectangle.height;
+  if (right <= 0 || bottom <= 0 || left >= viewport.width || top >= viewport.height) return 'outside';
+  return left >= 0 && top >= 0 && right <= viewport.width && bottom <= viewport.height ? 'inside' : 'partial';
 }
 
 export function stationPinOverlaps(point: Point, layout: PinLayout, cards: readonly LabelRectangle[]) {

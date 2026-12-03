@@ -47,9 +47,9 @@ function StationCardContents({ card, selected = false }: { card: StationCard; se
   </>;
 }
 
-export function StationPriceCards({ viewport, stations, cardStations, userPoint, locationControlWidth, hasZoomControl, pricing }: {
+export function StationPriceCards({ viewport, stations, cardStations, userPoint, pricing }: {
   viewport: Viewport; stations: readonly StationMarker[]; cardStations: readonly StationMarker[]; userPoint?: Point | null;
-  locationControlWidth: number; hasZoomControl: boolean; pricing: StationPricing;
+  pricing: StationPricing;
 }) {
   const { open, selection } = pricing;
   const cards = useMemo(() => cardStations.map(station => stationCard(station, pricing)), [cardStations, pricing]);
@@ -64,7 +64,7 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
     return [];
   });
   const positions = placeStationCards(cards, stations, viewport, sizes, point => project(point, viewport),
-    userPoint && project(userPoint, viewport), locationControlWidth, hasZoomControl, undefined, selection);
+    userPoint && project(userPoint, viewport), undefined, selection);
 
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     {!!pending.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

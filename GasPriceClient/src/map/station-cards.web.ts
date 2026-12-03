@@ -15,7 +15,6 @@ export type StationCardFrame = {
   projectPoint(point: Point): Point | null;
   origin: Point;
   userPosition?: Point | null;
-  zoomControl: boolean;
 };
 
 function createCard(card: StationCard, open: StationPricing['open']) {
@@ -73,15 +72,15 @@ export function createStationCards() {
   const entries = new Map<string, { card: StationCard; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
-  return ({ root, viewport, projectPoint, origin, userPosition, zoomControl }: StationCardFrame,
-    stations: readonly StationMarker[], pricing: StationPricing | undefined, locationControlWidth: number) => {
+  return ({ root, viewport, projectPoint, origin, userPosition }: StationCardFrame,
+    stations: readonly StationMarker[], pricing: StationPricing | undefined) => {
     if (!pricing || data?.source?.label !== pricing.source?.label || data?.lookup !== pricing.lookup) {
       for (const { element } of entries.values()) element.remove();
       entries.clear();
       if (!pricing) {
         data = undefined;
         positions = undefined;
-        return;
+        return false;
       }
     }
     data = pricing;
@@ -115,7 +114,8 @@ export function createStationCards() {
       if (measured) sizes.set(id, measured);
     }
     positions = placeStationCards([...entries.values()].map(({ card }) => card), stations, viewport, sizes, projectPoint,
-      userPosition, locationControlWidth, zoomControl, positions, pricing.selection);
+      userPosition, positions, pricing.selection);
+    let visible = false;
     for (const [id, { card, element }] of entries) {
       const position = positions.get(id);
       element.hidden = !position?.visible;
@@ -123,7 +123,9 @@ export function createStationCards() {
       element.classList.toggle(classes.stationCardSelected, selected);
       if (element instanceof HTMLButtonElement) element.setAttribute('aria-pressed', String(selected));
       if (!position?.visible) continue;
+      visible = true;
       element.style.transform = `translate3d(${origin[0] + position.x - position.width / 2}px, ${origin[1] + position.y - position.height / 2}px, 0)`;
     }
+    return visible;
   };
 }

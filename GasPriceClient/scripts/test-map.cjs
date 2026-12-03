@@ -1206,7 +1206,7 @@ assert.equal(stationCard(pricedStation, pricing).names[0], 'Flying V Anabu', 'Us
 const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
 assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
 assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
-const { stationPinLayout, stationPinOverlaps } = stationHarness.load('station-pin');
+const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
 const { stationPinOpensDetails } = stationHarness.load('station-prices');
 const group = (...names) => ({
   ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
@@ -1264,8 +1264,8 @@ const draw = webCards.createStationCards();
 let opened;
 const webPricing = { ...pricing, open: station => { opened = station; } };
 const frame = { root: rootElement, viewport: { width: 600, height: 420 }, origin: [0, 0],
-  projectPoint: point => point, zoomControl: false };
-draw(frame, [namedStation, pricedStation], webPricing, 0);
+  projectPoint: point => point };
+draw(frame, [namedStation, pricedStation], webPricing);
 const [unpricedElement, pricedElement] = rootElement.children;
 assert.equal(unpricedElement.tag, 'div');
 assert.equal(unpricedElement.click, undefined);
@@ -1282,7 +1282,7 @@ assert.equal(pricedElement.style.transform, 'translate3d(272px, 208px, 0)', 'Pos
 assert.equal(pricedElement.style.width, undefined, 'Leave the price card width free to fit the price ranges');
 assert.equal(pricedElement.style.height, undefined, 'Leave the price card height free to grow');
 assert.equal(unpricedElement.style.transform, 'translate3d(58px, 208px, 0)', 'The card corner sits close to the pin tip');
-draw({ ...frame, projectPoint: ([x, y]) => [x + 7, y + 3] }, [namedStation, pricedStation], webPricing, 0);
+draw({ ...frame, projectPoint: ([x, y]) => [x + 7, y + 3] }, [namedStation, pricedStation], webPricing);
 assert.equal(rootElement.children[0], unpricedElement, 'Dragging moves the mounted name card');
 assert.equal(rootElement.children[1], pricedElement, 'Dragging moves the mounted price card');
 assert.equal(pricedElement.measureCount, 1, 'Panning reuses the measured size');
@@ -1290,19 +1290,27 @@ assert.equal(unpricedElement.style.transform, 'translate3d(65px, 211px, 0)');
 assert.equal(unpricedElement.children.length, 2, 'Station cards render without a tail');
 const panPriceCard = (dx, dy) => draw({
   ...frame, projectPoint: ([x, y]) => [x + dx, y + dy],
-}, [namedStation, pricedStation], webPricing, 0);
+}, [namedStation, pricedStation], webPricing);
 panPriceCard(-354, 0);
 assert.equal(pricedElement.hidden, false, 'The card can be partially visible at the left edge');
 assert.equal(pricedElement.style.transform, 'translate3d(-82px, 208px, 0)', 'Clipping does not push the card inward');
 panPriceCard(175, 0);
 assert.equal(pricedElement.hidden, false, 'The card can be partially visible at the right edge');
 assert.equal(pricedElement.style.transform, 'translate3d(447px, 208px, 0)', 'The card keeps its pin-relative offset');
+panPriceCard(-425, 0);
+assert.equal(pricedElement.hidden, false, 'A card remains visible after its pin anchor leaves the left edge');
+panPriceCard(-430, 0);
+assert.equal(pricedElement.hidden, true, 'The card hides when its trailing edge leaves the map');
+panPriceCard(190, 0);
+assert.equal(pricedElement.hidden, false, 'The card can remain visible after its pin anchor leaves the right edge');
+panPriceCard(0, -207);
+assert.equal(pricedElement.hidden, false, 'A card stays visible below an anchor beyond the top edge');
 panPriceCard(0, 110);
-assert.equal(pricedElement.hidden, true, 'A card reaching the attribution area stays on the same side of the pin');
-panPriceCard(0, 205);
-assert.equal(pricedElement.hidden, true, 'A card leaving the bottom does not flip above its pin');
-panPriceCard(0, 210);
-assert.equal(pricedElement.hidden, true, 'The card stays hidden on subsequent pan frames');
+assert.equal(pricedElement.hidden, false, 'Attribution does not hide the entire card');
+panPriceCard(0, 211);
+assert.equal(pricedElement.hidden, false, 'The last visible pixel at the bottom is retained');
+panPriceCard(0, 212);
+assert.equal(pricedElement.hidden, true, 'A card hides after fully crossing the bottom edge');
 panPriceCard(0, 0);
 assert.equal(pricedElement.style.transform, 'translate3d(272px, 208px, 0)', 'Panning back restores the same card position');
 
@@ -1325,27 +1333,27 @@ assert.equal(stationMapBrand('Fusion'), undefined, 'Keep Fusion and Fuzion separ
 assert.deepEqual(fanBrands({ ...namedStation, name: 'Gasso Laurel' }), ['gasso'], 'Standalone pins show the brand too');
 assert.deepEqual(fanBrands({ ...namedStation, id: 'group:traffic_a/13704802', name: 'Fuel Express' }), ['fuelexpress']);
 
-draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } }, 0);
+draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } });
 assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
 assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
 assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
-draw(frame, [namedStation, pricedStation], webPricing, 0);
+draw(frame, [namedStation, pricedStation], webPricing);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
-draw({ ...frame, viewport: { ...frame.viewport, width: 580 } }, [namedStation, pricedStation], webPricing, 0);
+draw({ ...frame, viewport: { ...frame.viewport, width: 580 } }, [namedStation, pricedStation], webPricing);
 assert.equal(pricedElement.measureCount, 2, 'A map resize remeasures the card');
 assert.equal(pricedElement.style.maxWidth, '564px');
-draw(frame, [], undefined, 0);
+draw(frame, [], undefined);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 
-const crowdedFrame = { ...frame, viewport: { width: 230, height: 280 },
-  projectPoint: ([x]) => [x === namedStation.lng ? 95 : 140, 130] };
-draw(crowdedFrame, [namedStation, pricedStation], webPricing, 0);
+const crowdedFrame = { ...frame, projectPoint: ([x]) => [x === namedStation.lng ? 300 : 310, 200] };
+draw(crowdedFrame, [namedStation, pricedStation], webPricing);
 const [crowdedName, crowdedPrice] = rootElement.children;
-assert.equal(crowdedName.hidden, true, 'A name-only card yields space to a priced card');
-assert.equal(crowdedPrice.hidden, false);
-draw(crowdedFrame, [namedStation, pricedStation], { ...webPricing, selection: namedStation }, 0);
-assert.equal(crowdedName.hidden, false, 'The selected station takes priority even without prices');
-assert.equal(crowdedPrice.hidden, true);
+assert.equal(crowdedPrice.style.transform, 'translate3d(162px, 208px, 0)', 'The priced card gets first choice in the interior');
+assert.notEqual(crowdedName.style.transform, 'translate3d(178px, 208px, 0)', 'A name-only card avoids the priced card');
+draw(frame, [], undefined);
+draw(crowdedFrame, [namedStation, pricedStation], { ...webPricing, selection: namedStation });
+assert.equal(rootElement.children[0].style.transform, 'translate3d(178px, 208px, 0)', 'A selected card gets first choice');
+assert.notEqual(rootElement.children[1].style.transform, 'translate3d(162px, 208px, 0)', 'A priced card avoids the selected card');
 const anchoredMarkers = cityMarkers.filter(marker => marker.id === `group:${marker.members?.[0]?.id}`);
 for (const [i, marker] of anchoredMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
@@ -1368,6 +1376,21 @@ const memberView = { ...edgeView, bounds: [offAnchor.lng - 0.000001, offAnchor.l
   offAnchor.lng + 0.000001, offAnchor.lat + 0.000001] };
 assert(!stationMarkers(memberView).some(marker => marker.id === cluster.id),
   'The cluster leaves the map with its anchor instead of jumping to a member');
+const shiftedView = { ...stationView, bounds: [lng + 0.000001, stationView.bounds[1], stationView.bounds[2], stationView.bounds[3]] };
+assert(!stationMarkers(shiftedView).includes(cluster));
+assert(stationOverlayCandidates(shiftedView).includes(cluster), 'Keep the offscreen anchor as a candidate without re-anchoring');
+const layout = stationPinLayout(cluster);
+const pinViewport = { width: 600, height: 420 };
+for (const [partlyVisible, fullyOutside] of [
+  [[layout.anchor.x - layout.width + 1, 200], [layout.anchor.x - layout.width, 200]],
+  [[pinViewport.width + layout.anchor.x - 1, 200], [pinViewport.width + layout.anchor.x, 200]],
+  [[300, layout.anchor.y - layout.height + 1], [300, layout.anchor.y - layout.height]],
+  [[300, pinViewport.height + layout.anchor.y - 1], [300, pinViewport.height + layout.anchor.y]],
+]) {
+  assert.equal(stationOverlayVisibility(stationPinRectangle(partlyVisible, layout), pinViewport), 'partial');
+  assert.equal(stationOverlayVisibility(stationPinRectangle(fullyOutside, layout), pinViewport), 'outside');
+}
+
 console.log('PASS station markers cross city boundaries, stay spaced, and follow the map viewport');
 
 (async () => {

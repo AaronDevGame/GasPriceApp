@@ -11,6 +11,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Keep partially visible station pins and fuel cards on the map until their last pixels leave the viewport.
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.
 - Show a bottom shadow beneath the header and give the Fuel area card a more visible shadow above the map on mobile and web, including before the card pins.
 

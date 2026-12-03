@@ -5,11 +5,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
-import { stationPinLayout, stationPinOverlaps } from './station-pin';
+import { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
 import { createStationPin, renderStationPin } from './station-marker.web';
-import { isSelectedStation, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
+import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
-import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
+import { stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
@@ -241,7 +241,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
           const cities = this.level === 'city';
           const zoom = map.get('zoomControl') ?? (viewport.width >= 200 && viewport.height >= 200);
           const userPosition = this.userPoint && projectPoint(this.userPoint);
-          const frame = { projectPoint, root: this.root, viewport, origin: [left, top] as Point, userPosition, zoomControl: zoom };
+          const frame = { projectPoint, root: this.root, viewport, origin: [left, top] as Point, userPosition };
           const stationCardsVisible = drawStations(frame, this.pinRoot);
           const sizes = new Map<string, { width: number; height: number }>();
           if (!stationCardsVisible) {
@@ -389,16 +389,17 @@ export default function MapRenderer(props: MapRendererProps) {
       const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean }>();
       const drawStationCards = createStationCards();
       const labels = createLabels(instance, label => latest.current.onSelect(label.id, true), (frame, pinRoot) => {
-        const { stationPricing, locationControlWidth } = latest.current;
+        const { stationPricing } = latest.current;
         const stations = updateStations(frame.viewport, pinRoot);
-        drawStationCards(frame, stations, stationPricing, locationControlWidth);
-        return !!stationPricing && stations.some(stationHasCard);
+        return drawStationCards(frame, stations, stationPricing);
       }, (frame, cards) => {
         for (const { button, station, highlighted } of markers.values()) {
           const point = frame.projectPoint([station.lng, station.lat]);
           const layout = stationPinLayout(station);
-          button.hidden = !point || (!highlighted && stationPinOverlaps(point, layout, cards));
-          if (point) {
+          const visibility = point ? stationOverlayVisibility(stationPinRectangle(point, layout), frame.viewport) : 'outside';
+          button.hidden = !point || visibility === 'outside' ||
+            (visibility === 'inside' && !highlighted && stationPinOverlaps(point, layout, cards));
+          if (point && !button.hidden) {
             const { anchor } = layout;
             button.style.transform = `translate(${frame.origin[0] + point[0] - anchor.x}px, ${frame.origin[1] + point[1] - anchor.y}px)`;
           }
@@ -414,7 +415,7 @@ export default function MapRenderer(props: MapRendererProps) {
         const { active, stationPricing } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
           : active !== false && mapLevel(index, viewport) === 'city'
-          ? stationMarkers(viewport)
+          ? stationOverlayCandidates(viewport)
           : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {

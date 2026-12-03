@@ -8,8 +8,8 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { fuelNozzles } from '@/fuel/nozzles';
 import { StationLogo } from '@/components/station-brand';
 
-import { stationPinBadge, stationPinImage, stationPinLabel, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinSize } from './station-pin';
-import { isSelectedStation, stationClusterZoom, stationMarkers } from './stations';
+import { stationOverlayCandidates, stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
+import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
@@ -192,11 +192,13 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
-    ? stationMarkers(stationView)
+    ? stationOverlayCandidates(stationView)
     : [], [active, index, stationView]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
-  const priceMode = !!stationPricing && cardStations.length > 0;
-  const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {
+  const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
+    stationOverlayVisibility(stationPinRectangle(project([station.lng, station.lat], stationView),
+      stationPinLayout(station)), stationView) !== 'outside');
+  const onStationPress = useCallback((station: StationMarker) => {
     if (stationPinOpensDetails(station, stationPricing)) stationPricing?.open(station);
     else {
       const camera = { center: { latitude: station.lat, longitude: station.lng },
@@ -249,8 +251,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const stationOverlays = stations.map(station => {
     const highlighted = isSelectedStation(station, stationPricing?.selection);
     const layout = stationPinLayout(station);
-    if (!highlighted && labelViewport && stationPinOverlaps(project([station.lng, station.lat], labelViewport), layout, cityCards)) {
-      return null;
+    if (stationView) {
+      const point = project([station.lng, station.lat], stationView);
+      const visibility = stationOverlayVisibility(stationPinRectangle(point, layout), stationView);
+      if (visibility === 'outside' || (visibility === 'inside' && !highlighted && stationPinOverlaps(point, layout, cityCards))) {
+        return null;
+      }
     }
     const { width, height, anchor, pins } = layout;
     const isCluster = station.count > 1;
@@ -337,8 +343,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         strokeColor={routeColor} strokeWidth={5} zIndex={5} />)}
       {stationOverlays}
     </MapView>
-    {priceMode && labelViewport && <StationPriceCards viewport={labelViewport} stations={stations} cardStations={cardStations} userPoint={userPoint}
-      locationControlWidth={locationControlWidth} hasZoomControl={Platform.OS === 'android'} pricing={stationPricing} />}
+    {!!cardStations.length && stationPricing && labelViewport && <StationPriceCards viewport={labelViewport}
+      stations={stations} cardStations={cardStations} userPoint={userPoint} pricing={stationPricing} />}
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
       {toMeasure.map(({ label, key }) => <View key={key + label.id}
