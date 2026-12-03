@@ -290,7 +290,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const needsPermission = !canLocate && !userCoordinates && locationPermission !== 'granted';
   const positionLabel = blocked ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
   const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
-  const myLocationActive = locationActive && positionView;
+  const hideAreaBoundaries = positionView && !selectionOverride && !manualArea;
+  const myLocationActive = locationActive && hideAreaBoundaries;
   const lookup = useMemo(() => stationPriceLookup([]), []);
   const priceFor = useMemo(() => {
     const matches = new Map<string, StationPriceSource | undefined>();
@@ -433,7 +434,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
-        stationPricing={stationPricing} showsTraffic={trafficEnabled && hasViewport && mapActive}
+        stationPricing={stationPricing} hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficEnabled && hasViewport && mapActive}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}

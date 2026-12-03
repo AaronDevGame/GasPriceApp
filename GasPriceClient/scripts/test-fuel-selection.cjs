@@ -604,6 +604,7 @@ function harness(options = {}) {
   assert.equal(locationButton('Allow location').props.disabled, true, 'Location needs a request handler');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
   assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
+  assert.equal(renderer().hideAreaBoundaries, false, 'The default city view retains its highlight');
   let locationAttempts = 0;
   mapProps.onRequestLocation = () => { locationAttempts++; };
   mapProps.locationPermission = 'dismissed';
@@ -756,6 +757,8 @@ function harness(options = {}) {
   assert.equal(preciseFocus.zoom, 16, 'My location opens street-level zoom');
   assert.equal(preciseFocus.animate, true, 'My location requests an animated camera move');
   assert.equal(preciseFocus.areaBounds, undefined);
+  assert.equal(renderer().hideAreaBoundaries, true, 'My location suppresses the geographic overlay');
+  assert.equal(renderer().selected, imus.id, 'My location preserves the city selection for prices');
   assert.deepEqual([...renderer().userPoint], devicePoint);
   assert.equal(myLocation().accessibilityState.selected, true);
   assert.equal(mapHarness.nodes().find(node => node.type === 'LocationPulse')?.props.active, true);
@@ -790,6 +793,7 @@ function harness(options = {}) {
   assert.deepEqual([...renderer().zoomFocus.center], [branch.lng, branch.lat]);
   assert.equal(renderer().zoomFocus.animate, true, 'Tapping an individual station animates the camera');
   renderer().onSelect(bacoor); await mapHarness.settle();
+  assert.equal(renderer().hideAreaBoundaries, false, 'Selecting a city restores the boundaries');
   const mapHandle = mapProps.ref.current;
   assert.equal(mapHandle.focusStation(branch, bacoor), false, 'Reject a city outside the current company price source');
   assert(mapHandle.focusStation(branch, imus.id));
@@ -802,6 +806,7 @@ function harness(options = {}) {
   assert.equal(stationCompanyPrice(branch, branchDetails).company.rows.find(row => row.fuel === 'diesel').price, '84.09–84.10');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'My city fits the detected city again');
+  assert.equal(renderer().hideAreaBoundaries, false, 'My city restores the highlight');
   assert.equal(myLocation().accessibilityState.selected, false);
   assert(renderer().stationPricing, 'My city keeps station cards available');
   assert.equal(mapHarness.nodes().find(n => n.type === 'StationPriceDetails'), undefined);

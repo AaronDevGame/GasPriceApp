@@ -1220,8 +1220,18 @@ assert.deepEqual(fanBrands(fiveStations), ['petron', 'caltex', 'shell'],
 assert.deepEqual(fanBrands(group('Independent fuel depot', 'Petron Gasul')), []);
 assert.deepEqual(fanBrands(group('Petron', 'Petron Corporation')), ['petron']);
 assert.equal(stationPinOpensDetails(fiveStations, { lookup }), true, 'Branded fans open every station even before prices load');
-assert.equal(stationPinOverlaps([180, 200], stationPinLayout(fiveStations),
-  [{ x: 214, y: 175, width: 10, height: 10 }]), true, 'Collision checks include the outside pins');
+const compactFan = stationPinLayout(fiveStations);
+const [rightPin, leftPin, centerPin] = compactFan.pins;
+assert(leftPin.x < centerPin.x && centerPin.x < rightPin.x);
+assert.equal(centerPin.x - leftPin.x, rightPin.x - centerPin.x, 'The fan overlaps the center pin symmetrically');
+assert(centerPin.x - leftPin.x < 16, 'Side logos sit close enough to overlap the front pin');
+assert.equal(centerPin.x + 20, compactFan.anchor.x, 'The tighter fan keeps the front pin anchored');
+const [pairSide, pairFront] = stationPinLayout(group('Petron', 'Caltex')).pins;
+assert.equal(pairFront.x - pairSide.x, 23, 'A two-logo group retains its original spacing');
+assert.equal(stationPinOverlaps([180, 200], compactFan,
+  [{ x: 204, y: 175, width: 10, height: 10 }]), true, 'Collision checks include the compact side pins');
+assert.equal(stationPinOverlaps([180, 200], compactFan,
+  [{ x: 215, y: 175, width: 10, height: 10 }]), false, 'The narrower fan reserves less space');
 
 // Drive two live projection draws and ensure existing station elements move with the map.
 class Element {

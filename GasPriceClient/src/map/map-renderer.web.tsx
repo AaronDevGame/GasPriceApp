@@ -573,12 +573,12 @@ export default function MapRenderer(props: MapRendererProps) {
       const selected = areaId === props.selected;
       const area = selected ? fuelMapAreas.selected : fuelMapAreas.neutral;
       shape.setOptions({
-        strokeColor: area.stroke, strokeWeight: hasOutline ? (selected ? 2.5 : 1) : 0,
-        fillColor: area.fill, fillOpacity: area.opacity,
+        strokeColor: area.stroke, strokeWeight: !props.hideAreaBoundaries && hasOutline ? (selected ? 2.5 : 1) : 0,
+        fillColor: area.fill, fillOpacity: props.hideAreaBoundaries ? 0 : area.opacity,
         zIndex: selected ? 1 : 0,
       });
     }
-  }, [ready, props.snapshot.features, areaIds, props.selected]);
+  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.stationPricing]);

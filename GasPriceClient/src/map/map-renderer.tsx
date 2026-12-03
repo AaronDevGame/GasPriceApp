@@ -40,7 +40,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -214,9 +214,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const area = highlighted ? fuelMapAreas.selected : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
-      tappable onPress={() => onSelect(shape.areaId)} strokeWidth={shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
-      zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={area.fill + alpha} />;
-  }), [shapes, visibleBounds, selected, onSelect]);
+      tappable onPress={() => onSelect(shape.areaId)} strokeWidth={!hideAreaBoundaries && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={hideAreaBoundaries ? 'transparent' : area.fill + alpha} />;
+  }), [shapes, visibleBounds, selected, hideAreaBoundaries, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;

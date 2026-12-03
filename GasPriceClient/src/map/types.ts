@@ -52,6 +52,7 @@ export type MapRendererProps = {
   metroBounds?: Bounds;
   locationControlWidth: number;
   showsTraffic: boolean;
+  hideAreaBoundaries?: boolean;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;

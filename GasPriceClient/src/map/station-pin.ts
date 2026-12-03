@@ -19,15 +19,17 @@ export const stationPinLabel = { x: 20, y: 13 };
 export const stationPinLogo = { size: 16, background: 19 };
 export const stationPinBadge = { height: 14, top: 20, offsetX: 10 };
 
+const frontPin = { x: 0, y: 0, angle: 0 };
+const pairPositions = [frontPin, { x: -23, y: -5, angle: -15 }];
 const fanPositions = [
-  { x: 0, y: 0, angle: 0 },
-  { x: -23, y: -5, angle: -15 },
-  { x: 23, y: -5, angle: 15 },
+  frontPin,
+  { x: -9, y: -2, angle: -24 },
+  { x: 9, y: -2, angle: 24 },
 ];
 const fanBounds = [
   { ...stationPin, width: 44 },
   { width: 64, height: 42, anchor: { x: 40, y: 40 } },
-  { width: 80, height: 42, anchor: { x: 40, y: 40 } },
+  { width: 52, height: 42, anchor: { x: 26, y: 40 } },
 ];
 type MapBrand = { name: string; logo: keyof typeof stationLogoAssets };
 type PinLayout = typeof stationPin & { pins: (typeof fanPositions[number] & { brand: MapBrand })[] };
@@ -43,8 +45,9 @@ export function stationPinLayout(station: StationMarker): PinLayout {
     if (brands.size === fanPositions.length) break;
   }
   const bounds = fanBounds[brands.size - 1] ?? stationPin;
+  const positions = brands.size === fanPositions.length ? fanPositions : pairPositions;
   const pins = Array.from(brands.values(), (brand, i) => {
-    const { x, y, angle } = fanPositions[i];
+    const { x, y, angle } = positions[i];
     return { x: x + bounds.anchor.x - stationPin.anchor.x, y: y + bounds.anchor.y - stationPin.anchor.y, angle, brand };
   }).reverse();
   const layout = { ...bounds, pins };
