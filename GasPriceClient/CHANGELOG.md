@@ -12,7 +12,7 @@
 
 ### Fixed
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.
-- Show a bottom shadow beneath the header and Fuel area on mobile and web, including before the Fuel area pins.
+- Show a bottom shadow beneath the header and give the Fuel area card a more visible shadow above the map on mobile and web, including before the card pins.
 
 ### Removed
 - Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
