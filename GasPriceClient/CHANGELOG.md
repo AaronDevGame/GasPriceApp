@@ -7,6 +7,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Float city and province search in a centered mobile panel so opening it keeps the fuel prices page in place.
 - Turn on traffic automatically in **My location** at street zoom and turn it off when zooming back toward city scale or choosing another area.
 - Keep two- and three-station map cards compact with **View prices**.
 - Show compact starting-price previews with green Gas labels and yellow Diesel labels.

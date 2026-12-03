@@ -31,7 +31,7 @@ function readSavedArea(): DoePriceLocation | null {
 }
 const browseCacheMs = 5 * 60 * 1000;
 const locationBatchSize = 32;
-export const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
+const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
 export const keepSearchOpen = { [outsidePressEvent]: (event: { stopPropagation(): void }) => event.stopPropagation() };
 type BrowseRequest = { promise: Promise<DoePriceBrowseFeed>; expiresAt: number };
 export function browseKey(location?: DoePriceLocation) {
@@ -202,7 +202,7 @@ function useFuelAreaState(pathname: string) {
     <ScrollView key={query} keyboardShouldPersistTaps="handled" nestedScrollEnabled
       contentContainerStyle={styles.cityListContent} style={{ maxHeight: Math.min(height * 0.4, 360) }}
       scrollEventThrottle={32} onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-        // The native picker already sits inside a screen ScrollView. Append rows as the user browses.
+        // Append rows as the user browses.
         if (activeSearch.limit < locations.length && contentSize.height - contentOffset.y - layoutMeasurement.height < 160) {
           setSearchState(current => current === activeSearch ? { ...current, limit: current.limit + locationBatchSize } : current);
         }
@@ -251,7 +251,7 @@ export function useFuelArea() {
 }
 
 const styles = StyleSheet.create({
-  cityList: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel, overflow: 'hidden' },
+  cityList: { flexShrink: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel, overflow: 'hidden' },
   cityListContent: { gap: 6, padding: 10 },
   search: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 16, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     paddingHorizontal: 16, paddingVertical: 10, borderColor: FuelAccent, backgroundColor: colors.inset },

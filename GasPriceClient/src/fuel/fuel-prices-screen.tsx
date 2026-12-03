@@ -19,7 +19,7 @@ import { doeCoverageLabel, doeLocationLabel, type DoePreviousPrice, type DoePric
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { DesktopFuelAreaSlot } from '@/fuel/desktop-fuel-area-slot';
-import { browseKey, defaultLocation, outsidePressEvent, useFuelArea } from '@/fuel/fuel-area';
+import { browseKey, defaultLocation, useFuelArea } from '@/fuel/fuel-area';
 import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
@@ -100,8 +100,7 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
 export default function FuelPricesScreen() {
   const focused = useIsFocused();
   const { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
-    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, showCities,
-    closeCitySearch, choose, rememberArea, returnToLocation,
+    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, choose, rememberArea, returnToLocation,
     searchedSelection } = useFuelArea();
   const { comparison, setComparison } = useHeaderComparison();
   const news = useLatestNews({ refreshOnForeground: false });
@@ -349,8 +348,7 @@ export default function FuelPricesScreen() {
     </ThemedText>)}
   </View>;
 
-  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}
-    {...(!web && showCities && { [outsidePressEvent]: closeCitySearch })}>
+  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
     <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
       {web && !desktop && <MobileWebFuelAreaHeader summary={areaPriceSummary} />}

@@ -123,7 +123,8 @@ function harness(options = {}) {
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
-      TextInput: 'TextInput', ScrollView: 'ScrollView', useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390, height: 800 }),
+      TextInput: 'TextInput', ScrollView: 'ScrollView', Modal: 'Modal',
+      useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390, height: 800 }),
       Platform: { OS: options.platform ?? 'web' }, StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
@@ -238,7 +239,10 @@ function harness(options = {}) {
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(mobile).props.onPress();
   await mobile.settle();
-  assert.equal(areaButton(mobile), undefined, 'The mobile header replaces the location button with search');
+  assert(areaButton(mobile).props.disabled, 'The location button stays in layout but cannot be used while search is open');
+  const webOverlay = mobile.nodes().find(node => node.props?.style?.position === 'absolute' && node.props.pointerEvents === 'box-none'
+    && node.props.children?.props?.style?.maxWidth === 408);
+  assert(webOverlay, 'Mobile web search floats in a width-capped panel');
   assert(mobile.nodes().some(node => node.type === 'TextInput' && node.props.autoFocus));
   assert(!('citySearchButton' in map(mobile)), 'The map navigation has no duplicate search control');
   mobile.nodes().find(node => node.type === 'TextInput').props.onChangeText('Cebu City'); await mobile.settle();
@@ -246,6 +250,18 @@ function harness(options = {}) {
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert.equal(areaButton(mobile).props.accessibilityState.expanded, false);
+  for (const platform of ['ios', 'android']) {
+    const native = harness({ platform });
+    await native.settle();
+    areaButton(native).props.onPress();
+    await native.settle();
+    const modal = native.nodes().find(node => node.type === 'Modal' && node.props.transparent);
+    assert(modal, `Search floats above the ${platform} screen`);
+    assert(native.nodes().some(node => node.type === 'TextInput' && node.props.autoFocus));
+    modal.props.onRequestClose();
+    await native.settle();
+    assert(!native.nodes().some(node => node.type === 'TextInput'));
+  }
   const nextVisit = harness({ initialLocationPending: true, storage });
   await nextVisit.settle();
   assert.equal(areaHeading(nextVisit), 'Cebu City', 'Manual area survives a fresh visit');
