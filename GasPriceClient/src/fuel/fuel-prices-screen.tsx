@@ -396,11 +396,11 @@ export default function FuelPricesScreen() {
           </View>}
         </View>
         <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
-          { backgroundColor: web ? WebHeaderBackground : theme.background },
-          web && !desktop && areaAnchored && styles.anchoredAreaShadow]}
+          { backgroundColor: web ? WebHeaderBackground : theme.background }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaPanelStyle]}>
+            priceGroupColors, web && areaAnchored && styles.anchoredAreaShadow,
+            web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaPanelStyle]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
