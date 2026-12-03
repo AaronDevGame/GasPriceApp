@@ -18,7 +18,7 @@ import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelC
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
-import { routeColor, routePadding } from './driving-route';
+import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const literalBounds = (bounds: Bounds) => ({ west: bounds[0], south: bounds[1], east: bounds[2], north: bounds[3] });
@@ -26,6 +26,28 @@ const geographicBounds = (bounds: google.maps.LatLngBounds): Bounds => {
   const { west, south, east, north } = bounds.toJSON();
   return [west, south, east, north];
 };
+function createRankBadge(map: google.maps.Map, [lng, lat]: Point, index: number) {
+  const { label, color } = routeRanks[index];
+  const badge = document.createElement('span');
+  badge.textContent = label;
+  badge.setAttribute('aria-hidden', 'true');
+  badge.style.cssText = `position:absolute;transform:translate(-50%,-100%);pointer-events:none;color:white;` +
+    `background:${color};border:2px solid white;border-radius:12px;padding:3px 7px;font:700 12px system-ui;z-index:${10 - index};`;
+  class RankBadgeOverlay extends google.maps.OverlayView {
+    onAdd() { this.getPanes()?.floatPane.appendChild(badge); }
+    draw() {
+      const point = this.getProjection()?.fromLatLngToDivPixel({ lng, lat });
+      if (point) {
+        badge.style.left = `${point.x}px`;
+        badge.style.top = `${point.y}px`;
+      }
+    }
+    onRemove() { badge.remove(); }
+  }
+  const overlay = new RankBadgeOverlay();
+  overlay.setMap(map);
+  return overlay;
+}
 const nozzleUris = {
   gasoline: Asset.fromModule(fuelNozzles.gasoline).uri,
   diesel: Asset.fromModule(fuelNozzles.diesel).uri,
@@ -350,7 +372,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const [retry, setRetry] = useState(0);
   const key = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY;
   const version = props.snapshot.index!.version;
-  const { route, active, showsTraffic } = props;
+  const { route, rankedRoutes, active, showsTraffic } = props;
   useEffect(() => { if (active === false) cancelCameraAnimation(); }, [active, cancelCameraAnimation]);
   const index = props.snapshot.index!;
   const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
@@ -534,22 +556,23 @@ export default function MapRenderer(props: MapRendererProps) {
     return () => traffic.setMap(null);
   }, [ready, error, showsTraffic]);
   useEffect(() => {
-    if (!ready || !map.current || !route || active === false) return;
+    const instance = map.current;
+    if (!ready || !instance || (!route && !rankedRoutes) || active === false) return;
     cancelCameraAnimation();
+    const { points, segments } = mapRouteGeometry(route, rankedRoutes);
     const bounds = new google.maps.LatLngBounds();
-    bounds.extend({ lng: route.origin[0], lat: route.origin[1] });
-    bounds.extend({ lng: route.destination[0], lat: route.destination[1] });
-    const lines = route.segments.map(segment => new google.maps.Polyline({
-      map: map.current, path: segment.map(([lng, lat]) => {
-        const point = { lat, lng };
-        bounds.extend(point);
-        return point;
-      }),
-      strokeColor: routeColor, strokeWeight: 5, zIndex: 5, clickable: false,
+    points.forEach(([lng, lat]) => bounds.extend({ lng, lat }));
+    const lines = segments.map(({ points, color, zIndex }) => new google.maps.Polyline({
+      map: instance, path: points.map(([lng, lat]) => ({ lat, lng })),
+      strokeColor: color, strokeWeight: 5, zIndex, clickable: false,
     }));
-    map.current.fitBounds(bounds, routePadding);
-    return () => lines.forEach(line => line.setMap(null));
-  }, [ready, route, active, cancelCameraAnimation]);
+    const badges = rankedRoutes?.stations.map(({ destination }, index) => createRankBadge(instance, destination, index));
+    if (points.length) instance.fitBounds(bounds, rankedRoutes ? rankedRoutePadding : routePadding);
+    return () => {
+      lines.forEach(line => line.setMap(null));
+      badges?.forEach(badge => badge.setMap(null));
+    };
+  }, [ready, route, rankedRoutes, active, cancelCameraAnimation]);
   useEffect(() => {
     if (!ready || !map.current) return;
     shapes.current = props.snapshot.features.map(feature => {

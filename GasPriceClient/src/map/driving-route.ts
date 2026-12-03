@@ -12,6 +12,27 @@ export const routingConfigured = !!process.env.EXPO_PUBLIC_GEOAPIFY_ROUTING_API_
 export const routeColor = '#185ABC';
 // Leave room for the location controls, attribution, and open station card.
 export const routePadding = { top: 68, right: 48, bottom: 278, left: 48 };
+export const rankedRoutePadding = { ...routePadding, bottom: 58 };
+export const routeRanks = [
+  { label: '1st', color: routeColor },
+  { label: '2nd', color: '#087F72' },
+  { label: '3rd', color: '#8247B8' },
+] as const;
+
+export type RankedRoutes = {
+  origin: Point;
+  stations: readonly { destination: Point; route?: DrivingRoute }[];
+};
+
+export function mapRouteGeometry(route?: DrivingRoute, ranked?: RankedRoutes) {
+  const stations = ranked?.stations ?? (route ? [{ destination: route.destination, route }] : []);
+  const origin = ranked?.origin ?? route?.origin;
+  const destinations = stations.map(({ destination }) => destination);
+  const segments = stations.flatMap(({ route }, index) => (route?.segments ?? []).map(points => ({
+    points, color: routeRanks[index]?.color ?? routeColor, zIndex: ranked ? 7 - index : 5,
+  })));
+  return { segments, points: origin ? [origin, ...destinations, ...segments.flatMap(segment => segment.points)] : [] };
+}
 
 type RouteResponse = {
   features?: {

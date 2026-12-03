@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
+import { Image } from 'expo-image';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
@@ -11,9 +12,10 @@ import { WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { MapController } from './controller';
 import { mapCache } from './cache';
-import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
+import { fetchDrivingRoute, routeRanks, routingConfigured, type DrivingRoute } from './driving-route';
 import MapRenderer from './map-renderer';
 import NearbyFuelComparison from './nearby-fuel-comparison';
+import { cheapestDriveLimitKm, findCheapestNearby } from './nearby-fuel';
 import { LocationPulse } from './location-pulse';
 import { LocationSearchShimmer } from './location-search-shimmer';
 import { locationControl } from './mobile-city-labels';
@@ -31,8 +33,10 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
+const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
 const trafficStreetZoom = 14;
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
+type CheapestSearch = { scope: string; loading?: boolean; message?: string; result?: Awaited<ReturnType<typeof findCheapestNearby>> };
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -83,17 +87,28 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [nearbyStationPrice, setNearbyStationPrice] = useState<{ source: StationPriceSource; playerId: string }>();
   const [directions, setDirections] = useState<StationDirectionsState | null>(null);
   const directionsRequest = useRef<AbortController | null>(null);
+  const [savedCheapestSearch, setCheapestSearch] = useState<CheapestSearch | null>(null);
+  const cheapestRequest = useRef<AbortController | null>(null);
+  const cancelCheapest = useCallback(() => {
+    cheapestRequest.current?.abort();
+    cheapestRequest.current = null;
+  }, []);
+  const clearCheapest = useCallback(() => {
+    cancelCheapest();
+    setCheapestSearch(null);
+  }, [cancelCheapest]);
   const cancelDirections = useCallback(() => {
     directionsRequest.current?.abort();
     directionsRequest.current = null;
   }, []);
   useEffect(() => cancelDirections, [cancelDirections]);
   const openStation = useCallback((station: StationMarker | null, nearbyPrice?: StationPriceSource) => {
+    clearCheapest();
     cancelDirections();
     setDirections(null);
     setStationDetails(station);
     setNearbyStationPrice(nearbyPrice && { source: nearbyPrice, playerId: String(session?.playerId) });
-  }, [cancelDirections, session?.playerId]);
+  }, [clearCheapest, cancelDirections, session?.playerId]);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
   const refreshRequest = useRef<Promise<void> | null>(null);
@@ -193,6 +208,37 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return inBox(point, indexBounds) ? point : null;
   }, [blocked, latitude, longitude, indexBounds]);
   const canLocate = !!userPoint;
+  const canFindCheapest = authenticated && locationPermission === 'granted' && canLocate && routingConfigured;
+  const cheapestScope = canFindCheapest ? `${session?.playerId}:${snapshot.index?.version}` : '';
+  const cheapestSearch = savedCheapestSearch?.scope === cheapestScope ? savedCheapestSearch : null;
+  if (savedCheapestSearch && !cheapestSearch) setCheapestSearch(null);
+  useEffect(() => cancelCheapest, [cheapestScope, cancelCheapest]);
+  const rankedResults = cheapestSearch?.result;
+  const findCheapest = async () => {
+    if (!mapActive || !canFindCheapest || !userPoint || !snapshot.index || cheapestRequest.current) return;
+    openStation(null);
+    setZoomCommand(null);
+    const request = new AbortController();
+    cheapestRequest.current = request;
+    setCheapestSearch({ scope: cheapestScope, loading: true });
+    const timeout = setTimeout(() => {
+      cancelCheapest();
+      setCheapestSearch({ scope: cheapestScope, message: 'The nearby search timed out. Try again.' });
+    }, 35000);
+    request.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true });
+    try {
+      const result = await findCheapestNearby(snapshot.index, userPoint, request.signal, stationPriceSource);
+      if (cheapestRequest.current !== request) return;
+      setCheapestSearch({ scope: cheapestScope, result });
+    } catch {
+      if (cheapestRequest.current === request) {
+        setCheapestSearch({ scope: cheapestScope, message: 'Nearby stations could not be loaded. Try again.' });
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (cheapestRequest.current === request) cheapestRequest.current = null;
+    }
+  };
   const manualCity = manualLocation?.city;
   const manualProvince = manualLocation?.province;
   const manualArea = useMemo(() => snapshot.index && manualCity && manualProvince
@@ -457,8 +503,29 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {!authenticated && !authLoading && <ThemedText type="small" style={web && styles.webText}>Tap Reconnect above to load city prices.</ThemedText>}
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert" style={web && styles.webText}>{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
+    {canFindCheapest && <View style={styles.cheapestActions}>
+      <Pressable accessibilityRole="button" accessibilityHint={`Find up to three Gasoline 91 stations within a ${cheapestDriveLimitKm} km drive.`}
+        accessibilityState={{ disabled: !!cheapestSearch?.loading, busy: !!cheapestSearch?.loading }}
+        disabled={cheapestSearch?.loading} onPress={findCheapest}
+        style={({ pressed }) => [styles.cheapestButton, pressed && styles.cheapestButtonPressed]}>
+        <Image source={sparkle} tintColor={colors.accent} style={styles.sparkle} accessible={false} />
+        <ThemedText type="smallBold" style={styles.cheapestButtonText}>Find cheapest nearby</ThemedText>
+      </Pressable>
+      {cheapestSearch && <Pressable accessibilityRole="button" onPress={clearCheapest} style={styles.clearRanked}>
+        <ThemedText type="smallBold" style={web && styles.webText}>{cheapestSearch.loading ? 'Cancel' : 'Clear'}</ThemedText>
+      </Pressable>}
+      <View accessibilityLiveRegion="polite" style={styles.cheapestFeedback}>
+        {cheapestSearch?.loading && <ThemedText type="small" style={web && styles.webMutedText}>Checking prices and driving routes…</ThemedText>}
+        {!!cheapestSearch?.message && <ThemedText type="small" style={web && styles.webText}>{cheapestSearch.message}</ThemedText>}
+        {rankedResults && <ThemedText type="small" style={web && styles.webMutedText}>
+          {rankedResults.stations.length === 0 ? 'No nearby Gasoline 91 prices found.' :
+            `${rankedResults.stations.length} ${rankedResults.stations.length === 1 ? 'station' : 'stations'} found`}
+        </ThemedText>}
+      </View>
+    </View>}
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
+        rankedRoutes={rankedResults?.stations.length ? rankedResults : undefined}
         stationPricing={stationPricing} hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
@@ -527,6 +594,29 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <StationPriceDetails key={stationDetails.id} station={stationDetails} priceFor={detailsPriceFor} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
+    {rankedResults && (rankedResults.stations.length > 0 || rankedResults.incomplete) && <View style={styles.rankedPanel}>
+      <ThemedText type="smallBold">Gasoline 91 · Within {cheapestDriveLimitKm} km by car</ThemedText>
+      {rankedResults.stations.map(({ station, source, price, distanceMeters, route }, index) => {
+        const { label, color } = routeRanks[index];
+        return <Pressable key={station.id} accessibilityRole="button" style={styles.rankedRow}
+          onPress={() => openNearbyStation(station, source)}>
+          <View style={[styles.rankBadge, { backgroundColor: color }]}>
+            <ThemedText type="smallBold" style={styles.rankText}>{label}</ThemedText>
+          </View>
+          <View style={styles.rankedStation}>
+            <ThemedText type="smallBold">{station.name}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {`${(distanceMeters / 1000).toFixed(1)} km drive · ${source.label}${route ? '' : ' · Route unavailable'}`}
+            </ThemedText>
+          </View>
+          <ThemedText type="smallBold">From ₱{price.toFixed(2)}/L</ThemedText>
+        </Pressable>;
+      })}
+      {rankedResults.incomplete && <ThemedText type="small" themeColor="textSecondary">Some city prices could not load.</ThemedText>}
+      {!!rankedResults.stations.length && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.geoapify.com/')}>
+        <ThemedText type="small" themeColor="textSecondary">Routes by Geoapify · © OpenStreetMap contributors</ThemedText>
+      </Pressable>}
+    </View>}
     {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText} accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
@@ -607,6 +697,20 @@ const styles = StyleSheet.create({
   error: { gap: 6 },
   retry: { alignSelf: 'flex-start', padding: 10, borderRadius: 8, backgroundColor: colors.raised },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 12 },
+  cheapestActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  cheapestButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13,
+    borderWidth: 1, borderColor: colors.border, borderRadius: 22, backgroundColor: colors.inset },
+  cheapestButtonPressed: { backgroundColor: colors.raised },
+  cheapestButtonText: { color: colors.accent },
+  sparkle: { width: 16, height: 16 },
+  clearRanked: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  cheapestFeedback: { flexShrink: 1 },
+  rankedPanel: { padding: 14, borderRadius: 12, backgroundColor: colors.panel, gap: 8 },
+  rankedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  rankedStation: { flex: 1 },
+  rankBadge: { minWidth: 36, borderRadius: 12, alignItems: 'center', paddingHorizontal: 5, paddingVertical: 2 },
+  rankText: { color: 'white' },
   status: { minWidth: 0, flexShrink: 1 },
   attribution: { color: colors.muted, fontSize: 10, lineHeight: 15 },
 });

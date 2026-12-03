@@ -1,6 +1,6 @@
 import type { DoePreviousPrice } from '@/fuel/api';
 
-import type { DrivingRoute } from './driving-route';
+import type { DrivingRoute, RankedRoutes } from './driving-route';
 import type { StationPricing } from './station-prices';
 
 export type Bounds = [number, number, number, number]; // west, south, east, north
@@ -57,6 +57,7 @@ export type MapRendererProps = {
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;
   route?: DrivingRoute;
+  rankedRoutes?: RankedRoutes;
   stationPricing?: StationPricing;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
   onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string, zoomToArea?: boolean): void;

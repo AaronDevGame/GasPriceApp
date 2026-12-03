@@ -36,7 +36,7 @@ function harness(overrides = {}) {
       setTimeout: (fn, delay = 0) => { const key = ++id; timers.set(key, { fn, at: now + delay }); return key; }, clearTimeout: key => timers.delete(key),
       require: spec => {
         if (spec === './api') return { mapApi: api };
-        if (spec === '@/fuel/api' && overrides.doeBrowse) return { getDoePriceBrowse: overrides.doeBrowse };
+        if (spec === '@/fuel/api') return { getDoePriceBrowse: overrides.doeBrowse ?? (async () => ({ selected: null })) };
         if (spec.startsWith('@/map/')) return load(spec.slice('@/map/'.length));
         if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
@@ -84,6 +84,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   function requireModule(spec) {
     if (spec === 'react') return react;
     if (spec === 'expo-router') return { useIsFocused: () => focused };
+    if (spec === 'expo-image') return { Image: 'Image' };
+    if (spec.endsWith('.svg')) return spec;
     if (spec === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
     if (spec === 'react-native') return { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator', Linking: {}, Platform: { OS: 'web' }, StyleSheet: { create: v => v },
       useWindowDimensions: () => ({ width: 400 }) };
@@ -1579,6 +1581,78 @@ console.log('PASS station markers cross city boundaries, stay spaced, and follow
   await loadNearbyPrices([bacoor], signal, source => sources.push(source));
   assert.deepEqual(sources, [], 'A province report does not count as a station city price');
   console.log('PASS driving comparison filters on route length and keeps cross-city prices in scope');
+})().catch(error => { console.error(error); process.exitCode = 1; });
+
+(async () => {
+  const [lng, lat] = imus.labelPoint;
+  const picked = [...new Map(imusIndividuals.map(station => [station.name, station])).values()].slice(0, 5);
+  assert.equal(picked.length, 5);
+  const prices = [57, 55, 55, 59];
+  const distances = [1000, 3000, 2000, 500, 300];
+  const requestedRoutes = [];
+  let pendingMatrix;
+  let matrixSignal;
+  const cheapest = harness({ globals: {
+    process: { env: { EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY: 'ranked-fixture' } },
+    fetch: async (url, request) => {
+      const endpoint = new URL(url);
+      if (endpoint.pathname === '/v1/routematrix') {
+        matrixSignal = request.signal;
+        if (pendingMatrix) await pendingMatrix.promise;
+        const { targets } = JSON.parse(request.body);
+        return { ok: true, json: async () => ({ sources_to_targets: [targets.map(({ location: [x, y] }, target_index) => {
+          const stationIndex = picked.findIndex(station => station.lng === x && station.lat === y);
+          const distance = distances[stationIndex] ?? null;
+          return { target_index, distance, time: distance === null ? null : 100 };
+        })] }) };
+      }
+      assert.equal(endpoint.pathname, '/v1/routing');
+      const [, target] = endpoint.searchParams.get('waypoints').split('|');
+      const [y, x] = target.split(',').map(Number);
+      requestedRoutes.push(target);
+      if (target === `${picked[1].lat},${picked[1].lng}`) return { ok: false };
+      return { ok: true, json: async () => ({ features: [{
+        geometry: { type: 'MultiLineString', coordinates: [[[lng, lat], [x, y]]] },
+        properties: { distance: 2100, time: 100 },
+      }] }) };
+    },
+  } });
+  await cheapest.load('cache').mapCache.loadIndex();
+  const cheapestUI = lifecycle(cheapest, { userCoordinates: { latitude: lat, longitude: lng }, locationPermission: 'prompt',
+    stationPriceSource: { cityId: imus.id, label: 'City estimate', prices: prices.map((price, index) => ({
+      oilCompany: picked[index].name, fuelGrade: 'RON 91', minPricePerLiter: price, maxPricePerLiter: price + 2,
+    })) },
+  });
+  const searchButton = () => cheapestUI.nodes().find(node => node.type === 'Pressable' &&
+    node.props.children?.some?.(child => child?.props?.children === 'Find cheapest nearby'));
+  await cheapestUI.settle();
+  assert.equal(searchButton(), undefined, 'Coordinates alone cannot enable the button without granted permission');
+  cheapestUI.change({ locationPermission: 'granted' });
+  await cheapestUI.settle();
+  await searchButton().props.onPress();
+  await cheapestUI.settle();
+  const ranked = cheapestUI.camera().props.rankedRoutes;
+  assert.deepEqual(Array.from(ranked.stations, row => row.station.id), [picked[2].id, picked[1].id, picked[0].id],
+    'Rank by low price, use distance for ties, and exclude unpriced stations');
+  assert.equal(requestedRoutes.length, 3, 'Fetch directions only for the three winners');
+  assert.equal(ranked.stations[1].route, undefined, 'Keep a ranked station when its route fails');
+  const { mapRouteGeometry, routeRanks } = cheapest.load('driving-route');
+  const geometry = mapRouteGeometry(undefined, ranked);
+  assert.deepEqual(Array.from(geometry.segments, segment => segment.color), [routeRanks[0].color, routeRanks[2].color]);
+  assert.equal(geometry.points.length, 8, 'Fit all destinations, including the one without a route');
+
+  pendingMatrix = deferred();
+  const retry = searchButton().props.onPress();
+  cheapestUI.change({ locationPermission: 'blocked' });
+  await cheapestUI.settle();
+  assert.equal(matrixSignal.aborted, true);
+  pendingMatrix.resolve();
+  await retry;
+  await cheapestUI.settle();
+  assert.equal(searchButton(), undefined);
+  assert.equal(cheapestUI.camera().props.rankedRoutes, undefined);
+  cheapestUI.dispose();
+  console.log('PASS cheapest nearby ranks priced stations, supplies colored routes, and clears on permission loss');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 // App config uses native keys only in the native plugin, never in public extra metadata.

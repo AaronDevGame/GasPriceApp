@@ -17,7 +17,7 @@ import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
-import { routeColor, routePadding } from './driving-route';
+import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -40,7 +40,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, rankedRoutes, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -56,8 +56,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const focusedZoom = useRef<MapRendererProps['zoomFocus']>(null);
   const focusedLocation = useRef<MapRendererProps['locationFocus']>(null);
   const focusedBounds = useRef<Bounds | null>(null);
-  const focusedRoute = useRef<MapRendererProps['route']>(undefined);
-  const routeSegments = useMemo(() => route?.segments.map(segment => segment.map(coordinate)), [route]);
+  const routeGeometry = useMemo(() => mapRouteGeometry(route, rankedRoutes), [route, rankedRoutes]);
+  const focusedRoute = useRef<typeof routeGeometry | undefined>(undefined);
+  const routeSegments = useMemo(() => routeGeometry.segments.map(({ points, ...style }) => ({
+    ...style, coordinates: points.map(coordinate),
+  })), [routeGeometry]);
   const [failure, setFailure] = useState(false);
   const bounds = useMemo(() => cameraBounds(index.bbox), [index]);
   const initialBounds = metroBounds ?? index.bbox;
@@ -164,15 +167,15 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     return () => cancelAnimationFrame(frame);
   }, [ready, size, zoomFocus, active, reduceMotion]);
   useEffect(() => {
-    if (!route || !routeSegments) { focusedRoute.current = undefined; return; }
-    if (!ready || !size.width || active === false || focusedRoute.current === route) return;
+    if (!routeGeometry.points.length) { focusedRoute.current = undefined; return; }
+    if (!ready || !size.width || active === false || focusedRoute.current === routeGeometry) return;
     const frame = requestAnimationFrame(() => {
-      map.current?.fitToCoordinates([coordinate(route.origin), coordinate(route.destination), ...routeSegments.flat()],
-        { edgePadding: routePadding, animated: true });
-      focusedRoute.current = route;
+      map.current?.fitToCoordinates(routeGeometry.points.map(coordinate),
+        { edgePadding: rankedRoutes ? rankedRoutePadding : routePadding, animated: true });
+      focusedRoute.current = routeGeometry;
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, size, active, route, routeSegments]);
+  }, [ready, size, active, routeGeometry, rankedRoutes]);
   useEffect(() => () => { ++sequence.current; cancelLabelFrame(); }, [cancelLabelFrame]);
   useEffect(() => {
     if (ready) return;
@@ -340,9 +343,19 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       showsTraffic={ready && showsTraffic}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
-      {routeSegments?.map((segment, index) => <Polyline key={index} coordinates={segment}
-        strokeColor={routeColor} strokeWidth={5} zIndex={5} />)}
+      {routeSegments.map(({ coordinates, color, zIndex }, index) => <Polyline key={index} coordinates={coordinates}
+        strokeColor={color} strokeWidth={5} zIndex={zIndex} />)}
       {stationOverlays}
+      {rankedRoutes?.stations.map(({ destination }, index) => {
+        const rank = routeRanks[index];
+        return <Marker key={rank.label} coordinate={coordinate(destination)} anchor={{ x: 0.5, y: 1 }}
+          zIndex={10 - index} accessibilityLabel={`${rank.label} cheapest station`}>
+          <View style={{ backgroundColor: rank.color, paddingHorizontal: 7, paddingVertical: 3,
+            borderWidth: 2, borderColor: 'white', borderRadius: 12 }}>
+            <Text allowFontScaling={false} style={{ color: 'white', fontSize: 12, fontWeight: '700' }}>{rank.label}</Text>
+          </View>
+        </Marker>;
+      })}
     </MapView>
     {!!cardStations.length && stationPricing && labelViewport && <StationPriceCards viewport={labelViewport}
       stations={stations} cardStations={cardStations} userPoint={userPoint} pricing={stationPricing} />}
