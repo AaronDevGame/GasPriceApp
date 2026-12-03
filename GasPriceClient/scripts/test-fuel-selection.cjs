@@ -604,6 +604,20 @@ function harness(options = {}) {
   let returned = 0;
   const mapSnapshot = { index, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
     viewport: null, loading: false, error: null };
+  const startupProps = { ...mapProps, initialLocationPending: true };
+  const startupMap = harness({ props: startupProps, snapshot: { ...mapSnapshot, index: null, loading: true } });
+  startupMap.auth.session = null;
+  startupMap.auth.loading = true;
+  startupMap.render();
+  assert(hasText(startupMap, 'Finding your area…'));
+  assert(startupMap.nodes().some(n => n.type === 'LocationSearchShimmer' && n.props.active));
+  assert(!startupMap.nodes().some(n => n.type === 'ActivityIndicator'));
+  startupMap.auth.loading = false;
+  startupProps.initialLocationPending = false;
+  startupMap.render();
+  assert(hasText(startupMap, 'Loading map…'));
+  assert(startupMap.nodes().some(n => n.type === 'LocationSearchShimmer' && n.props.active));
+
   const pendingMap = harness({ props: { ...mapProps, initialLocationPending: true }, snapshot: mapSnapshot });
   await pendingMap.settle();
   assert(hasText(pendingMap, 'Finding your area…'));
