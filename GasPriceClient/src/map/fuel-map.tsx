@@ -30,6 +30,8 @@ import type { LocationFocus, MapSnapshot, Point, Viewport, ZoomFocus } from './t
 const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new Map(), pendingPriceIds: new Set(),
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
+const trafficStreetZoom = 14;
+type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -69,7 +71,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const updateActivity = useRef<((visible: boolean) => void) | null>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [showStationCredit, setShowStationCredit] = useState(true);
-  const [trafficEnabled, setTrafficEnabled] = useState(false);
+  const [trafficMode, setTrafficMode] = useState<TrafficMode>('off');
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
@@ -109,6 +111,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return request;
   }, [onForegroundRefreshChange]);
   const clearSelection = useCallback(() => {
+    setTrafficMode('off');
     setMapSelection(null);
     setZoomCommand(null);
     openStation(null);
@@ -152,8 +155,22 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     eligibility.current = eligible;
     updateActivity.current?.(isAppForeground());
   }, [eligible]);
-  const onIdle = useCallback((viewport: Viewport) => { lastViewport.current = viewport; controller.current?.idle(viewport); }, []);
-  const onMove = useCallback((viewport?: Viewport) => controller.current?.move(viewport), []);
+  const updateTrafficZoom = useCallback((zoom: number) => {
+    setTrafficMode(mode => {
+      if (mode === 'waiting-for-street-zoom' && zoom > trafficStreetZoom) return 'on';
+      if (mode === 'on' && zoom <= trafficStreetZoom) return 'off';
+      return mode;
+    });
+  }, []);
+  const onIdle = useCallback((viewport: Viewport) => {
+    lastViewport.current = viewport;
+    updateTrafficZoom(viewport.zoom);
+    controller.current?.idle(viewport);
+  }, [updateTrafficZoom]);
+  const onMove = useCallback((viewport?: Viewport) => {
+    if (viewport) updateTrafficZoom(viewport.zoom);
+    controller.current?.move(viewport);
+  }, [updateTrafficZoom]);
   const metroBounds = useMemo(() => snapshot.index ? metroManilaBounds(snapshot.index) : undefined, [snapshot.index]);
   const locationCity = location?.city;
   const locationProvince = location?.province;
@@ -244,6 +261,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!userPoint) return false;
     setLocationHelp(null);
     clearSelection();
+    if (mode === 'position') {
+      // Low-zoom animation frames should not cancel the request before it reaches street scale.
+      setTrafficMode((lastViewport.current?.zoom ?? 0) > trafficStreetZoom ? 'on' : 'waiting-for-street-zoom');
+    }
     setLocationRequest({ point: userPoint, mode });
     onReturnToLocation?.();
     return true;
@@ -279,6 +300,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const cityViewDisabled = !canLocate && (manualArea ? !viewport : !defaultCityId);
   const centerOnMetroManila = () => {
     if (!snapshot.index || !viewport || !metroBounds) return;
+    setTrafficMode('off');
     openStation(null);
     setMapSelection({ id: null, targetId });
     setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, viewport, metroBounds) });
@@ -326,6 +348,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     controller.current?.select(selected);
   }, [selected]);
   const onSelect = useCallback((id: string, zoomToArea = false) => {
+    setTrafficMode('off');
     setZoomCommand(null);
     openStation(null);
     setMapSelection({ id, targetId });
@@ -395,6 +418,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               disabled={!snapshot.index || !snapshot.viewport}
               onPress={() => {
                 if (!snapshot.index || !snapshot.viewport) return;
+                setTrafficMode('off');
                 openStation(null);
                 setZoomCommand({ location: locationFocus, focus: {
                   zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
@@ -434,7 +458,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
-        stationPricing={stationPricing} hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficEnabled && hasViewport && mapActive}
+        stationPricing={stationPricing} hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
@@ -490,17 +514,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           </View>
           <ThemedText type="smallBold" numberOfLines={1}
             style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText, blocked && styles.locationButtonMuted]}>{positionLabel}</ThemedText>
-        </Pressable>
-        <View style={styles.locationDivider} />
-        <Pressable accessibilityRole="switch" accessibilityLabel="Traffic"
-          accessibilityHint="Show current traffic on nearby roads."
-          aria-checked={trafficEnabled}
-          accessibilityState={{ checked: trafficEnabled, disabled: !hasViewport }} disabled={!hasViewport}
-          onPress={() => setTrafficEnabled(value => !value)}
-          style={({ pressed }) => [styles.locationButton, compactLevelButtons && styles.compactLocationButton, styles.trafficButton, trafficEnabled && styles.locationButtonActive,
-            !hasViewport && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>
-          <ThemedText type="smallBold" numberOfLines={1}
-            style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText, trafficEnabled && styles.levelButtonTextSelected]}>Traffic</ThemedText>
         </Pressable>
       </View>}
       {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
@@ -575,7 +588,6 @@ const styles = StyleSheet.create({
   compactLocationButton: { paddingHorizontal: 4, gap: 3 },
   compactLocationIcon: { width: 16, alignItems: 'center', flexShrink: 0, transform: [{ scale: 0.75 }] },
   compactLocationText: { fontSize: 11 },
-  trafficButton: { flexShrink: 0 },
   locationButtonMuted: { color: locationIconColors.idle },
   locationHelp: { position: 'absolute', top: locationControl.top + locationControl.height + locationControl.gap,
     left: locationControl.left, right: locationControl.left, maxWidth: 320, zIndex: 20,

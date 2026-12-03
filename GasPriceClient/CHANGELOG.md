@@ -7,6 +7,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Turn on traffic automatically in **My location** at street zoom and turn it off when zooming back toward city scale or choosing another area.
 - Keep two- and three-station map cards compact with **View prices**.
 - Show compact starting-price previews with green Gas labels and yellow Diesel labels.
 - Hide city shading and boundary outlines in **My location** mode and tighten the overlap in three-pin station groups.
@@ -21,6 +22,7 @@
 - Show a bottom shadow beneath the header and give the Fuel area card a more visible shadow above the map on mobile and web, including before the card pins.
 
 ### Removed
+- Remove the manual traffic toggle from the map.
 - Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
 
 ## [1.7.0] - 2026-12-03
