@@ -16,12 +16,12 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
   desktop?: boolean;
   active?: boolean;
 }) {
-  const { authenticated, areaTitle, shortAreaTitle, citySearchSource, citySearchInput, citySearchResults,
+  const { authenticated, areaTitle, shortAreaTitle, showCities, citySearchInput, citySearchResults,
     closeCitySearch, openCitySearch } = useFuelArea();
   const header = useRef<View>(null);
   const trigger = useRef<View>(null);
   const restoreFocus = useRef(false);
-  const expanded = active && citySearchSource === 'header';
+  const expanded = active && showCities;
   const dismissSearch = useCallback(() => {
     restoreFocus.current = true;
     closeCitySearch();
@@ -63,7 +63,7 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
     {expanded ? searchRow : <Pressable ref={trigger} {...keepSearchOpen} accessibilityRole="button"
       accessibilityLabel={`Change fuel price location. ${areaTitle}`}
       accessibilityState={{ expanded: false, disabled: !authenticated }}
-      disabled={!authenticated} onPress={() => openCitySearch('header')}
+      disabled={!authenticated} onPress={openCitySearch}
       style={({ pressed, hovered }) => [styles.button, hovered && styles.hovered, pressed && styles.pressed]}>
       <AppIcon name="location-pin" color={WebHeaderAccent} />
       <ThemedText numberOfLines={1} type="smallBold" style={styles.name}>{shortAreaTitle}</ThemedText>

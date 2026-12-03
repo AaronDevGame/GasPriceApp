@@ -77,13 +77,12 @@ function useFuelAreaState(pathname: string) {
     session: typeof browseSession; cityId?: string; fromSearch: boolean } | null>(null);
   const [directory, setDirectory] = useState<{ session: typeof browseSession; locations?: DoePriceLocation[]; error?: string }>();
   const [geography, setGeography] = useState<{ index?: GeographicIndex; failed?: boolean }>();
-  const [searchState, setSearchState] = useState<{ source: 'header' | 'map'; pathname: string;
+  const [searchState, setSearchState] = useState<{ pathname: string;
     session: typeof browseSession; query: string; focused: boolean; limit: number } | null>(null);
   const activeSearch = searchState?.pathname === pathname && searchState.session === browseSession ? searchState : null;
   if (searchState && !activeSearch) setSearchState(null);
-  const citySearchSource = activeSearch?.source ?? null;
   const search = activeSearch?.query ?? '';
-  const showCities = citySearchSource !== null;
+  const showCities = activeSearch !== null;
   const [savedArea, setSavedArea] = useState(readSavedArea);
   const rememberArea = useCallback((area: DoePriceLocation | null) => {
     if (Platform.OS !== 'web') return;
@@ -184,14 +183,10 @@ function useFuelAreaState(pathname: string) {
   const place = visibleSelection ? doeLocationLabel(visibleSelection) : null;
   const areaTitle = place ?? (authLoading || authenticated && fuel.initialLocationPending ? 'Finding your area…' : 'Choose an area');
   const shortAreaTitle = (visibleSelection?.city || visibleSelection?.province) ?? areaTitle;
-  const openCitySearch = (source: 'header' | 'map') => {
-    if (citySearchSource === source) {
-      closeCitySearch();
-      return;
-    }
+  const openCitySearch = () => {
     if (areaDirectory?.error) setDirectory(undefined);
     if (geography?.failed) setGeography(undefined);
-    setSearchState({ source, pathname, session: browseSession, query: '', focused: false, limit: locationBatchSize });
+    setSearchState({ pathname, session: browseSession, query: '', focused: false, limit: locationBatchSize });
   };
   const citySearchInput = showCities && <TextInput {...keepSearchOpen}
     autoFocus value={search}
@@ -201,9 +196,6 @@ function useFuelAreaState(pathname: string) {
     underlineColorAndroid="transparent"
     onFocus={() => setSearchState(current => current && { ...current, focused: true })}
     onBlur={() => setSearchState(current => current && { ...current, focused: false })}
-    onKeyPress={event => {
-      if (citySearchSource === 'map' && event.nativeEvent.key === 'Escape') closeCitySearch();
-    }}
     style={[styles.search, web && styles.webSearch, web && activeSearch?.focused && styles.webSearchFocused, { color: theme.text }]} />;
   const loadingDirectory = (!index && !geography?.failed) || !areaDirectory;
   const citySearchResults = activeSearch && <View {...keepSearchOpen} style={styles.cityList}>
@@ -240,7 +232,7 @@ function useFuelAreaState(pathname: string) {
     </ScrollView>
   </View>;
   return { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
-    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, citySearchSource,
+    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, showCities,
     citySearchInput, citySearchResults, closeCitySearch, openCitySearch, choose, rememberArea, returnToLocation,
     searchedSelection: selection?.session === browseSession && selection.fromSearch ? selection : null };
 }

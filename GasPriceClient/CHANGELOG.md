@@ -5,6 +5,9 @@
 ### Changed
 - Show circular company logos on individual and grouped fuel map pins.
 
+### Removed
+- Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
+
 ## [1.7.0] - 2026-12-03
 
 ### Added

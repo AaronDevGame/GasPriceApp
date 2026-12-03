@@ -19,7 +19,7 @@ import { doeCoverageLabel, doeLocationLabel, type DoePreviousPrice, type DoePric
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { DesktopFuelAreaSlot } from '@/fuel/desktop-fuel-area-slot';
-import { browseKey, defaultLocation, keepSearchOpen, outsidePressEvent, useFuelArea } from '@/fuel/fuel-area';
+import { browseKey, defaultLocation, outsidePressEvent, useFuelArea } from '@/fuel/fuel-area';
 import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
@@ -100,8 +100,8 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
 export default function FuelPricesScreen() {
   const focused = useIsFocused();
   const { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
-    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, citySearchSource,
-    citySearchInput, citySearchResults, closeCitySearch, openCitySearch, choose, rememberArea, returnToLocation,
+    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, showCities,
+    closeCitySearch, choose, rememberArea, returnToLocation,
     searchedSelection } = useFuelArea();
   const { comparison, setComparison } = useHeaderComparison();
   const news = useLatestNews({ refreshOnForeground: false });
@@ -348,7 +348,7 @@ export default function FuelPricesScreen() {
   </View>;
 
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}
-    {...(citySearchSource && (!web || citySearchSource === 'map') && { [outsidePressEvent]: closeCitySearch })}>
+    {...(!web && showCities && { [outsidePressEvent]: closeCitySearch })}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
     <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
       {web && !desktop && <MobileWebFuelAreaHeader summary={areaPriceSummary} />}
@@ -438,17 +438,7 @@ export default function FuelPricesScreen() {
               locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
               onReturnToLocation={returnToLocation}
               locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing}
-              citySearchButton={{
-                ...keepSearchOpen,
-                accessibilityLabel: 'Choose city or province',
-                accessibilityState: { expanded: citySearchSource === 'map', disabled: !authenticated },
-                disabled: !authenticated,
-                onPress: () => openCitySearch('map'),
-              }}
-              citySearchInput={citySearchSource === 'map' && citySearchInput}>
-              {citySearchSource === 'map' && citySearchResults}
-            </FuelMap>
+              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           </View>
           <View style={[styles.panel, styles.comparison, web && dashboard.webPanel, web && desktop && dashboard.desktopPanel]}
             onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>

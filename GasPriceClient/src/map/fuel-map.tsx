@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { FuelAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { MapController } from './controller';
 import { mapCache } from './cache';
@@ -36,15 +36,12 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource, citySearchButton, citySearchInput, children }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   stationPriceSource?: StationPriceSource;
-  citySearchButton?: PressableProps;
-  citySearchInput?: ReactNode;
-  children?: ReactNode;
   onReturnToLocation?(): void;
   onRequestLocation?(): void;
   locationPermission?: LocationPermission;
@@ -334,20 +331,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const compactLevelButtons = width < 560;
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
-  const citySearchOpen = citySearchButton?.accessibilityState?.expanded;
   // Keep room for scaled geographic labels.
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
-  const searchButton = citySearchButton && <Pressable {...citySearchButton} accessibilityRole="button"
-    aria-expanded={citySearchOpen}
-    style={({ pressed, hovered }) => [pill.item, styles.citySearchButton, levelButtonSize,
-      (pressed || hovered) && (web ? pill.webItemActive : styles.levelButtonHover),
-      citySearchButton.disabled && styles.levelButtonDisabled]}>
-    <AppIcon name="search" color={web ? WebHeaderText : FuelAccent} />
-  </Pressable>;
   return <View style={styles.wrapper}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      {!citySearchOpen && <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
+      <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
         <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
         {!canLocate && metroBounds && snapshot.viewport && <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.metroButtonFrame]}>
@@ -363,9 +352,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             {!web && metroButtonActive && <View style={styles.nativeLevelIndicator} />}
           </Pressable>
         </View>}
-      </View>}
-      <View style={[styles.toolbarControls, wide && styles.wideToolbarControls, citySearchOpen && styles.searchRow]}>
-        {citySearchOpen ? citySearchInput : <View
+      </View>
+      <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
+        <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
           <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
             style={wide ? styles.wideLevelScroller : styles.fillLevelScroller}
@@ -396,11 +385,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               {!web && !!snapshot.viewport && level === item.level && <View style={styles.nativeLevelIndicator} />}
             </Pressable>)}
           </ScrollView>
-          {searchButton}
-        </View>}
+        </View>
       </View>
     </View>
-    {children}
     {showMapCredits && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCredits }}
       onPress={() => setShowCredits(value => !value)}>
       <ThemedText type="small" themeColor="textSecondary">Map credits {showCredits ? '↑' : '↓'}</ThemedText>
@@ -528,8 +515,6 @@ const styles = StyleSheet.create({
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   wideToolbarControls: { maxWidth: '76%' },
-  searchRow: { width: '100%', maxWidth: '100%' },
-  citySearchButton: { width: 44, flexShrink: 0, paddingHorizontal: 0 },
   levelPill: { flexShrink: 1, minWidth: 0, alignItems: 'center' },
   fullWidthLevelPill: { width: '100%' },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
