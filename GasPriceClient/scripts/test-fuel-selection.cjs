@@ -67,7 +67,8 @@ function harness(options = {}) {
   const cells = [], pendingEffects = [], calls = [];
   const prices = new Map();
   const listeners = new Set();
-  const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadPrices() {}, async loadBoundaries() {},
+  const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadIndex() { return index; },
+    async loadPrices() {}, async loadBoundaries() {},
     feature: id => options.boundary?.id === id ? options.boundary : undefined,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
   const auth = { session: { state: 'authenticated' }, loading: false, restore: async () => { calls.push('restore'); } };
@@ -141,7 +142,11 @@ function harness(options = {}) {
   overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
-  const globals = { localStorage: options.storage, document: { addEventListener() {}, removeEventListener() {} } };
+  const documentEvents = new Map();
+  const globals = { localStorage: options.storage, document: {
+    addEventListener(name, fn) { documentEvents.set(name, fn); },
+    removeEventListener(name, fn) { if (documentEvents.get(name) === fn) documentEvents.delete(name); },
+  } };
   const areaModule = compile('fuel/fuel-area', overrides, globals);
   overrides['@/fuel/fuel-area'] = areaModule;
   const headers = compile('components/fuel-area-header', overrides, globals);
@@ -203,7 +208,7 @@ function harness(options = {}) {
       try { return node.type(node.props); } finally { cursor = previousCursor; }
     };
   };
-  return { settle, nodes, button, calls, fuel, auth, render, mountChild,
+  return { settle, nodes, button, calls, fuel, auth, render, mountChild, documentEvents,
     navigate(pathname) { options.pathname = pathname; dirty = true; },
     setMapPrice(id, price) { prices.set(id, price); for (const listener of listeners) listener(); }, foreground: () => foreground(), setResponse: fn => { response = fn; } };
 }
@@ -232,9 +237,10 @@ function harness(options = {}) {
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(mobile).props.onPress();
   await mobile.settle();
-  assert.equal(areaButton(mobile).props.accessibilityState.expanded, true);
+  assert.equal(areaButton(mobile), undefined, 'The mobile header replaces the location button with search');
   assert(mobile.nodes().some(node => node.type === 'TextInput' && node.props.autoFocus));
   assert.equal(map(mobile).citySearchButton.accessibilityState.expanded, false);
+  mobile.nodes().find(node => node.type === 'TextInput').props.onChangeText('Cebu City'); await mobile.settle();
   mobile.button('Cebu City').props.onPress();
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Cebu City');
@@ -418,8 +424,15 @@ function harness(options = {}) {
     ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows estimates below the top header selector');
   assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(desktop).props.onPress(); await desktop.settle();
-  assert.equal(areaButton(desktop).props.accessibilityState.expanded, true);
+  assert.equal(areaButton(desktop), undefined, 'The desktop header replaces the location button with search');
   assert(desktop.nodes().some(n => n.type === 'TextInput' && n.props.placeholder === 'Search city or province'));
+  assert(desktop.button('Manila').props.accessibilityState.selected);
+  assert(hasText(desktop, '✓'));
+  desktop.documentEvents.get('keydown')({ key: 'Escape', preventDefault() {} });
+  await desktop.settle();
+  assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Manila');
+  areaButton(desktop).props.onPress(); await desktop.settle();
+  desktop.nodes().find(node => node.type === 'TextInput').props.onChangeText('Cebu City'); await desktop.settle();
   desktop.button('Cebu City').props.onPress(); await desktop.settle();
   assert.equal(areaButton(desktop).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert(!hasText(desktop, 'Est. ₱/L'), 'Switching area clears the previous estimates');
@@ -452,6 +465,16 @@ function harness(options = {}) {
     assert.equal(input(), undefined);
     areaButton(tabs).props.onPress(); await tabs.settle();
     assert.equal(input().props.value, '', 'Reopening the picker clears the previous query');
+    input().props.onChangeText('Negros Oriental'); await tabs.settle();
+    assert(tabs.button('Amlan'), 'Province search includes municipalities without current DOE reports');
+    tabs.button('Close location search').props.onPress(); await tabs.settle();
+    assert.equal(input(), undefined);
+    assert.equal(areaButton(tabs).props.accessibilityLabel, 'Change fuel price location. Cebu City');
+    areaButton(tabs).props.onPress(); await tabs.settle();
+    input().props.onChangeText('Zamboanguita'); await tabs.settle();
+    tabs.button('Zamboanguita').props.onPress(); await tabs.settle();
+    assert.equal(areaHeading(tabs), 'Zamboanguita');
+    assert.equal(map(tabs).location.province, 'Negros Oriental');
   }
   const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
   assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
@@ -519,14 +542,22 @@ function harness(options = {}) {
   const searchButton = () => map(h).citySearchButton;
   const searchInput = () => map(h).citySearchInput;
   const searchMenu = () => map(h).children;
-  const searchResults = () => searchMenu().props.children[0];
+  const searchList = () => searchMenu().props.children;
+  const searchResults = () => searchList().props.children[0];
   assert.equal(searchButton().accessibilityState.expanded, false);
   searchButton().onPress(); await h.settle();
   assert.equal(browserCalls(h).at(-1), 'default', 'Area search loads its directory on demand');
   assert.equal(searchButton().accessibilityState.expanded, true);
-  assert.equal(searchResults().length, 10);
-  const resultName = index => searchResults()[index].props.children[0].props.children;
+  const resultName = index => searchResults()[index].props.children[0].props.children[0].props.children;
   assert.equal(resultName(0), 'Cebu City', 'The selected city appears first');
+  const initialCount = searchResults().length;
+  const nearListEnd = { nativeEvent: { contentSize: { height: 2000 }, contentOffset: { y: 1712 }, layoutMeasurement: { height: 288 } } };
+  searchList().props.onScroll(nearListEnd); await h.settle();
+  assert(searchResults().length > initialCount, 'Scrolling reveals additional locations');
+  for (let batch = 0; batch < 52; batch++) { searchList().props.onScroll(nearListEnd); await h.settle(); }
+  assert.equal(searchResults().length, index.cities.length + 13, 'Browsing reaches the entire map directory and DOE-only entries');
+  const alphabetical = searchResults().slice(1).map((_, index) => resultName(index + 1));
+  assert(alphabetical.every((name, index) => index === 0 || alphabetical[index - 1].localeCompare(name) <= 0));
   searchInput().props.onChangeText('cebu'); await h.settle();
   assert.equal(resultName(0), 'Cebu City', 'City prefix matches come before province-only matches');
   assert.equal(resultName(1), 'North Cebu', 'City substring matches come before province-only matches');

@@ -13,6 +13,10 @@ function cityMatchesProvince(city: City, province: string) {
   return areaName(city.groupName) === name || areaName(city.regionName) === name ||
     (city.regionId === '1300000000' && ['metromanila', 'ncr', 'nationalcapitalregion', 'nationalcapitalregionncr'].includes(name));
 }
+export function locationForCity(city: City): DoePriceLocation {
+  return { city: city.name.replace(/^(City|Municipality) of /i, ''),
+    province: city.regionId === '1300000000' ? 'Metro Manila' : city.groupName };
+}
 export function sameLocation(a: DoePriceLocation, b: DoePriceLocation) {
   return areaName(a.city) === areaName(b.city) && areaName(a.province) === areaName(b.province);
 }

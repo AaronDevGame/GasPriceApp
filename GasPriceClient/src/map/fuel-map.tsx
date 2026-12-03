@@ -20,7 +20,7 @@ import { stationPriceLookup, type StationPricing, type StationPriceSource } from
 import type { Station, StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
-import { mapAreaForLocation, locationForMapArea } from '@/fuel/selection';
+import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
 import type { Coordinates, DoePriceLocation } from '@/fuel/api';
@@ -318,8 +318,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     const city = !area.id.includes(':') ? area.members[0] : undefined;
     const known = locationForMapArea(area, locations);
     if (city) {
-      onLocationChange?.(known ?? { city: city.name.replace(/^(City|Municipality) of /i, ''),
-        province: city.regionId === '1300000000' ? 'Metro Manila' : city.groupName }, city.id);
+      onLocationChange?.(known ?? locationForCity(city), city.id);
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
