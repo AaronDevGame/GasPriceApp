@@ -202,7 +202,8 @@ button.stationCard {
   font-size: 10px;
 }
 
-.stationPriceRow {
+.stationPriceRow,
+.stationPairRow {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -210,6 +211,17 @@ button.stationCard {
   font-variant-numeric: tabular-nums;
 }
 
+.stationPairRow {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stationPairRow .stationHeading {
+  min-width: 0;
+}
+
+.stationPairRow > strong,
 .stationPriceRow > * {
   white-space: nowrap;
 }
@@ -219,6 +231,7 @@ button.stationCard {
   border-color: #ff8a3d;
 }
 
-.stationCardSelected .stationPriceRow strong {
+.stationCardSelected .stationPriceRow strong,
+.stationCardSelected .stationPairRow strong {
   color: #ff8a3d;
 }

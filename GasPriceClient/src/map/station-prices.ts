@@ -58,17 +58,39 @@ export function stationPinTitle(station: StationMarker, pricing?: StationPricing
   return `${station.count} fuel stations. ${stationPinOpensDetails(station, pricing) ? 'View station details' : 'Zoom in'}`;
 }
 
+function previewPrice(member: Station, pricing: StationPricing, grade: string, unit = '') {
+  const { source, company } = stationCompanyPrice(member, pricing);
+  const range = source && company?.rows.find(row => row.range?.fuelGrade === grade)?.range;
+  return range ? `from ₱${range.minPricePerLiter.toFixed(2)}${unit}` : undefined;
+}
+
 export function stationCard(station: StationMarker, pricing: StationPricing) {
-  const names = (station.members ?? [station]).map(member => member.name);
-  const { source, company } = station.count === 1 ? stationCompanyPrice(station, pricing) : {};
-  const rows = source ? company?.rows.filter(row => row.price !== '—') : undefined;
-  const interactive = !!rows || (station.count > 1 && hasStationPrices(station, pricing));
-  const status = rows && source ? `${source.label} · ₱/L`
-    : interactive ? 'View station prices' : stationPricesUnavailable;
-  return { station, names, rows, interactive, status };
+  const members = station.members ?? [station];
+  const names = members.map(member => member.name);
+  if (station.count === 2) {
+    const pricesByMember = members.map(member => previewPrice(member, pricing, 'RON 91') ?? '—');
+    return { station, names, pricesByMember, interactive: true, status: 'Gas 91 · per liter',
+      hasPreviewPrices: pricesByMember.some(price => price !== '—') };
+  }
+
+  const rows = station.count === 1 ? [
+    { label: 'Gas 91', grade: 'RON 91' },
+    { label: 'Diesel', grade: 'DIESEL' },
+  ].flatMap(({ label, grade }) => {
+    const price = previewPrice(station, pricing, grade, '/L');
+    return price ? [{ label, price }] : [];
+  }) : [];
+  const hasPreviewPrices = rows.length > 0;
+  const interactive = station.count > 1 || hasPreviewPrices || hasStationPrices(station, pricing);
+  const status = hasPreviewPrices ? undefined : interactive ? 'View station prices' : stationPricesUnavailable;
+  return { station, names, rows, interactive, status, hasPreviewPrices };
 }
 
 export type StationCard = ReturnType<typeof stationCard>;
+
+export function stationCardContentKey(card: StationCard) {
+  return JSON.stringify([card.names, card.status, card.rows, card.pricesByMember, card.interactive]);
+}
 
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {
   const companies = new Map<string, { name: string; grades: Map<string, CompanyPrice> }>();

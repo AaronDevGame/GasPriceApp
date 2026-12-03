@@ -24,7 +24,7 @@ export function placeStationCards(cards: readonly StationCard[], stations: reado
     const placement = pins.get(card.station.id);
     if (!placement) return [];
     const { point: [x], pin } = placement;
-    const priority = isSelectedStation(card.station, selection) ? 2 : Number(!!card.rows);
+    const priority = isSelectedStation(card.station, selection) ? 2 : Number(card.hasPreviewPrices);
     return [{ card, x, pin, priority }];
   }).sort((a, b) => b.priority - a.priority);
   const placed = new Map<string, Placement>();

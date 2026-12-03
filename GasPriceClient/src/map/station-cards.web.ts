@@ -4,7 +4,7 @@ import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/sta
 
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
-import { stationCard, stationHasCard, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationCardContentKey, stationHasCard, type StationCard, type StationPricing } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 import classes from './map-renderer.module.css';
@@ -26,7 +26,14 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     element.addEventListener('click', () => open(card.station));
     google.maps.OverlayView.preventMapHitsFrom(element);
   }
-  for (const { id, name } of card.station.members ?? [card.station]) {
+  const status = card.status && document.createElement('span');
+  if (status) {
+    status.className = classes.stationStatus;
+    status.textContent = card.status ?? '';
+    if (card.pricesByMember) element.appendChild(status);
+  }
+  const members = card.station.members ?? [card.station];
+  for (const [index, { id, name }] of members.entries()) {
     const heading = document.createElement('span');
     heading.className = classes.stationHeading;
     const logo = stationMapBrand(name, id)?.logo;
@@ -49,12 +56,18 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     label.className = classes.stationName;
     label.textContent = name;
     heading.appendChild(label);
-    element.appendChild(heading);
+    if (card.pricesByMember) {
+      const row = document.createElement('span');
+      row.className = classes.stationPairRow;
+      const value = document.createElement('strong');
+      value.textContent = card.pricesByMember[index];
+      row.append(heading, value);
+      element.appendChild(row);
+    } else {
+      element.appendChild(heading);
+    }
   }
-  const status = document.createElement('span');
-  status.className = classes.stationStatus;
-  status.textContent = card.status;
-  element.appendChild(status);
+  if (status && !card.pricesByMember) element.appendChild(status);
   for (const { label, price } of card.rows ?? []) {
     const row = document.createElement('span');
     row.className = classes.stationPriceRow;
@@ -69,32 +82,33 @@ function createCard(card: StationCard, open: StationPricing['open']) {
 }
 
 export function createStationCards() {
-  const entries = new Map<string, { card: StationCard; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
+  const entries = new Map<string, { card: StationCard; contentKey: string; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition }: StationCardFrame,
     stations: readonly StationMarker[], pricing: StationPricing | undefined) => {
-    if (!pricing || data?.source?.label !== pricing.source?.label || data?.lookup !== pricing.lookup) {
+    if (!pricing) {
       for (const { element } of entries.values()) element.remove();
       entries.clear();
-      if (!pricing) {
-        data = undefined;
-        positions = undefined;
-        return false;
-      }
+      data = undefined;
+      positions = undefined;
+      return false;
     }
+    const pricingChanged = data?.source !== pricing.source || data?.lookup !== pricing.lookup || data?.priceFor !== pricing.priceFor;
     data = pricing;
     const remaining = new Set(entries.keys());
     for (const station of stations) {
       if (!stationHasCard(station)) continue;
       remaining.delete(station.id);
       const previous = entries.get(station.id);
-      if (previous?.card.station === station) continue;
-      previous?.element.remove();
+      if (previous?.card.station === station && !pricingChanged) continue;
       const card = stationCard(station, pricing);
+      const contentKey = stationCardContentKey(card);
+      if (previous?.card.station === station && previous.contentKey === contentKey) continue;
+      previous?.element.remove();
       const element = createCard(card, station => data?.open(station));
       root.appendChild(element);
-      entries.set(station.id, { card, element });
+      entries.set(station.id, { card, contentKey, element });
     }
     for (const id of remaining) {
       entries.get(id)?.element.remove();

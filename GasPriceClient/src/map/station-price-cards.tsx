@@ -13,7 +13,7 @@ import { project } from './geometry';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
-import { stationCard, stationCompanyPrice, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationCardContentKey, stationCompanyPrice, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
@@ -40,10 +40,23 @@ function StationHeading({ station: { id, name }, compact = false, header = false
 }
 
 function StationCardContents({ card, selected = false }: { card: StationCard; selected?: boolean }) {
+  const { status, pricesByMember, rows } = card;
+  const statusText = status && <Text maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>;
+  const amount = (price: string) => <Text maxFontSizeMultiplier={1.1}
+    style={[styles.amount, selected && styles.highlightedAmount]}>{price}</Text>;
   return <>
-    {(card.station.members ?? [card.station]).map(station => <StationHeading key={station.id} station={station} compact />)}
-    <Text maxFontSizeMultiplier={1} style={styles.source}>{card.status}</Text>
-    {card.rows && <PriceRows rows={card.rows} highlighted={selected} />}
+    {pricesByMember && statusText}
+    {(card.station.members ?? [card.station]).map((station, index) => pricesByMember
+      ? <View key={station.id} style={styles.pairRow}>
+        <StationHeading station={station} compact />
+        {amount(pricesByMember[index])}
+      </View>
+      : <StationHeading key={station.id} station={station} compact />)}
+    {!pricesByMember && statusText}
+    {rows?.map(({ label, price }) => <View key={label} style={styles.row}>
+      <Text maxFontSizeMultiplier={1.1} style={styles.grade}>{label}</Text>
+      {amount(price)}
+    </View>)}
   </>;
 }
 
@@ -57,7 +70,7 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const sizes = new Map<string, { width: number; height: number }>();
   const pending = cards.flatMap(card => {
-    const key = JSON.stringify([maxWidth, card.names, card.status, card.rows]);
+    const key = `${maxWidth}:${stationCardContentKey(card)}`;
     const measured = measurements.get(card.station.id);
     if (measured?.key !== key) return [{ card, key }];
     sizes.set(card.station.id, measured);
@@ -184,6 +197,7 @@ const styles = StyleSheet.create({
   stationHeading: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
+  pairRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nozzle: { width: 13, height: 13 },
