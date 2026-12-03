@@ -58,10 +58,10 @@ export function stationPinTitle(station: StationMarker, pricing?: StationPricing
   return `${station.count} fuel stations. ${stationPinOpensDetails(station, pricing) ? 'View station details' : 'Zoom in'}`;
 }
 
-function previewPrice(member: Station, pricing: StationPricing, grade: string, unit = '') {
+function previewPrice(member: Station, pricing: StationPricing, grade: string) {
   const { source, company } = stationCompanyPrice(member, pricing);
   const range = source && company?.rows.find(row => row.range?.fuelGrade === grade)?.range;
-  return range ? `from ₱${range.minPricePerLiter.toFixed(2)}${unit}` : undefined;
+  return range ? `₱${range.minPricePerLiter.toFixed(2)}` : undefined;
 }
 
 export function stationCard(station: StationMarker, pricing: StationPricing) {
@@ -69,16 +69,16 @@ export function stationCard(station: StationMarker, pricing: StationPricing) {
   const names = members.map(member => member.name);
   if (station.count === 2) {
     const pricesByMember = members.map(member => previewPrice(member, pricing, 'RON 91') ?? '—');
-    return { station, names, pricesByMember, interactive: true, status: 'Gas 91 · per liter',
+    return { station, names, pricesByMember, interactive: true, status: 'Gas',
       hasPreviewPrices: pricesByMember.some(price => price !== '—') };
   }
 
-  const rows = station.count === 1 ? [
-    { label: 'Gas 91', grade: 'RON 91' },
-    { label: 'Diesel', grade: 'DIESEL' },
-  ].flatMap(({ label, grade }) => {
-    const price = previewPrice(station, pricing, grade, '/L');
-    return price ? [{ label, price }] : [];
+  const rows = station.count === 1 ? ([
+    { label: 'Gas', grade: 'RON 91', fuel: 'gasoline' },
+    { label: 'Diesel', grade: 'DIESEL', fuel: 'diesel' },
+  ] as const).flatMap(({ label, grade, fuel }) => {
+    const price = previewPrice(station, pricing, grade);
+    return price ? [{ label, price, fuel }] : [];
   }) : [];
   const hasPreviewPrices = rows.length > 0;
   const interactive = station.count > 1 || hasPreviewPrices || hasStationPrices(station, pricing);

@@ -1205,14 +1205,14 @@ assert.equal(stationCard(pricedStation, { lookup }).interactive, false, 'Names a
 assert.equal(stationCard(pricedStation, pricing).names[0], 'Flying V Anabu', 'Use the branch name on priced stations too');
 const pricedPreview = stationCard(pricedStation, pricing);
 assert.deepEqual(Array.from(pricedPreview.rows, ({ label, price }) => [label, price]),
-  [['Gas 91', 'from ₱61.00/L'], ['Diesel', 'from ₱81.49/L']], 'Single cards show the low ends for Gas 91 and Diesel');
+  [['Gas', '₱61.00'], ['Diesel', '₱81.49']], 'Single cards show the low ends for Gas 91 and Diesel');
 assert.equal(pricedPreview.status, undefined, 'The price source remains in details');
 
 const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
 assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
 assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
-assert.equal(namedGroup.status, 'Gas 91 · per liter');
-assert.deepEqual(Array.from(namedGroup.pricesByMember), ['—', 'from ₱61.00'], 'A pair compares the same fuel grade and marks a missing price');
+assert.equal(namedGroup.status, 'Gas');
+assert.deepEqual(Array.from(namedGroup.pricesByMember), ['—', '₱61.00'], 'A pair compares the same fuel grade and marks a missing price');
 const petron = { ...namedStation, id: 'petron', name: 'Petron' };
 const globalOil = { ...pricedStation, id: 'global-oil', name: 'Global Oil' };
 const comparisonPair = { ...petron, count: 2, members: [petron, globalOil] };
@@ -1224,7 +1224,7 @@ const bacoorPrices = { cityId: 'bacoor', label: 'City estimate', prices: [
   { oilCompany: 'Global Oil', fuelGrade: 'RON 91', minPricePerLiter: 62, maxPricePerLiter: 68 },
 ] };
 const comparisonPricing = { ...pricing, priceFor: member => member === petron ? imusPrices : bacoorPrices };
-assert.deepEqual(Array.from(stationCard(comparisonPair, comparisonPricing).pricesByMember), ['from ₱65.00', 'from ₱62.00'],
+assert.deepEqual(Array.from(stationCard(comparisonPair, comparisonPricing).pricesByMember), ['₱65.00', '₱62.00'],
   'A two-station card uses each station’s own city and brand');
 assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View station prices');
 
@@ -1309,7 +1309,12 @@ assert.match(logoFrame.children[0].src, /flyingv\.png$/, 'Unselected station car
 assert.equal(branchName.textContent, pricedStation.name);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false');
 assert.deepEqual(pricedElement.children.slice(1).map(row => row.children.map(child => child.textContent)),
-  [['Gas 91', 'from ₱61.00/L'], ['Diesel', 'from ₱81.49/L']], 'The web preview omits RON 95 and the source line');
+  [['Gas', '₱61.00'], ['Diesel', '₱81.49']], 'The web preview omits RON 95 and the source line');
+const { mapLabelFuelColors } = stationHarness.load('labels');
+assert.deepEqual(pricedElement.children.slice(1).map(row => row.children[0].style.color),
+  [mapLabelFuelColors.gasoline, mapLabelFuelColors.diesel], 'Color follows the fuel labels');
+assert(pricedElement.children.slice(1).every(row => row.children[1].style.color === undefined),
+  'Amounts retain the card’s text color');
 
 pricedElement.click();
 assert.equal(opened, pricedStation);
@@ -1381,13 +1386,14 @@ draw(frame, [], undefined);
 assert.equal(rootElement.children.length, 0, 'Leaving the street view removes station cards');
 draw(frame, [comparisonPair], comparisonPricing);
 const pairElement = rootElement.children[0];
-assert.equal(pairElement.children[0].textContent, 'Gas 91 · per liter');
-assert.deepEqual(pairElement.children.slice(1).map(row => row.children[1].textContent), ['from ₱65.00', 'from ₱62.00']);
+assert.equal(pairElement.children[0].textContent, 'Gas');
+assert.equal(pairElement.children[0].style.color, mapLabelFuelColors.gasoline);
+assert.deepEqual(pairElement.children.slice(1).map(row => row.children[1].textContent), ['₱65.00', '₱62.00']);
 draw(frame, [comparisonPair], { ...comparisonPricing, priceFor: member => comparisonPricing.priceFor(member) });
 assert.equal(rootElement.children[0], pairElement, 'An unchanged preview keeps its mounted card as pricing resolves');
 draw(frame, [comparisonPair], { ...comparisonPricing, priceFor: member => member === petron ? imusPrices : undefined });
 const updatedPair = rootElement.children[0];
-assert.deepEqual(updatedPair.children.slice(1).map(row => row.children[1].textContent), ['from ₱65.00', '—'],
+assert.deepEqual(updatedPair.children.slice(1).map(row => row.children[1].textContent), ['₱65.00', '—'],
   'The existing pair reflects price availability changes');
 draw(frame, [], undefined);
 

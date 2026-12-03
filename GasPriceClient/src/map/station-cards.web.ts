@@ -2,6 +2,7 @@ import { Asset } from 'expo-asset';
 
 import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/station-brands';
 
+import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { stationCard, stationCardContentKey, stationHasCard, type StationCard, type StationPricing } from './station-prices';
@@ -30,7 +31,10 @@ function createCard(card: StationCard, open: StationPricing['open']) {
   if (status) {
     status.className = classes.stationStatus;
     status.textContent = card.status ?? '';
-    if (card.pricesByMember) element.appendChild(status);
+    if (card.pricesByMember) {
+      status.style.color = mapLabelFuelColors.gasoline;
+      element.appendChild(status);
+    }
   }
   const members = card.station.members ?? [card.station];
   for (const [index, { id, name }] of members.entries()) {
@@ -68,11 +72,12 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     }
   }
   if (status && !card.pricesByMember) element.appendChild(status);
-  for (const { label, price } of card.rows ?? []) {
+  for (const { label, price, fuel } of card.rows ?? []) {
     const row = document.createElement('span');
     row.className = classes.stationPriceRow;
     const grade = document.createElement('span');
     grade.textContent = label;
+    grade.style.color = mapLabelFuelColors[fuel];
     const value = document.createElement('strong');
     value.textContent = price;
     row.append(grade, value);

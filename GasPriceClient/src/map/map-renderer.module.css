@@ -230,8 +230,3 @@ button.stationCard {
   z-index: 1;
   border-color: #ff8a3d;
 }
-
-.stationCardSelected .stationPriceRow strong,
-.stationCardSelected .stationPairRow strong {
-  color: #ff8a3d;
-}

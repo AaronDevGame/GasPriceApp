@@ -100,7 +100,7 @@ Before release, use restricted real keys and the deployed backend to test live w
 
 The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes named and unnamed OSM fuel points and station footprints independently of DOE reporting. Station pins appear throughout the visible map in Cities view. At maximum zoom each mapped record has its own pin. At lower zooms within Cities view, grouped pins fan out distinct company logos and show the total station count. Groups with more than four stations show up to three logos.
 
-Single-station map cards show starting prices for **Gas 91** and **Diesel**. Two-station groups show each station’s starting **Gas 91** price, with a dash where no price is available. Three-station cards link to station details. Station details show the source and full ranges for **Gasoline 91**, **Gasoline 95**, and **Diesel**.
+Single-station map cards show the lowest prices with a green **Gas** label for RON 91 and a yellow **Diesel** label. Two-station groups compare RON 91 under **Gas**, with a dash where no price is available. Three-station cards link to station details. Station details show the source and full ranges for **Gasoline 91**, **Gasoline 95**, and **Diesel**.
 
 In the company prices table, tap a company with a mapped station in the selected city to zoom to its nearest matching station and open its price details. The app measures distance from your location when it is inside the city and from the city’s map label otherwise.
 

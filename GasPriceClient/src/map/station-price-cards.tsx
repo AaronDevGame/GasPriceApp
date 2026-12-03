@@ -10,6 +10,7 @@ import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { drivingRouteSummary, type DrivingRoute } from './driving-route';
 import { project } from './geometry';
+import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
@@ -39,11 +40,10 @@ function StationHeading({ station: { id, name }, compact = false, header = false
   </View>;
 }
 
-function StationCardContents({ card, selected = false }: { card: StationCard; selected?: boolean }) {
+function StationCardContents({ card }: { card: StationCard }) {
   const { status, pricesByMember, rows } = card;
-  const statusText = status && <Text maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>;
-  const amount = (price: string) => <Text maxFontSizeMultiplier={1.1}
-    style={[styles.amount, selected && styles.highlightedAmount]}>{price}</Text>;
+  const statusText = status && <Text maxFontSizeMultiplier={1} style={[styles.source, pricesByMember && styles.gasoline]}>{status}</Text>;
+  const amount = (price: string) => <Text maxFontSizeMultiplier={1.1} style={styles.amount}>{price}</Text>;
   return <>
     {pricesByMember && statusText}
     {(card.station.members ?? [card.station]).map((station, index) => pricesByMember
@@ -53,8 +53,8 @@ function StationCardContents({ card, selected = false }: { card: StationCard; se
       </View>
       : <StationHeading key={station.id} station={station} compact />)}
     {!pricesByMember && statusText}
-    {rows?.map(({ label, price }) => <View key={label} style={styles.row}>
-      <Text maxFontSizeMultiplier={1.1} style={styles.grade}>{label}</Text>
+    {rows?.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
+      <Text maxFontSizeMultiplier={1.1} style={[styles.grade, styles[fuel]]}>{label}</Text>
       {amount(price)}
     </View>)}
   </>;
@@ -97,7 +97,7 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
       const { x, y, width, height } = position;
       const selected = isSelectedStation(station, selection);
       const style = [styles.card, selected && styles.selectedCard];
-      const contents = <StationCardContents card={card} selected={selected} />;
+      const contents = <StationCardContents card={card} />;
       return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
       ]}>
@@ -197,6 +197,8 @@ const styles = StyleSheet.create({
   stationHeading: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
+  gasoline: { color: mapLabelFuelColors.gasoline },
+  diesel: { color: mapLabelFuelColors.diesel },
   pairRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
