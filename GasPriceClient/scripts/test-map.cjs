@@ -97,6 +97,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
+    if (spec === './location-search-shimmer') return { LocationSearchShimmer: 'LocationSearchShimmer' };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
     if (spec === './nearby-fuel-comparison') return { __esModule: true, default: 'NearbyFuelComparison' };
@@ -255,13 +256,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(camera().showsTraffic, false, 'Traffic turns off before the city overview');
   camera().onIdle(streetView);
   await trafficUI.settle();
-  assert.equal(camera().showsTraffic, false, 'Manually zooming back in leaves traffic disabled');
+  assert.equal(camera().showsTraffic, true, 'Zooming back into My location restores traffic');
   mapButton('My location').onPress();
   await trafficUI.settle();
   assert.equal(camera().showsTraffic, true, 'My location restores traffic even when already zoomed in');
   mapButton('Show cities').onPress();
   await trafficUI.settle();
   assert.equal(camera().showsTraffic, false, 'Map navigation disables traffic immediately');
+  camera().onIdle(cityView);
+  camera().onIdle(streetView);
+  await trafficUI.settle();
+  assert.equal(camera().showsTraffic, false, 'Zooming in again after geographic navigation leaves traffic disabled');
   mapButton('My location').onPress();
   await trafficUI.settle();
   camera().onSelect(bacoor.id);

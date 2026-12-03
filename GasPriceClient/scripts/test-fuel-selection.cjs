@@ -112,6 +112,7 @@ function harness(options = {}) {
       usePathname: () => options.pathname ?? '/' }, 'expo-image': { Image: 'Image' },
     'expo-font': { useFonts: () => [true] },
     './location-pulse': { LocationPulse: 'LocationPulse' },
+    './location-search-shimmer': { LocationSearchShimmer: 'LocationSearchShimmer' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './nearby-fuel-comparison': { __esModule: true, default: 'NearbyFuelComparison' },
     './driving-route': { routingConfigured: false },
@@ -606,9 +607,11 @@ function harness(options = {}) {
   const pendingMap = harness({ props: { ...mapProps, initialLocationPending: true }, snapshot: mapSnapshot });
   await pendingMap.settle();
   assert(hasText(pendingMap, 'Finding your area…'));
+  assert(pendingMap.nodes().some(n => n.type === 'LocationSearchShimmer' && n.props.active));
   assert(!pendingMap.nodes().some(n => n.type === 'MapRenderer'), 'Do not mount the Manila map while location is pending');
   const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot, boundary: imusBoundary });
   await mapHarness.settle();
+  assert(!mapHarness.nodes().some(n => n.type === 'LocationSearchShimmer'));
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;
   const myCityIcon = () => locationButton().props.children[0].props.children.props;
