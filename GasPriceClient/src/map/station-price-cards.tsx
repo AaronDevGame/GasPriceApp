@@ -20,12 +20,12 @@ import type { Point, Viewport } from './types';
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
 
 function PriceRows({ rows }: { rows: StationPriceRows }) {
-  return rows.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
+  return rows.map(({ label, price, fuel, range }) => <View key={label} style={styles.row}>
     <View style={styles.fuelLabel}>
       <Image source={fuelNozzles[fuel]} style={styles.nozzle} contentFit="contain" accessible={false} />
-      <Text maxFontSizeMultiplier={1.1} style={styles.grade}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.1} style={[styles.grade, styles[fuel]]}>{label}</Text>
     </View>
-    <Text maxFontSizeMultiplier={1.1} style={[styles.amount, styles.detailsAmount]}>{price}</Text>
+    <Text maxFontSizeMultiplier={1.1} style={[styles.amount, styles.detailsAmount]}>{range ? `₱${price}` : price}</Text>
   </View>);
 }
 
@@ -190,6 +190,7 @@ const styles = StyleSheet.create({
   company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   gasoline: { color: mapLabelFuelColors.gasoline },
+  gasoline95: { color: '#FFA2A2' },
   diesel: { color: mapLabelFuelColors.diesel },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
