@@ -24,7 +24,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, NativeHeaderShadow, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
+import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -559,8 +559,12 @@ const styles = StyleSheet.create({
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
-  stickyBar: { paddingBottom: 7 },
-  areaShadow: { boxShadow: Platform.OS === 'web' ? WebHeaderShadow : NativeHeaderShadow },
+  stickyBar: { paddingBottom: 10 },
+  areaShadow: {
+    boxShadow: Platform.OS === 'web'
+      ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'
+      : '0px 4px 6px -2px rgba(0, 0, 0, 0.72), 0px 9px 14px -5px rgba(0, 0, 0, 0.8)',
+  },
   anchoredAreaPanel: { borderTopColor: 'transparent' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
