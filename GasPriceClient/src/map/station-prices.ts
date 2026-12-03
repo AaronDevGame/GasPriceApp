@@ -82,19 +82,9 @@ const previewFuels = [
   { label: 'Diesel', grade: 'DIESEL', fuel: 'diesel' },
 ] as const;
 
-export const stationPairMinWidth = 220;
-
-export function stationCard(station: StationMarker, pricing: StationPricing, compactPair = false) {
+export function stationCard(station: StationMarker, pricing: StationPricing) {
   const members = station.members ?? [station];
   const names = members.map(member => member.name);
-  if (station.count === 2) {
-    const columns = compactPair ? previewFuels.slice(0, 1) : previewFuels;
-    const prices = members.map(member => columns.map(({ grade }) => previewPrice(member, pricing, grade) ?? '—'));
-    const pair = { columns, prices, heading: compactPair ? 'Gas prices' : undefined };
-    return { station, names, pair, interactive: true, status: compactPair ? 'View all fuel prices' : undefined,
-      hasPreviewPrices: prices.some(row => row.some(price => price !== '—')) };
-  }
-
   const rows = station.count === 1 ? previewFuels.flatMap(({ label, grade, fuel }) => {
     const price = previewPrice(station, pricing, grade);
     return price ? [{ label, price, fuel }] : [];
@@ -108,7 +98,7 @@ export function stationCard(station: StationMarker, pricing: StationPricing, com
 export type StationCard = ReturnType<typeof stationCard>;
 
 export function stationCardContentKey(card: StationCard) {
-  return JSON.stringify([card.names, card.status, card.rows, card.pair, card.interactive]);
+  return JSON.stringify([card.names, card.status, card.rows, card.interactive]);
 }
 
 export function stationPriceLookup(prices: readonly CompanyPrice[]) {

@@ -14,7 +14,7 @@ import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
-import { stationCard, stationCardContentKey, stationCompanyPrice, stationPairMinWidth, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationCardContentKey, stationCompanyPrice, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
@@ -41,27 +41,13 @@ function StationHeading({ station: { id, name }, compact = false, header = false
 }
 
 function StationCardContents({ card }: { card: StationCard }) {
-  const { status, pair, rows } = card;
-  const amount = (price: string) => <Text maxFontSizeMultiplier={1.1} style={styles.amount}>{price}</Text>;
+  const { status, rows } = card;
   return <>
-    {pair && (pair.heading
-      ? <Text maxFontSizeMultiplier={1.1} style={[styles.grade, styles.gasoline]}>{pair.heading}</Text>
-      : <View style={styles.pairRow}>
-        <View style={styles.pairName} />
-        {pair.columns.map(({ label, fuel }) => <Text key={fuel} maxFontSizeMultiplier={1.1}
-          style={[styles.grade, styles.pairPrice, styles[fuel]]}>{label}</Text>)}
-      </View>)}
-    {(card.station.members ?? [card.station]).map((station, index) => pair
-      ? <View key={station.id} style={styles.pairRow}>
-        <View style={styles.pairName}><StationHeading station={station} compact /></View>
-        {pair.columns.map(({ fuel }, column) => <Text key={fuel} maxFontSizeMultiplier={1.1}
-          style={[styles.amount, styles.pairPrice]}>{pair.prices[index][column]}</Text>)}
-      </View>
-      : <StationHeading key={station.id} station={station} compact />)}
+    {(card.station.members ?? [card.station]).map(station => <StationHeading key={station.id} station={station} compact />)}
     {status && <Text maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>}
-    {rows?.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
+    {rows.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.grade, styles[fuel]]}>{label}</Text>
-      {amount(price)}
+      <Text maxFontSizeMultiplier={1.1} style={styles.amount}>{price}</Text>
     </View>)}
   </>;
 }
@@ -72,9 +58,7 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
 }) {
   const { open, selection } = pricing;
   const maxWidth = Math.max(0, viewport.width - 2 * cityCardInset);
-  const compactPair = maxWidth < stationPairMinWidth;
-  const cards = useMemo(() => cardStations.map(station => stationCard(station, pricing, compactPair)),
-    [cardStations, pricing, compactPair]);
+  const cards = useMemo(() => cardStations.map(station => stationCard(station, pricing)), [cardStations, pricing]);
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const sizes = new Map<string, { width: number; height: number }>();
   const pending = cards.flatMap(card => {
@@ -207,9 +191,6 @@ const styles = StyleSheet.create({
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   gasoline: { color: mapLabelFuelColors.gasoline },
   diesel: { color: mapLabelFuelColors.diesel },
-  pairRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  pairName: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  pairPrice: { width: 54, textAlign: 'right' },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nozzle: { width: 13, height: 13 },

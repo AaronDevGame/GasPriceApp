@@ -7,8 +7,8 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
-- Shorten the three-station card action to **View prices**.
-- Show compact starting-price previews with green Gas labels and yellow Diesel labels. Two-station groups compare Gas and Diesel prices, with a Gas-only layout on narrow maps.
+- Keep two- and three-station map cards compact with **View prices**.
+- Show compact starting-price previews with green Gas labels and yellow Diesel labels.
 - Hide city shading and boundary outlines in **My location** mode and tighten the overlap in three-pin station groups.
 - Show stations across city and municipal boundaries in Cities view.
 - Show circular company logos on individual and grouped fuel map pins.

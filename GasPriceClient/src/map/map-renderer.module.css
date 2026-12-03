@@ -210,27 +210,6 @@ button.stationCard {
   font-variant-numeric: tabular-nums;
 }
 
-.stationPairRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px 54px;
-  align-items: center;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.stationPairCompact .stationPairRow {
-  grid-template-columns: minmax(0, 1fr) 54px;
-}
-
-.stationPairRow > :not(:first-child) {
-  text-align: right;
-}
-
-.stationPairRow .stationHeading {
-  min-width: 0;
-}
-
-.stationPairRow > strong,
 .stationPriceRow > * {
   white-space: nowrap;
 }
