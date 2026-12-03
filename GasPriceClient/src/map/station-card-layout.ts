@@ -18,7 +18,7 @@ export function placeStationCards(cards: readonly StationCard[], stations: reado
     if (!point) continue;
     const pin = stationPinRectangle(point, stationPinLayout(station));
     pins.set(id, { point, pin });
-    if (stationOverlayVisibility(pin, viewport) !== 'outside') obstacles.push(pin);
+    obstacles.push(pin);
   }
   const positions = cards.flatMap(card => {
     const placement = pins.get(card.station.id);
@@ -47,15 +47,14 @@ export function placeStationCards(cards: readonly StationCard[], stations: reado
     for (const side of order) {
       const [cx, cy] = candidates[side];
       const rectangle = { x: cx, y: cy, width: w, height: h };
-      const visibility = stationOverlayVisibility(rectangle, viewport);
-      // Resolve interior collisions before choosing a side. A clipped card keeps
-      // that side, including when the last visible pixels leave the viewport.
-      if (visibility === 'inside' && obstacles.some(other =>
+      // Resolve overlaps in the projected map plane before clipping. A nearby pin
+      // or card still occupies the same space when it crosses the viewport edge.
+      if (obstacles.some(other =>
         Math.abs(cx - other.x) < (w + other.width) / 2 + 4 &&
         Math.abs(cy - other.y) < (h + other.height) / 2 + 4)) continue;
-      const visible = visibility !== 'outside';
+      const visible = stationOverlayVisibility(rectangle, viewport) !== 'outside';
       placed.set(card.station.id, { ...rectangle, side, visible });
-      if (visible) obstacles.push(rectangle);
+      obstacles.push(rectangle);
       break;
     }
   }

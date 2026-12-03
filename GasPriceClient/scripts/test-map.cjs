@@ -1354,6 +1354,35 @@ draw(frame, [], undefined);
 draw(crowdedFrame, [namedStation, pricedStation], { ...webPricing, selection: namedStation });
 assert.equal(rootElement.children[0].style.transform, 'translate3d(178px, 208px, 0)', 'A selected card gets first choice');
 assert.notEqual(rootElement.children[1].style.transform, 'translate3d(162px, 208px, 0)', 'A priced card avoids the selected card');
+// Start with clipped, neighboring cards like the bottom-left stations in the recording.
+const { placeStationCards } = stationHarness.load('station-card-layout');
+const nearbyCards = [stationCard(namedStation, pricing), stationCard(pricedStation, pricing)];
+const cardSizes = new Map([[namedStation.id, { width: 132, height: 38 }], [pricedStation.id, { width: 158, height: 80 }]]);
+function placeNeighbors(dx, dy, previous) {
+  return placeStationCards(nearbyCards, [namedStation, pricedStation], frame.viewport, cardSizes,
+    ([x]) => [x === namedStation.lng ? 85 + dx : 95 + dx, 320 + dy], null, previous);
+}
+const clippedNeighbors = placeNeighbors(0, 0);
+const clippedName = clippedNeighbors.get(namedStation.id);
+const clippedPrice = clippedNeighbors.get(pricedStation.id);
+assert(clippedName?.visible && clippedPrice?.visible, 'Both neighboring cards are partially or fully visible');
+assert(Math.abs(clippedName.x - clippedPrice.x) >= (clippedName.width + clippedPrice.width) / 2 ||
+  Math.abs(clippedName.y - clippedPrice.y) >= (clippedName.height + clippedPrice.height) / 2,
+  'Clipping never allows the two cards to overlap');
+assert(!stationPinOverlaps([85, 320], stationPinLayout(namedStation), [clippedPrice]),
+  'The clipped price card cannot cover the neighboring station pin');
+let prior = clippedNeighbors;
+for (const [dx, dy] of [[15, 12], [80, 55], [180, 120], [80, 55], [0, 0]]) {
+  const next = placeNeighbors(dx, dy, prior);
+  for (const station of [namedStation, pricedStation]) {
+    const initial = clippedNeighbors.get(station.id);
+    const panned = next.get(station.id);
+    assert.equal(panned.side, initial.side, 'A neighboring card never changes sides during the pan');
+    assert.deepEqual([panned.x - initial.x, panned.y - initial.y], [dx, dy], 'The card only moves with the map');
+  }
+  prior = next;
+}
+
 const anchoredMarkers = cityMarkers.filter(marker => marker.id === `group:${marker.members?.[0]?.id}`);
 for (const [i, marker] of anchoredMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
