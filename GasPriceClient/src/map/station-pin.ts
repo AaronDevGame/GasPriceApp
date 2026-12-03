@@ -23,13 +23,11 @@ const fanPositions = [
   { x: 0, y: 0, angle: 0 },
   { x: -23, y: -5, angle: -15 },
   { x: 23, y: -5, angle: 15 },
-  { x: 0, y: -21, angle: 0 },
 ];
 const fanBounds = [
   { ...stationPin, width: 44 },
   { width: 64, height: 42, anchor: { x: 40, y: 40 } },
   { width: 80, height: 42, anchor: { x: 40, y: 40 } },
-  { width: 80, height: 57, anchor: { x: 40, y: 55 } },
 ];
 type MapBrand = { name: string; logo: keyof typeof stationLogoAssets };
 type PinLayout = typeof stationPin & { pins: (typeof fanPositions[number] & { brand: MapBrand })[] };
@@ -39,11 +37,10 @@ export function stationPinLayout(station: StationMarker): PinLayout {
   const cached = layouts.get(station);
   if (cached) return cached;
   const brands = new Map<MapBrand['logo'], MapBrand>();
-  const limit = station.count > 4 ? 3 : 4;
   for (const member of station.members ?? []) {
     const brand = stationMapBrand(member.name);
     if (brand?.logo && !brands.has(brand.logo)) brands.set(brand.logo, { name: brand.name, logo: brand.logo });
-    if (brands.size === limit) break;
+    if (brands.size === fanPositions.length) break;
   }
   const bounds = fanBounds[brands.size - 1] ?? stationPin;
   const pins = Array.from(brands.values(), (brand, i) => {

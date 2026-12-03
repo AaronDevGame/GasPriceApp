@@ -1212,7 +1212,7 @@ const group = (...names) => ({
 const fourStations = group('Petron Makati', 'Caltex', 'Shell C5 North', 'Seaoil');
 const fiveStations = group('Petron Makati', 'Petron Corporation', 'Caltex', 'Shell C5 North', 'Seaoil');
 const fanBrands = station => Array.from(stationPinLayout(station).pins, ({ brand }) => brand.logo).reverse();
-assert.deepEqual(fanBrands(fourStations), ['petron', 'caltex', 'shell', 'seaoil']);
+assert.deepEqual(fanBrands(fourStations), ['petron', 'caltex', 'shell'], 'Four distinct companies still show only three logos');
 assert.deepEqual(fanBrands(fiveStations), ['petron', 'caltex', 'shell'],
   'Large fans show the first distinct brands in station details order');
 assert.deepEqual(fanBrands(group('Independent fuel depot', 'Petron Gasul')), []);
