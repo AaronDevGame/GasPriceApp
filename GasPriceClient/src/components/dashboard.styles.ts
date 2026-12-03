@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 
 export const dashboardStyles = StyleSheet.create({
   page: { flex: 1 },
@@ -10,7 +10,8 @@ export const dashboardStyles = StyleSheet.create({
   webMutedText: { color: WebHeaderMutedText },
   webLink: { color: WebHeaderAccent },
   hero: { alignItems: 'center' },
-  mobileBrandArea: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4 },
+  mobileBrandArea: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4,
+    backgroundColor: WebHeaderBackground, boxShadow: WebHeaderShadow, zIndex: 1 },
   mobileBrandBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   heroContent: { width: '100%', maxWidth: 1072, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20, gap: 20 },
   desktopHeroContent: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 28, gap: 24 },

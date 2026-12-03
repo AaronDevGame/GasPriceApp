@@ -24,7 +24,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
+import { Fonts, NativeHeaderShadow, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -398,10 +398,10 @@ export default function FuelPricesScreen() {
           </View>}
         </View>
         <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
-          { backgroundColor: web ? WebHeaderBackground : theme.background }]}
+          { backgroundColor: web ? WebHeaderBackground : areaAnchored ? theme.background : undefined }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, web && areaAnchored && styles.anchoredAreaShadow,
+            priceGroupColors, styles.areaShadow,
             web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaPanelStyle]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
   stickyBar: { paddingBottom: 7 },
-  anchoredAreaShadow: { boxShadow: WebHeaderShadow },
+  areaShadow: { boxShadow: Platform.OS === 'web' ? WebHeaderShadow : NativeHeaderShadow },
   anchoredAreaPanel: { borderTopColor: 'transparent' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },

@@ -4,7 +4,8 @@ import { Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type V
 import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { FuelAreaHeader } from '@/components/fuel-area-header';
 import { GasUpBrand } from '@/components/gasup-brand';
-import { WebHeaderBackground } from '@/constants/theme';
+import { NativeHeaderShadow, WebHeaderBackground, WebHeaderShadow } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 // Render inside the screen's scroll content so branding and prices scroll together.
 export function MobileHeader({ style, showLocationPicker = false }: {
@@ -13,9 +14,11 @@ export function MobileHeader({ style, showLocationPicker = false }: {
 }) {
   const { width } = useWindowDimensions();
   const focused = useIsFocused();
+  const theme = useTheme();
   if (Platform.OS === 'web' && width >= 900) return null;
 
-  return <View style={[styles.header, Platform.OS === 'web' && styles.webHeader, style]}>
+  return <View style={[styles.header, Platform.OS === 'web' ? styles.webHeader :
+    { backgroundColor: theme.background, boxShadow: NativeHeaderShadow }, style]}>
     {showLocationPicker
       ? <FuelAreaHeader brand={<GasUpBrand />} active={focused} />
       : <View style={styles.brand}><GasUpBrand /></View>}
@@ -24,7 +27,7 @@ export function MobileHeader({ style, showLocationPicker = false }: {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 12 },
+  header: { gap: 12, zIndex: 1 },
   brand: { alignSelf: 'flex-start' },
-  webHeader: { backgroundColor: WebHeaderBackground },
+  webHeader: { backgroundColor: WebHeaderBackground, boxShadow: WebHeaderShadow },
 });
