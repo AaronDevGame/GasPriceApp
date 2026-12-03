@@ -255,13 +255,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(camera().showsTraffic, false, 'Traffic turns off before the city overview');
   camera().onIdle(streetView);
   await trafficUI.settle();
-  assert.equal(camera().showsTraffic, false, 'Manually zooming back in leaves traffic disabled');
+  assert.equal(camera().showsTraffic, true, 'Zooming back into My location restores traffic');
   mapButton('My location').onPress();
   await trafficUI.settle();
   assert.equal(camera().showsTraffic, true, 'My location restores traffic even when already zoomed in');
   mapButton('Show cities').onPress();
   await trafficUI.settle();
   assert.equal(camera().showsTraffic, false, 'Map navigation disables traffic immediately');
+  camera().onIdle(cityView);
+  camera().onIdle(streetView);
+  await trafficUI.settle();
+  assert.equal(camera().showsTraffic, false, 'Zooming in again after geographic navigation leaves traffic disabled');
   mapButton('My location').onPress();
   await trafficUI.settle();
   camera().onSelect(bacoor.id);

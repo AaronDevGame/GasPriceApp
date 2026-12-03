@@ -158,7 +158,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const updateTrafficZoom = useCallback((zoom: number) => {
     setTrafficMode(mode => {
       if (mode === 'waiting-for-street-zoom' && zoom > trafficStreetZoom) return 'on';
-      if (mode === 'on' && zoom <= trafficStreetZoom) return 'off';
+      if (mode === 'on' && zoom <= trafficStreetZoom) return 'waiting-for-street-zoom';
       return mode;
     });
   }, []);
