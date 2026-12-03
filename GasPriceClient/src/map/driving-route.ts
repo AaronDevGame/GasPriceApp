@@ -58,3 +58,35 @@ export function drivingRouteSummary({ distanceMeters, durationSeconds }: Driving
     hours === 0 ? `${minutes} min` : remainingMinutes ? `${hours} hr ${remainingMinutes} min` : `${hours} hr`;
   return `${meters} m · Est. ${duration} by car`;
 }
+
+export type DrivingDistance = Pick<DrivingRoute, 'distanceMeters' | 'durationSeconds'>;
+
+export async function fetchDrivingDistances(origin: Point, destinations: readonly Point[], signal: AbortSignal) {
+  const key = process.env.EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY?.trim();
+  if (!key) throw new Error('Routing is not configured');
+  const distances = new Map<number, DrivingDistance>();
+  const batchSize = 1000;
+  for (let start = 0; start < destinations.length; start += batchSize) {
+    const targets = destinations.slice(start, start + batchSize).map(location => ({ location }));
+    const response = await fetch(`https://api.geoapify.com/v1/routematrix?${new URLSearchParams({ apiKey: key })}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ mode: 'drive', type: 'short', units: 'metric', sources: [{ location: origin }], targets }),
+    });
+    if (!response.ok) throw new Error('Routing service unavailable');
+    const data: { sources_to_targets?: { target_index: number; distance: number | null; time: number | null }[][] } | null = await response.json();
+    const results = data?.sources_to_targets?.[0];
+    if (!Array.isArray(results) || results.length !== targets.length ||
+        new Set(results.map(result => result?.target_index)).size !== targets.length ||
+        results.some(result => !result || !Number.isInteger(result.target_index) ||
+          result.target_index < 0 || result.target_index >= targets.length)) {
+      throw new Error('Invalid route matrix');
+    }
+    for (const { target_index, distance, time } of results) {
+      if (distance !== null && time !== null && Number.isFinite(distance) && distance >= 0 &&
+          Number.isFinite(time) && time >= 0) {
+        distances.set(start + target_index, { distanceMeters: distance, durationSeconds: time });
+      }
+    }
+  }
+  return distances;
+}

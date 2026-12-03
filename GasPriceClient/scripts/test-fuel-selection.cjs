@@ -113,6 +113,7 @@ function harness(options = {}) {
     'expo-font': { useFonts: () => [true] },
     './location-pulse': { LocationPulse: 'LocationPulse' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
+    './nearby-fuel-comparison': { __esModule: true, default: 'NearbyFuelComparison' },
     './driving-route': { routingConfigured: false },
     '@/fuel/location': { requestLocation: async () => { throw new Error('Unexpected location request'); } },
     './controller': { MapController: class {
@@ -326,9 +327,8 @@ function harness(options = {}) {
   assert(flyingV, 'A company with a matching station is clickable');
   const imusScroll = imusEstimate.nodes().find(node => node.type === 'RefreshableScrollView');
   const imusHeader = imusScroll.props.children[0];
-  const mapWrapper = imusEstimate.nodes().find(node => node.props?.children?.type === 'FuelMap');
   imusHeader.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
-  mapWrapper.props.onLayout({ nativeEvent: { layout: { y: 200, height: 600 } } });
+  map(imusEstimate).onMapLayout({ nativeEvent: { layout: { y: 200, height: 600 } } });
   let stationScroll;
   imusScroll.props.ref.current = { scrollTo: value => { stationScroll = value; } };
   map(imusEstimate).ref.current = {
@@ -591,7 +591,7 @@ function harness(options = {}) {
   await pendingMap.settle();
   assert(hasText(pendingMap, 'Finding your area…'));
   assert(!pendingMap.nodes().some(n => n.type === 'MapRenderer'), 'Do not mount the Manila map while location is pending');
-  const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot });
+  const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot, boundary: imusBoundary });
   await mapHarness.settle();
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;
@@ -770,16 +770,22 @@ function harness(options = {}) {
   assert.equal(camera(), preciseFocus, 'Resolving the city after My location leaves the precise camera alone');
   assert.equal(renderer().focusBounds, undefined);
   mapSnapshot.viewport = { ...mapSnapshot.viewport, zoom: 16 };
+  mapSnapshot.cities = [imus];
   mapProps.stationPriceSource = { cityId: imus.id, label: 'City estimate', prices: imusReport.prices };
   mapHarness.render(); await mapHarness.settle();
-  const group = { id: 'group', count: 2, members: [{ name: 'Flying V Anabu' }, { name: 'Fuel station' }] };
+  const branch = { id: 'branch', name: 'Flying V Anabu', count: 1, lng: imus.labelPoint[0], lat: imus.labelPoint[1] };
+  const neighboringCity = index.cities.find(city => city.id === bacoor);
+  const neighboringBranch = { ...branch, id: 'neighbor', lng: neighboringCity.labelPoint[0], lat: neighboringCity.labelPoint[1] };
+  const group = { id: 'group', count: 2, members: [branch, neighboringBranch] };
+  const { stationCompanyPrice } = compile('map/station-prices');
   renderer().stationPricing.open(group); await mapHarness.settle();
   const stationDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails');
   assert.equal(stationDetails.props.station, group, 'A cluster opens the stations in the current view');
-  assert.deepEqual(Array.from(stationDetails.props.lookup('Flying V Anabu').rows, ({ label, price }) => [label, price]),
+  assert.deepEqual(Array.from(stationCompanyPrice(branch, stationDetails.props).company.rows, ({ label, price }) => [label, price]),
     [['Gasoline 91', '64.00–67.60'], ['Gasoline 95', '65.00–68.60'], ['Diesel', '84.09–84.10']]);
   assert.equal(renderer().zoomFocus, null, 'Viewing a priced cluster keeps the current camera');
-  const branch = { id: 'branch', name: 'Flying V Anabu', count: 1, lng: 120.94, lat: 14.43 };
+  assert.equal(stationCompanyPrice(neighboringBranch, stationDetails.props).company, undefined,
+    'A station across the boundary never inherits the selected city’s price');
   renderer().stationPricing.open(branch); await mapHarness.settle();
   assert.deepEqual([...renderer().zoomFocus.center], [branch.lng, branch.lat]);
   assert.equal(renderer().zoomFocus.animate, true, 'Tapping an individual station animates the camera');
@@ -793,7 +799,7 @@ function harness(options = {}) {
   assert.equal(renderer().zoomFocus.zoom, compile('map/geometry').MAX_ZOOM);
   const branchDetails = mapHarness.nodes().find(n => n.type === 'StationPriceDetails').props;
   assert.equal(branchDetails.station, branch);
-  assert.equal(branchDetails.lookup(branch.name).rows.find(row => row.fuel === 'diesel').price, '84.09–84.10');
+  assert.equal(stationCompanyPrice(branch, branchDetails).company.rows.find(row => row.fuel === 'diesel').price, '84.09–84.10');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.deepEqual([...camera().areaBounds], imus.bbox, 'My city fits the detected city again');
   assert.equal(myLocation().accessibilityState.selected, false);

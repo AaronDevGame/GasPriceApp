@@ -1,8 +1,8 @@
 import { companyFuelGrades, companyPriceLabel } from '@/fuel/company-prices';
 import { companyKey } from '@/fuel/weekly-adjustment-estimate';
 import { stationPinLayout } from './station-pin';
-import type { StationMarker } from './stations';
-import type { CompanyPrice, Point } from './types';
+import type { Station, StationMarker } from './stations';
+import type { CityPrices, CompanyPrice, Point } from './types';
 
 export type StationPriceSource = {
   cityId: string;
@@ -11,6 +11,7 @@ export type StationPriceSource = {
 };
 export type StationPricing = {
   source?: StationPriceSource;
+  priceFor?: (station: Station) => StationPriceSource | undefined;
   selection?: StationMarker | null;
   lookup: ReturnType<typeof stationPriceLookup>;
   open(station: StationMarker): void;
@@ -18,8 +19,33 @@ export type StationPricing = {
 
 export const stationPricesUnavailable = 'Prices unavailable';
 
+export function estimatedStationSource(report?: CityPrices): StationPriceSource | undefined {
+  return report?.estimatedCompanyPrices?.length
+    ? { cityId: report.cityId, prices: report.estimatedCompanyPrices, label: 'City estimate' }
+    : undefined;
+}
+
+export function stationCompanyPrice(station: Station, { source, priceFor, lookup }: Pick<StationPricing, 'source' | 'priceFor' | 'lookup'>) {
+  if (!priceFor) return { source, company: lookup(station.name) };
+  const matched = priceFor(station);
+  return { source: matched, company: matched && lookupForSource(matched)(station.name) };
+}
+
+const lookups = new WeakMap<readonly CompanyPrice[], ReturnType<typeof stationPriceLookup>>();
+export function lookupForSource(source: StationPriceSource) {
+  let lookup = lookups.get(source.prices);
+  if (!lookup) {
+    lookup = stationPriceLookup(source.prices);
+    lookups.set(source.prices, lookup);
+  }
+  return lookup;
+}
+
 export function hasStationPrices(station: StationMarker, pricing: StationPricing) {
-  return !!pricing.source && (station.members ?? [station]).some(member => !!pricing.lookup(member.name));
+  return (station.members ?? [station]).some(member => {
+    const { source, company } = stationCompanyPrice(member, pricing);
+    return !!source && !!company;
+  });
 }
 
 export function stationPinOpensDetails(station: StationMarker, pricing?: StationPricing) {
@@ -34,8 +60,8 @@ export function stationPinTitle(station: StationMarker, pricing?: StationPricing
 
 export function stationCard(station: StationMarker, pricing: StationPricing) {
   const names = (station.members ?? [station]).map(member => member.name);
-  const { source } = pricing;
-  const rows = station.count === 1 && source ? pricing.lookup(station.name)?.rows.filter(row => row.price !== '—') : undefined;
+  const { source, company } = station.count === 1 ? stationCompanyPrice(station, pricing) : {};
+  const rows = source ? company?.rows.filter(row => row.price !== '—') : undefined;
   const interactive = !!rows || (station.count > 1 && hasStationPrices(station, pricing));
   const status = rows && source ? `${source.label} · ₱/L`
     : interactive ? 'View station prices' : stationPricesUnavailable;
@@ -79,7 +105,7 @@ export function stationPriceLookup(prices: readonly CompanyPrice[]) {
     if (!company) return undefined;
     return { name: company.name, rows: companyFuelGrades.map(grade => {
       const range = company.grades.get(grade.value);
-      return { label: grade.label, fuel: grade.value === 'DIESEL' ? 'diesel' as const : 'gasoline' as const, price: range ? companyPriceLabel(range) : '—' };
+      return { label: grade.label, fuel: grade.value === 'DIESEL' ? 'diesel' as const : 'gasoline' as const, price: range ? companyPriceLabel(range) : '—', range };
     }) };
   };
   const matchesByName = new Map<string, ReturnType<typeof match>>();

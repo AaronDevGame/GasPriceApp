@@ -1,6 +1,6 @@
 import data from './data/fuel-stations.json';
 import { containsFeature, MAX_ZOOM, world } from './geometry';
-import type { Bounds, Feature, Viewport } from './types';
+import type { Bounds, City, Feature, Point, Viewport } from './types';
 
 export type Station = { id: string; name: string; lat: number; lng: number };
 export type StationMarker = Station & { count: number; members?: Station[] };
@@ -9,7 +9,8 @@ const stationPins: StationMarker[] = data.map(station => ({ ...station, count: 1
 const projectedPins = stationPins.map(station => ({ station, point: world([station.lng, station.lat]) }));
 
 type ProjectedPin = typeof projectedPins[number];
-let cachedCity: { boundary: Feature; pins: ProjectedPin[]; clusters?: { zoom: number; groups: StationMarker[] } } | undefined;
+let cachedCity: { boundary: Feature; pins: ProjectedPin[] } | undefined;
+const mapClusters = new Map<number, StationMarker[]>();
 
 export function stationBoundary(features: readonly Feature[], selected: string | null) {
   return features.find(feature => 'cityId' in feature.properties && feature.properties.cityId === selected);
@@ -68,17 +69,44 @@ export function cityStations(boundary: Feature, cityBounds: Bounds) {
   return cityPins(boundary, cityBounds).pins.map(({ station }) => station);
 }
 
-export function stationMarkers(view: Viewport | null, boundary?: Feature, cityBounds?: Bounds): StationMarker[] {
-  if (!view || !boundary || !cityBounds) return [];
-  const city = cityPins(boundary, cityBounds);
-  if (view.zoom >= MAX_ZOOM) {
-    return city.pins.filter(({ station }) => withinBounds(station, view.bounds)).map(({ station }) => station);
-  }
+export function stationMarkers(view: Viewport | null): StationMarker[] {
+  if (!view) return [];
+  if (view.zoom >= MAX_ZOOM) return stationPins.filter(station => withinBounds(station, view.bounds));
+
   const zoom = Math.floor(view.zoom * 2) / 2;
-  if (city.clusters?.zoom !== zoom) {
-    city.clusters = { zoom, groups: clustersAtZoom(city.pins, zoom) };
+  let groups = mapClusters.get(zoom);
+  if (!groups) {
+    groups = clustersAtZoom(projectedPins, zoom);
+    if (mapClusters.size >= 4) {
+      const oldest = mapClusters.keys().next();
+      if (!oldest.done) mapClusters.delete(oldest.value);
+    }
+    mapClusters.set(zoom, groups);
   }
-  return city.clusters.groups.filter(marker => withinBounds(marker, view.bounds));
+  return groups.flatMap(group => {
+    if (!group.members) return withinBounds(group, view.bounds) ? [group] : [];
+    const visible = group.members.filter(station => withinBounds(station, view.bounds));
+    if (visible.length === group.count) return [group];
+    // Use the first visible member when the original cluster anchor is offscreen.
+    return visible.length ? [{ ...visible[0], id: group.id, count: visible.length, members: visible }] : [];
+  });
+}
+
+export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {
+  const point: Point = [station.lng, station.lat];
+  return cities.find(city => {
+    if (!withinBounds(station, city.bbox)) return false;
+    const boundary = feature(city.id);
+    return !!boundary && containsFeature(boundary, point);
+  });
+}
+
+export function drivingCandidates([lng, lat]: Point, distanceMeters: number) {
+  // Use an enclosing box only to rule out stations that cannot be within the road limit.
+  const latitudeMargin = (distanceMeters + 250) / 110_000;
+  const longitudeMargin = latitudeMargin / Math.cos((Math.abs(lat) + latitudeMargin) * Math.PI / 180);
+  const bounds: Bounds = [lng - longitudeMargin, lat - latitudeMargin, lng + longitudeMargin, lat + latitudeMargin];
+  return { bounds, stations: stationPins.filter(station => withinBounds(station, bounds)) };
 }
 
 export const stationClusterZoom = (zoom: number) => Math.min(MAX_ZOOM, zoom + 1.5);

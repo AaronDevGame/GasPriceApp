@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
@@ -13,11 +13,12 @@ import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routingConfigured, type DrivingRoute } from './driving-route';
 import MapRenderer from './map-renderer';
+import NearbyFuelComparison from './nearby-fuel-comparison';
 import { LocationPulse } from './location-pulse';
 import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
-import { stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
-import type { Station, StationMarker } from './stations';
+import { estimatedStationSource, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
+import { cityForStation, type Station, type StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
@@ -36,12 +37,14 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   stationPriceSource?: StationPriceSource;
+  onMapLayout?(event: LayoutChangeEvent): void;
+  onNearbyStationFocus?(): void;
   onReturnToLocation?(): void;
   onRequestLocation?(): void;
   locationPermission?: LocationPermission;
@@ -74,6 +77,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
   const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
+  const [nearbyStationPrice, setNearbyStationPrice] = useState<{ source: StationPriceSource; playerId: string }>();
   const [directions, setDirections] = useState<StationDirectionsState | null>(null);
   const directionsRequest = useRef<AbortController | null>(null);
   const cancelDirections = useCallback(() => {
@@ -81,11 +85,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     directionsRequest.current = null;
   }, []);
   useEffect(() => cancelDirections, [cancelDirections]);
-  const openStation = useCallback((station: StationMarker | null) => {
+  const openStation = useCallback((station: StationMarker | null, nearbyPrice?: StationPriceSource) => {
     cancelDirections();
     setDirections(null);
     setStationDetails(station);
-  }, [cancelDirections]);
+    setNearbyStationPrice(nearbyPrice && { source: nearbyPrice, playerId: String(session?.playerId) });
+  }, [cancelDirections, session?.playerId]);
   const controller = useRef<MapController | null>(null);
   const lastViewport = useRef<Viewport | null>(null);
   const refreshRequest = useRef<Promise<void> | null>(null);
@@ -226,6 +231,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }), [userPoint, requestedLocation, positionView, cityBounds]);
   const viewport = snapshot.viewport;
   const hasViewport = !!viewport;
+  const getMapCenter = () => {
+    const settled = lastViewport.current ?? viewport;
+    return settled ? boundsCenter(settled.bounds) : null;
+  };
   useEffect(() => {
     if (!eligible || !hasViewport) return;
     const timeout = setTimeout(() => setShowStationCredit(false), 5000);
@@ -282,19 +291,36 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const positionLabel = blocked ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
   const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
   const myLocationActive = locationActive && positionView;
-  const source = stationPriceSource?.cityId === selected ? stationPriceSource : undefined;
-  const lookup = useMemo(() => stationPriceLookup(source?.prices ?? []), [source?.prices]);
-  const openStationFromMap = useCallback((station: StationMarker) => {
+  const lookup = useMemo(() => stationPriceLookup([]), []);
+  const priceFor = useMemo(() => {
+    const matches = new Map<string, StationPriceSource | undefined>();
+    return (station: Station) => {
+      if (!authenticated) return undefined;
+      if (matches.has(station.id)) return matches.get(station.id);
+      const city = cityForStation(station, snapshot.cities, id => mapCache.feature(id, snapshot.index?.version));
+      const source = city && (stationPriceSource?.cityId === city.id
+        ? stationPriceSource : estimatedStationSource(snapshot.prices.get(city.id)));
+      matches.set(station.id, source);
+      return source;
+    };
+  }, [authenticated, snapshot.cities, snapshot.index?.version, snapshot.prices, stationPriceSource]);
+  const openStationFromMap = useCallback((station: StationMarker, nearbyPrice?: StationPriceSource) => {
     if (station.count === 1) {
       setZoomCommand({ location: locationFocus, focus: {
         center: [station.lng, station.lat], zoom: Math.max(viewport?.zoom ?? 0, 17), animate: true,
       } });
     }
-    openStation(station);
+    openStation(station, nearbyPrice);
   }, [locationFocus, viewport?.zoom, openStation]);
-  const stationPricing = useMemo<StationPricing | undefined>(() => selected
-    ? { source: authenticated ? source : undefined, lookup, selection: stationDetails, open: openStationFromMap }
-    : undefined, [selected, authenticated, source, lookup, stationDetails, openStationFromMap]);
+  const openNearbyStation = (station: StationMarker, price?: StationPriceSource) => {
+    openStationFromMap(station, price);
+    onNearbyStationFocus?.();
+  };
+  const detailsPriceFor = authenticated && nearbyStationPrice?.playerId === String(session?.playerId)
+    ? () => nearbyStationPrice.source : priceFor;
+  const stationPricing = useMemo<StationPricing>(() => ({
+    priceFor, lookup, selection: stationDetails, open: openStationFromMap,
+  }), [priceFor, lookup, stationDetails, openStationFromMap]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
@@ -334,7 +360,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   // Keep room for scaled geographic labels.
   const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
   const levelButtonSize = { height: levelButtonHeight };
-  return <View style={styles.wrapper}>
+  return <>
+  <View style={styles.wrapper} onLayout={onMapLayout}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
       <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
         <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
@@ -478,8 +505,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
         <ThemedText type="small" style={styles.locationButtonText} accessibilityLiveRegion="polite">{permissionNote}</ThemedText>
       </View>}
-      {selected && stationDetails && (level === 'city' || directions) &&
-        <StationPriceDetails key={stationDetails.id} station={stationDetails} source={authenticated ? source : undefined} lookup={lookup} directions={directions}
+      {stationDetails && (level === 'city' || directions) &&
+        <StationPriceDetails key={stationDetails.id} station={stationDetails} priceFor={detailsPriceFor} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
     {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText} accessibilityLiveRegion="polite">
@@ -503,7 +530,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ThemedText style={[styles.attribution, web && styles.webMutedText]}>Station credits</ThemedText>
       </Pressable>}
     </View>
-  </View>;
+  </View>
+  {authenticated && mapActive && snapshot.index && hasViewport && <NearbyFuelComparison
+    key={`${session?.playerId}:${snapshot.index.version}:${!!userPoint}`} index={snapshot.index}
+    userPoint={userPoint} getMapCenter={getMapCenter} currentSource={stationPriceSource} openStation={openNearbyStation} />}
+  </>;
 }
 const styles = StyleSheet.create({
   toolbar: { gap: 9 },

@@ -36,6 +36,8 @@ function harness(overrides = {}) {
       setTimeout: (fn, delay = 0) => { const key = ++id; timers.set(key, { fn, at: now + delay }); return key; }, clearTimeout: key => timers.delete(key),
       require: spec => {
         if (spec === './api') return { mapApi: api };
+        if (spec === '@/fuel/api' && overrides.doeBrowse) return { getDoePriceBrowse: overrides.doeBrowse };
+        if (spec.startsWith('@/map/')) return load(spec.slice('@/map/'.length));
         if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
         if (spec === 'expo-asset') return { Asset: { fromModule: uri => ({ uri }) } };
@@ -97,6 +99,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
     if (spec === './map-renderer') return { __esModule: true, default: 'MapRenderer' };
     if (spec === './station-price-cards') return { StationPriceDetails: 'StationPriceDetails' };
+    if (spec === './nearby-fuel-comparison') return { __esModule: true, default: 'NearbyFuelComparison' };
     if (spec === '@/fuel/location') return { requestLocation };
     if (spec === '@/fuel/fuel-price-colors') return compile('fuel/fuel-price-colors.ts');
     if (spec === '@/fuel/selection') return compile('fuel/selection.ts');
@@ -1144,7 +1147,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
-const { stationBoundary, stationClusterZoom, stationMarkers } = stationHarness.load('stations');
+const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers } = stationHarness.load('stations');
 const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>
   JSON.parse(fs.readFileSync(path.join(dataRoot, file + '.geojson'), 'utf8')).features);
@@ -1154,26 +1157,25 @@ assert(imusBoundary && bacoorBoundary, 'Both adjacent city boundaries are availa
 const [west, south, east, north] = imus.bbox;
 const stationView = { bounds: [Math.min(west, bacoor.bbox[0]), Math.min(south, bacoor.bbox[1]),
   Math.max(east, bacoor.bbox[2]), Math.max(north, bacoor.bbox[3])], zoom: 12, width: 1000, height: 700 };
-const imusMarkers = view => stationMarkers(view, imusBoundary, imus.bbox);
-assert.equal(stationMarkers(stationView, stationBoundary(stationFeatures, null)).length, 0);
-const cityMarkers = imusMarkers(stationView);
-const streetMarkers = imusMarkers({ ...stationView, zoom: 16 });
+const cityMarkers = stationMarkers(stationView);
+const streetMarkers = stationMarkers({ ...stationView, zoom: 16 });
 const individualView = { ...stationView, zoom: MAX_ZOOM };
-const imusIndividuals = imusMarkers(individualView);
-const bacoorIndividuals = stationMarkers(individualView, bacoorBoundary, bacoor.bbox);
+const individuals = stationMarkers(individualView);
+const imusIndividuals = cityStations(imusBoundary, imus.bbox);
+const bacoorIndividuals = cityStations(bacoorBoundary, bacoor.bbox);
 assert(imusIndividuals.length && bacoorIndividuals.length, 'Both cities have mapped stations');
+const visibleIds = new Set(individuals.map(station => station.id));
+assert(imusIndividuals.every(station => visibleIds.has(station.id)));
+assert(bacoorIndividuals.every(station => visibleIds.has(station.id)), 'Visible pins include stations across the city boundary');
+assert.equal(cityForStation(bacoorIndividuals[0], [imus, bacoor], id => stationBoundary(stationFeatures, id))?.id, bacoor.id);
 assert(imusIndividuals.every(({ lng, lat }) => containsFeature(imusBoundary, [lng, lat])));
-assert(bacoorIndividuals.every(({ lng, lat }) => containsFeature(bacoorBoundary, [lng, lat])));
-assert(bacoorIndividuals.some(({ lng, lat }) => !containsFeature(imusBoundary, [lng, lat])));
-assert.equal(cityMarkers.reduce((count, marker) => count + marker.count, 0), imusIndividuals.length,
-  'Cluster counts only include stations inside Imus, even with Bacoor visible');
-assert.deepEqual(imusMarkers(stationView), cityMarkers, 'Switching back restores the selected city clusters');
-assert(streetMarkers.length > cityMarkers.length, 'Imus stations open up at street zoom');
+assert.equal(cityMarkers.reduce((count, marker) => count + marker.count, 0), individuals.length,
+  'Clusters include every station in the viewport, even when a cluster anchor is offscreen');
+assert.deepEqual(stationMarkers(stationView), cityMarkers, 'Panning back restores the same clusters');
+assert(streetMarkers.length > cityMarkers.length, 'Stations open up at street zoom');
 assert(streetMarkers.some(marker => marker.count === 1), 'Street zoom shows individual stations');
-assert(streetMarkers.some(marker => marker.count > 1), 'Street zoom still groups close stations');
 for (const marker of streetMarkers.filter(marker => marker.count > 1)) {
   assert.equal(marker.members.length, marker.count, 'Every grouped station is available in the price panel');
-  assert(marker.members.every(station => containsFeature(imusBoundary, [station.lng, station.lat])));
 }
 const { stationPriceLookup, stationCard, stationHasCard } = stationHarness.load('station-prices');
 assert.deepEqual([1, 4, 2, 5, 3].map(count => ({ count })).filter(stationHasCard).map(pin => pin.count),
@@ -1312,24 +1314,64 @@ assert.equal(crowdedPrice.hidden, false);
 draw(crowdedFrame, [namedStation, pricedStation], { ...webPricing, selection: namedStation }, 0);
 assert.equal(crowdedName.hidden, false, 'The selected station takes priority even without prices');
 assert.equal(crowdedPrice.hidden, true);
-for (const [i, marker] of cityMarkers.entries()) {
+const anchoredMarkers = cityMarkers.filter(marker => marker.id === `group:${marker.members?.[0]?.id}`);
+for (const [i, marker] of anchoredMarkers.entries()) {
   const [x, y] = world([marker.lng, marker.lat]);
-  for (const other of cityMarkers.slice(i + 1)) {
+  for (const other of anchoredMarkers.slice(i + 1)) {
     const [otherX, otherY] = world([other.lng, other.lat]);
     const spacing = Math.max(Math.abs(x - otherX), Math.abs(y - otherY)) * 256 * 2 ** stationView.zoom;
-    assert(spacing >= 119, 'City markers are spaced even across grid cell boundaries');
+    assert(spacing >= 119, 'City cluster anchors are spaced even across grid cell boundaries');
   }
 }
 assert.equal(stationClusterZoom(MAX_ZOOM - 1), MAX_ZOOM, 'Clusters can open past the former zoom 15 cap');
-const cluster = cityMarkers.find(marker => marker.count >= 3);
-assert(cluster, 'Imus has a station cluster at city zoom');
+const cluster = anchoredMarkers.find(marker => marker.count >= 3);
+assert(cluster, 'There is a station cluster at city zoom');
 const { lat, lng } = cluster;
 const edgeView = { ...stationView, bounds: [lng, lat - 0.000001, lng + 0.000001, lat + 0.000001] };
-const atEdge = imusMarkers(edgeView).find(marker => marker.id === cluster.id);
-assert.deepEqual(atEdge, cluster, 'A cluster keeps its position and count when its members move offscreen');
-const beyondEdge = { ...edgeView, bounds: [lng + 0.000001, lat - 0.000001, lng + 0.000002, lat + 0.000001] };
-assert(!imusMarkers(beyondEdge).some(marker => marker.id === cluster.id), 'A cluster can move offscreen');
-console.log('PASS station markers follow the selected boundary, stay spaced, and keep stable counts at the map edge');
+const atEdge = stationMarkers(edgeView).find(marker => marker.id === cluster.id);
+assert.equal(atEdge.lng, lng, 'A visible cluster anchor keeps its position as the map moves');
+assert(atEdge.count < cluster.count, 'The count reflects stations that remain visible');
+console.log('PASS station markers cross city boundaries, stay spaced, and follow the map viewport');
+
+(async () => {
+  let matrixCall;
+  const comparison = harness({
+    doeBrowse: async location => ({ selected: { ...location, scope: 'province', prices: [] } }),
+    globals: {
+      process: { env: { EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY: 'matrix-fixture' } },
+      fetch: async (url, request) => {
+        assert.equal(new URL(url).pathname, '/v1/routematrix');
+        matrixCall = JSON.parse(request.body);
+        const targetIndex = station => matrixCall.targets.findIndex(({ location }) =>
+          location[0] === station.lng && location[1] === station.lat);
+        const exact = targetIndex(imusIndividuals[0]);
+        const detour = targetIndex(imusIndividuals[1]);
+        const adjacent = targetIndex(bacoorIndividuals[0]);
+        assert(exact >= 0 && detour >= 0 && adjacent >= 0);
+        return { ok: true, json: async () => ({ sources_to_targets: [matrixCall.targets.map((_, target_index) => {
+          const distance = target_index === exact ? 10000 : target_index === detour ? 10001 : target_index === adjacent ? 4100 : null;
+          return { target_index, distance, time: distance === null ? null : 660 };
+        }).reverse()] }) };
+      },
+    },
+  });
+  await comparison.load('cache').mapCache.loadIndex();
+  const { findNearbyStations, loadNearbyPrices } = comparison.load('nearby-fuel');
+  const { signal } = new AbortController();
+  const rows = await findNearbyStations(index, imus.labelPoint, 10000, signal);
+  assert.equal(matrixCall.mode, 'drive');
+  assert.equal(matrixCall.type, 'short');
+  assert.deepEqual(matrixCall.sources, [{ location: imus.labelPoint }]);
+  assert.equal(rows.length, 2, 'Include routes at the cutoff and omit longer or unreachable routes');
+  assert.equal(rows.find(row => row.station.id === imusIndividuals[0].id)?.distanceMeters, 10000);
+  const crossCity = rows.find(row => row.station.id === bacoorIndividuals[0].id);
+  assert.equal(crossCity?.city?.id, bacoor.id, 'Assign cross-boundary results to their actual city');
+  assert.equal(crossCity?.durationSeconds, 660);
+  const sources = [];
+  await loadNearbyPrices([bacoor], signal, source => sources.push(source));
+  assert.deepEqual(sources, [], 'A province report does not count as a station city price');
+  console.log('PASS driving comparison filters on route length and keeps cross-city prices in scope');
+})().catch(error => { console.error(error); process.exitCode = 1; });
 
 // App config uses native keys only in the native plugin, never in public extra metadata.
 const envNames = ['GOOGLE_MAPS_ANDROID_API_KEY', 'GOOGLE_MAPS_IOS_API_KEY', 'ANDROID_APPLICATION_ID', 'IOS_BUNDLE_IDENTIFIER'];

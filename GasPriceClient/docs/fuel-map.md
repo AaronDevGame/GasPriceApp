@@ -98,11 +98,13 @@ Before release, use restricted real keys and the deployed backend to test live w
 
 ## Station locations
 
-The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes named and unnamed OSM fuel points and station footprints independently of DOE reporting. Station pins appear only in Cities view. At zoom 15 each mapped record has its own pin. At lower zooms within Cities view, grouped pins fan out distinct company logos and show the total station count. Groups with more than four stations show up to three logos.
+The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes named and unnamed OSM fuel points and station footprints independently of DOE reporting. Station pins appear throughout the visible map in Cities view. At maximum zoom each mapped record has its own pin. At lower zooms within Cities view, grouped pins fan out distinct company logos and show the total station count. Groups with more than four stations show up to three logos.
 
 Station prices are ordered **Gasoline 91**, **Gasoline 95**, then **Diesel**. The compact map card uses text labels. Station details pair the labels with green gasoline and yellow diesel nozzles.
 
 In the company prices table, tap a company with a mapped station in the selected city to zoom to its nearest matching station and open its price details. The app measures distance from your location when it is inside the city and from the city’s map label otherwise.
+
+Use **Compare fuel prices** below the map to find mapped stations within a 10 km drive. The distance button offers 5, 10, and 20 km. **Find nearby stations** starts from the last location reported by your device. When location is unavailable, move the map and tap **Search this area** to start from the map center. On that tap, the client sends the origin and candidate station coordinates to the [Geoapify Route Matrix API](https://apidocs.geoapify.com/docs/route-matrix/), and keeps stations whose driving distance fits the selected limit. Sort by driving distance or the low end of each city and brand price range for the selected fuel grade. Prices are estimates or DOE city ranges, and stations with missing prices still appear. The comparison shares the existing `EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY` and requires that key to allow Route Matrix requests.
 
 In station details, **Get directions** requests a passenger-car route, draws it on the map, and shows its length in meters and estimated drive time. It uses the app's reported position or requests foreground location when needed. On that tap, the client sends the starting position and station coordinates to [Geoapify Routing](https://apidocs.geoapify.com/docs/routing/). **Google Maps**, **Waze**, and **Apple Maps** open the station in an external navigation app. Apple Maps is available on iOS.
 

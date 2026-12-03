@@ -7,7 +7,7 @@ import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { stationPinLayout, stationPinOverlaps } from './station-pin';
 import { createStationPin, renderStationPin } from './station-marker.web';
-import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
+import { isSelectedStation, stationClusterZoom, stationMarkers, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
@@ -355,7 +355,6 @@ export default function MapRenderer(props: MapRendererProps) {
   const index = props.snapshot.index!;
   const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
   const areaIds = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
-  const boundary = stationBoundary(props.snapshot.features, props.selected);
   useEffect(() => { latest.current = props; }, [props]);
   useEffect(() => {
     if (!key || !host.current) return;
@@ -412,10 +411,10 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { snapshot, selected, active, stationPricing } = latest.current;
+        const { active, stationPricing } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
           : active !== false && mapLevel(index, viewport) === 'city'
-          ? stationMarkers(viewport, stationBoundary(snapshot.features, selected), index.cities.find(city => city.id === selected)?.bbox)
+          ? stationMarkers(viewport)
           : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
@@ -581,7 +580,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.selected, boundary, props.stationPricing]);
+  }, [ready, props.active, props.stationPricing]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected),

@@ -9,7 +9,7 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { StationLogo } from '@/components/station-brand';
 
 import { stationPinBadge, stationPinImage, stationPinLabel, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinSize } from './station-pin';
-import { isSelectedStation, stationBoundary, stationClusterZoom, stationMarkers } from './stations';
+import { isSelectedStation, stationClusterZoom, stationMarkers } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
@@ -188,13 +188,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       outer: rings[0].map(coordinate), holes: rings.slice(1).map(ring => ring.map(coordinate)),
     }));
   }), [snapshot.features, ids]);
-  const boundary = stationBoundary(snapshot.features, selected);
   const stationView = useMemo(() => liveBounds && size.width && size.height
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
-    ? stationMarkers(stationView, boundary, index.cities.find(city => city.id === selected)?.bbox)
-    : [], [active, boundary, index, selected, stationView]);
+    ? stationMarkers(stationView)
+    : [], [active, index, stationView]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && cardStations.length > 0;
   const onStationPress = useCallback((station: ReturnType<typeof stationMarkers>[number]) => {

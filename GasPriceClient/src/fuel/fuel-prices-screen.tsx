@@ -303,13 +303,15 @@ export default function FuelPricesScreen() {
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
   }, [panelSeparation, reduceMotion, topHeight]);
   useEffect(updateStickyHeader, [updateStickyHeader]);
-  const focusStation = (station: StationMarker) => {
-    if (!selectedCity || !map.current?.focusStation(station, selectedCity.id)) return;
+  const scrollToMapDetails = () => {
     const layout = mapLayout.current;
     if (layout) {
       const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + stickyHeight.current) : 0;
       scroll.current?.scrollTo({ y: topHeight + layout.y + hiddenHeight, animated: true });
     }
+  };
+  const focusStation = (station: StationMarker) => {
+    if (selectedCity && map.current?.focusStation(station, selectedCity.id)) scrollToMapDetails();
   };
   const hasThreeDigitPrice = tablePrices.some(price => price.maxPricePerLiter >= 99.995);
   const tableMinWidth = (hasThreeDigitPrice ? 352 : 332) * Math.max(1, fontScale);
@@ -428,18 +430,17 @@ export default function FuelPricesScreen() {
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
-          <View onLayout={event => {
-            mapLayout.current = event.nativeEvent.layout;
-            updateStickyHeader();
-          }}>
-            <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
-              userLocation={deviceLocation} stationPriceSource={stationPriceSource}
-              onRequestLocation={authenticated ? requestCityLocation : undefined}
-              locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
-              onReturnToLocation={returnToLocation}
-              locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-              initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
-          </View>
+          <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
+            userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
+            onMapLayout={event => {
+              mapLayout.current = event.nativeEvent.layout;
+              updateStickyHeader();
+            }}
+            onRequestLocation={authenticated ? requestCityLocation : undefined}
+            locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
+            onReturnToLocation={returnToLocation}
+            locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
+            initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
           <View style={[styles.panel, styles.comparison, web && dashboard.webPanel, web && desktop && dashboard.desktopPanel]}
             onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <View style={styles.comparisonControls}>

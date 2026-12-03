@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+- Compare fuel prices by a 5, 10, or 20 km drive from your location or the map center, with city and brand price ranges and estimated drive times.
+
 ### Changed
+- Show stations across city and municipal boundaries in Cities view.
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Removed

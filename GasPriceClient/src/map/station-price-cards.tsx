@@ -13,7 +13,7 @@ import { project } from './geometry';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
-import { stationCard, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
+import { stationCard, stationCompanyPrice, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
@@ -51,9 +51,8 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
   viewport: Viewport; stations: readonly StationMarker[]; cardStations: readonly StationMarker[]; userPoint?: Point | null;
   locationControlWidth: number; hasZoomControl: boolean; pricing: StationPricing;
 }) {
-  const { source, lookup, open, selection } = pricing;
-  const cards = useMemo(() => cardStations.map(station => stationCard(station, { source, lookup, open })),
-    [cardStations, source, lookup, open]);
+  const { open, selection } = pricing;
+  const cards = useMemo(() => cardStations.map(station => stationCard(station, pricing)), [cardStations, pricing]);
   const maxWidth = Math.max(0, viewport.width - 2 * cityCardInset);
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const sizes = new Map<string, { width: number; height: number }>();
@@ -104,8 +103,8 @@ export type StationDirectionsState = { stationId: string } & (
   { route?: never; message: string; loading?: boolean }
 );
 
-export function StationPriceDetails({ station, source, lookup, directions, getDirections, close }:
-  Pick<StationPricing, 'source' | 'lookup'> & {
+export function StationPriceDetails({ station, source, priceFor, lookup, directions, getDirections, close }:
+  Pick<StationPricing, 'source' | 'priceFor' | 'lookup'> & {
     station: StationMarker; directions: StationDirectionsState | null;
     getDirections(station: Station): void; close(): void;
   }) {
@@ -126,12 +125,13 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
     </View>
     <ScrollView nestedScrollEnabled style={styles.detailsScroll} contentContainerStyle={styles.detailsContent}>
       {(station.members ?? [station]).map(member => {
-        const company = lookup(member.name);
+        const price = stationCompanyPrice(member, { source, priceFor, lookup });
+        const { source: memberSource, company } = price;
         const trip = directions?.stationId === member.id ? directions : null;
         return <View key={member.id} style={styles.detailsStation}>
           {station.count > 1 && <StationHeading name={member.name} />}
-          {company && source ? <>
-            <Text style={styles.grade}>{source.label} · {company.name} · ₱/L</Text>
+          {company && memberSource ? <>
+            <Text style={styles.grade}>{memberSource.label} · {company.name} · ₱/L</Text>
             <PriceRows rows={company.rows} icons highlighted />
           </> : <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel={`Get directions to ${member.name}`}
