@@ -28,8 +28,8 @@ function PriceRows({ rows, icons = false, highlighted = false }: { rows: Station
   </View>);
 }
 
-function StationHeading({ name, compact = false, header = false }: { name: string; compact?: boolean; header?: boolean }) {
-  const brand = stationMapBrand(name);
+function StationHeading({ station: { id, name }, compact = false, header = false }: { station: Station; compact?: boolean; header?: boolean }) {
+  const brand = stationMapBrand(name, id);
   return <View style={styles.stationHeading}>
     {brand?.logo && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <StationLogo {...brand} size={compact ? 14 : 22} />
@@ -41,7 +41,7 @@ function StationHeading({ name, compact = false, header = false }: { name: strin
 
 function StationCardContents({ card, selected = false }: { card: StationCard; selected?: boolean }) {
   return <>
-    {card.names.map((name, index) => <StationHeading key={index} name={name} compact />)}
+    {(card.station.members ?? [card.station]).map(station => <StationHeading key={station.id} station={station} compact />)}
     <Text maxFontSizeMultiplier={1} style={styles.source}>{card.status}</Text>
     {card.rows && <PriceRows rows={card.rows} highlighted={selected} />}
   </>;
@@ -119,7 +119,7 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
     <View style={styles.detailsHeader}>
       {station.count > 1
         ? <Text accessibilityRole="header" style={styles.detailsTitle}>{station.count} fuel stations</Text>
-        : <StationHeading name={station.name} header />}
+        : <StationHeading station={station} header />}
       <Pressable accessibilityRole="button" accessibilityLabel="Close station details" onPress={close} style={styles.action}>
         <Text style={styles.link}>Close</Text>
       </Pressable>
@@ -129,7 +129,7 @@ export function StationPriceDetails({ station, source, lookup, directions, getDi
         const company = lookup(member.name);
         const trip = directions?.stationId === member.id ? directions : null;
         return <View key={member.id} style={styles.detailsStation}>
-          {station.count > 1 && <StationHeading name={member.name} />}
+          {station.count > 1 && <StationHeading station={member} />}
           {company && source ? <>
             <Text style={styles.grade}>{source.label} · {company.name} · ₱/L</Text>
             <PriceRows rows={company.rows} icons highlighted />

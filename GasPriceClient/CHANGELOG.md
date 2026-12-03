@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
+
 ### Changed
 - Show circular company logos on individual and grouped fuel map pins.
 
