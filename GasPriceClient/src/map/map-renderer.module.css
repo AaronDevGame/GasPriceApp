@@ -174,9 +174,12 @@ button.stationCard {
   flex: none;
   position: relative;
   overflow: hidden;
-  border-radius: 50%;
   width: 14px;
   height: 14px;
+}
+
+.stationPin .stationLogo {
+  border-radius: 50%;
 }
 
 .stationLogo img {

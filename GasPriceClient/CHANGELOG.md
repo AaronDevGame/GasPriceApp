@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- Show circular company logos on fuel map pins, price cards, and station details.
+- Show circular company logos on individual and grouped fuel map pins.
 
 ## [1.7.0] - 2026-12-03
 

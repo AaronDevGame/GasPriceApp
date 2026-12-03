@@ -32,7 +32,7 @@ function StationHeading({ name, compact = false, header = false }: { name: strin
   const brand = stationMapBrand(name);
   return <View style={styles.stationHeading}>
     {brand?.logo && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <StationLogo {...brand} size={compact ? 14 : 22} circular />
+      <StationLogo {...brand} size={compact ? 14 : 22} />
     </View>}
     <Text accessibilityRole={header ? 'header' : undefined} maxFontSizeMultiplier={compact ? 1 : undefined}
       style={compact ? styles.company : styles.detailsTitle}>{name}</Text>
