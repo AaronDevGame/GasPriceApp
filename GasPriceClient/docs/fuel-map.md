@@ -100,9 +100,11 @@ Before release, use restricted real keys and the deployed backend to test live w
 
 ## Station locations
 
-The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes named and unnamed OSM fuel points and station footprints independently of DOE reporting. Station pins appear throughout the visible map in Cities view. At maximum zoom each mapped record has its own pin. At lower zooms within Cities view, grouped pins fan out distinct company logos and show the total station count. Groups with more than four stations show up to three logos.
+The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes named and unnamed OSM fuel points and station footprints independently of DOE reporting. Station pins appear throughout the visible map in Cities view. Nearby stations can share a pin that shows their company logos and station count.
 
-Single-station map cards show the lowest prices with a green **Gas** label for RON 91 and a yellow **Diesel** label. Two- and three-station cards show the stations’ names and available brand logos with a **View prices** action. Station details show the source and full ranges for **Gasoline 91**, **Gasoline 95**, and **Diesel**.
+Tap a single station pin to zoom to it and open station details. Tap a pin for two or three stations to zoom in and show separate pins. If the pins still overlap, the map shifts them slightly so each can be tapped.
+
+Tap a map card to open details at the current zoom. Single-station cards show the lowest prices with a green **Gas** label for RON 91 and a yellow **Diesel** label. Two- and three-station cards list the stations and let you view their prices together. Station details show the source and full ranges for **Gasoline 91**, **Gasoline 95**, and **Diesel**.
 
 In the company prices table, tap a company with a mapped station in the selected city to zoom to its nearest matching station and open its price details. The app measures distance from your location when it is inside the city and from the city’s map label otherwise.
 

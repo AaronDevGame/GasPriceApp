@@ -9,11 +9,12 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.
 - Keep street-level station pins separate when their visible shapes fit.
 - Add peso signs to station detail prices and match fuel labels to their nozzle colors.
 - Float city and province search in a centered mobile panel so opening it keeps the fuel prices page in place.
 - Show traffic automatically at street zoom in **My location**. Traffic returns when you zoom back in and turns off when you choose another area.
-- Keep two- and three-station map cards compact with **View prices**.
+- Show how many stations are included in a grouped card’s **View prices** action.
 - Show compact starting-price previews with green Gas labels and yellow Diesel labels.
 - Hide city shading and boundary outlines in **My location** mode and tighten the overlap in three-pin station groups.
 - Show stations across city and municipal boundaries in Cities view.

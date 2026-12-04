@@ -297,9 +297,47 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   await routeUI.settle();
   routeUI.camera().props.onIdle(viewport);
   await routeUI.settle();
+  const mapProps = () => routeUI.camera().props;
+  const stationDetails = () => routeUI.nodes().find(node => node.type === 'StationPriceDetails')?.props;
+  const colocated = ['Jetti', 'Total', 'Flying V'].map(name => ({ id: name, name, lng, lat }));
+  for (const count of [2, 3]) {
+    const group = { ...colocated[0], id: 'group:Jetti', count, members: colocated.slice(0, count) };
+    const pinView = { ...viewport, zoom: 15 };
+    const previousZoom = mapProps().zoomFocus;
+    const previousExpansion = mapProps().stationExpansion;
+    mapProps().stationPricing.open(group);
+    await routeUI.settle();
+    assert.equal(stationDetails().station, group, 'The grouped card opens all station details');
+    assert.equal(mapProps().zoomFocus, previousZoom, 'The grouped card leaves the camera alone');
+    assert.equal(mapProps().stationExpansion, previousExpansion, 'The grouped card leaves the pins grouped');
+    mapProps().onStationPinPress(group, pinView);
+    await routeUI.settle();
+    assert.equal(stationDetails(), undefined, 'A grouped pin closes details');
+    assert(mapProps().zoomFocus.zoom > pinView.zoom, 'A grouped pin zooms in');
+    const expansion = mapProps().stationExpansion;
+    assert.equal(expansion.pins.length, count, 'Each member gets its own pin');
+    const { stationPinPoint } = routeHarness.load('stations');
+    assert.equal(new Set(expansion.pins.map(pin => stationPinPoint(pin)[0])).size, count,
+      'Even stations at the same coordinates get separate tap targets');
+    const pin = expansion.pins.at(-1);
+    const expansionZoom = mapProps().zoomFocus;
+    mapProps().stationPricing.open(pin);
+    await routeUI.settle();
+    assert.equal(stationDetails().station, pin);
+    assert.equal(mapProps().zoomFocus, expansionZoom, 'Opening a single card leaves the camera alone');
+    assert.equal(mapProps().stationExpansion, expansion, 'Opening a single card keeps the expanded pins');
+    mapProps().onStationPinPress(pin, { ...pinView, zoom: expansionZoom.zoom });
+    await routeUI.settle();
+    assert.equal(stationDetails().station, pin);
+    assert.deepEqual(Array.from(mapProps().zoomFocus.center), [lng, lat], 'A single pin focuses the real station location');
+    assert.equal(mapProps().stationExpansion, expansion);
+  }
+  mapProps().onStationPinPress(station, { ...viewport, zoom: 15 });
+  await routeUI.settle();
+  assert.equal(mapProps().zoomFocus.zoom, 17, 'A single pin zooms in to street detail');
+  assert.equal(stationDetails().station, station, 'A single pin opens station details');
   routeUI.camera().props.stationPricing.open(station);
   await routeUI.settle();
-  const stationDetails = () => routeUI.nodes().find(node => node.type === 'StationPriceDetails').props;
   const routePending = stationDetails().getDirections(station);
   await routeUI.settle();
   assert.equal(stationDetails().directions.loading, true);
@@ -1244,8 +1282,7 @@ const pricing = { lookup, source: { label: 'City estimate' }, open() {} };
 const unpricedCard = stationCard(namedStation, pricing);
 assert.equal(unpricedCard.names[0], namedStation.name);
 assert.equal(unpricedCard.status, 'Prices unavailable');
-assert.equal(unpricedCard.interactive, false);
-assert.equal(stationCard(pricedStation, { lookup }).interactive, false, 'Names are visible before the price feed loads');
+assert.equal(stationCard(pricedStation, { lookup }).status, 'Prices unavailable', 'Names are visible before the price feed loads');
 assert.equal(stationCard(pricedStation, pricing).names[0], 'Flying V Anabu', 'Use the branch name on priced stations too');
 const pricedPreview = stationCard(pricedStation, pricing);
 assert.deepEqual(Array.from(pricedPreview.rows, ({ label, price }) => [label, price]),
@@ -1254,8 +1291,7 @@ assert.equal(pricedPreview.status, undefined, 'The price source remains in detai
 
 const namedGroup = stationCard({ ...namedStation, count: 2, members: [namedStation, pricedStation] }, pricing);
 assert.deepEqual(Array.from(namedGroup.names), ['Anabu Service Station', 'Flying V Anabu']);
-assert.equal(namedGroup.interactive, true, 'Mixed clusters still give access to available station prices');
-assert.equal(namedGroup.status, 'View prices');
+assert.equal(namedGroup.status, 'View prices for 2 stations');
 assert.equal(namedGroup.rows.length, 0, 'Keep fuel prices off two-station cards');
 const petron = { ...namedStation, id: 'petron', name: 'Petron' };
 const globalOil = { ...pricedStation, id: 'global-oil', name: 'Global Oil' };
@@ -1270,7 +1306,7 @@ const bacoorPrices = { cityId: 'bacoor', label: 'City estimate', prices: [
 ] };
 const comparisonPricing = { ...pricing, priceFor: member => member === petron ? imusPrices : bacoorPrices };
 assert.equal(stationCard(comparisonPair, comparisonPricing).rows.length, 0, 'Even fully priced groups use the compact card');
-assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
+assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices for 3 stations');
 
 const { stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle, stationPinsOverlap } = stationHarness.load('station-pin');
 const { stationPairFrontId, stationPinOpensDetails } = stationHarness.load('station-prices');
@@ -1292,9 +1328,10 @@ assert.equal(stationPinLayout(group('Petron', 'Petron Corporation', 'Petron Maka
   'Three stations with the same brand still fill the fan');
 const unbrandedFan = group('Independent fuel depot', 'Petron Gasul', 'Unbranded station');
 assert.equal(stationPinLayout(unbrandedFan).pins.length, 3, 'A three-station group can display three generic pins');
-assert.equal(stationPinOpensDetails(unbrandedFan, { lookup }), false,
+assert.equal(stationPinOpensDetails(unbrandedFan), false,
   'Generic pins preserve the zoom action for an unpriced city group');
-assert.equal(stationPinOpensDetails(fiveStations, { lookup }), true, 'Branded fans open every station even before prices load');
+assert.equal(stationPinOpensDetails(mixedFan), false, 'Small branded fans expand into single pins');
+assert.equal(stationPinOpensDetails(fiveStations), true, 'Large branded fans open every station even before prices load');
 const compactFan = stationPinLayout(fiveStations);
 const [rightPin, leftPin, centerPin] = compactFan.pins;
 assert(leftPin.x < centerPin.x && centerPin.x < rightPin.x);
@@ -1338,7 +1375,8 @@ class Element {
   getBoundingClientRect() {
     assert.equal(this.hidden, false, 'Measure cards even when a previous draw hid them');
     this.measureCount = (this.measureCount ?? 0) + 1;
-    return this.tag === 'button' ? { width: 158, height: 80 } : { width: 132, height: 38 };
+    return this.children.some(child => child.textContent === 'Prices unavailable')
+      ? { width: 132, height: 38 } : { width: 158, height: 80 };
   }
   setAttribute(name, value) { this.attributes[name] = value; }
   appendChild(child) { this.children.push(child); child.parent = this; }
@@ -1382,8 +1420,9 @@ const frame = { root: rootElement, viewport: { width: 600, height: 420 }, origin
   projectPoint: point => point };
 draw(frame, [namedStation, pricedStation], webPricing);
 const [unpricedElement, pricedElement] = rootElement.children;
-assert.equal(unpricedElement.tag, 'div');
-assert.equal(unpricedElement.click, undefined);
+assert.equal(unpricedElement.tag, 'button');
+unpricedElement.click();
+assert.equal(opened, namedStation, 'An unpriced station card still opens station details');
 assert.equal(unpricedElement.children[0].children[0].textContent, namedStation.name);
 assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
@@ -1471,7 +1510,7 @@ draw(frame, [comparisonPair], { ...comparisonPricing, open: webPricing.open });
 const pairElement = rootElement.children[0];
 assert.equal(pairElement.tag, 'button');
 assert.deepEqual(pairElement.children.map(child => child.children.at(-1)?.textContent ?? child.textContent),
-  ['Petron', 'Global Oil', 'View prices'], 'A pair shows only its branded rows and the action');
+  ['Petron', 'Global Oil', 'View prices for 2 stations'], 'A pair shows only its branded rows and the action');
 assert.match(pairElement.children[0].children[0].children[0].src, /petron\.png$/);
 pairElement.click();
 assert.equal(opened, comparisonPair, 'The grouped card opens prices for both stations');
@@ -1579,12 +1618,32 @@ for (const [zoom, ids] of [
   }
 }
 const groupedStreet = stationMarkers({ ...stationView, zoom: 14.87 });
-for (const ids of [fuelExpressUnioil, petronMaxFuel]) {
+const streetPairs = [fuelExpressUnioil, petronMaxFuel].map(ids => {
   const pair = groupedStreet.find(marker => ids.every(id => marker.members?.some(member => member.id === id)));
   assert(pair, 'Group stations with overlapping pins at this zoom');
   const { lat, lng } = pair;
   assert.equal(stationMarkers({ ...stationView, zoom: 14.87, bounds: [lng - 1e-6, lat - 1e-6, lng + 1e-6, lat + 1e-6] })[0],
     pair, 'The same street group survives panning its members outside the viewport');
+  return { ids, pair };
+});
+const { expandStationGroup, stationPinPoint } = stationHarness.load('stations');
+for (const { ids, pair } of streetPairs) {
+  const expansion = expandStationGroup(pair, { ...stationView, zoom: 14.87 });
+  assert(stationOverlayCandidates({ ...stationView, zoom: 14.87 }, expansion).some(marker => marker.id === pair.id && marker.count === 2),
+    'The group stays visible before the camera reaches the expanded zoom');
+  const markers = stationOverlayCandidates({ ...stationView, zoom: expansion.zoom }, expansion);
+  for (const id of ids) {
+    const matching = markers.filter(marker => marker.id.replace(/^group:/, '') === id ||
+      marker.members?.some(member => member.id === id));
+    assert.equal(matching.length, 1, 'Expanded pins replace the corresponding ordinary markers');
+    assert.equal(matching[0].count, 1);
+  }
+  const footprints = expansion.pins.map(pin => stationPinRectangle(
+    world(stationPinPoint(pin)).map(value => value * 256 * 2 ** expansion.zoom), stationPinLayout(pin)));
+  for (const [i, pin] of footprints.entries()) {
+    assert(footprints.slice(0, i).every(other => !stationPinsOverlap(pin, other, false)),
+      'Expanded pins have separate hit areas');
+  }
 }
 
 (async () => {

@@ -1,10 +1,41 @@
 import data from './data/fuel-stations.json';
-import { containsFeature, MAX_ZOOM, world } from './geometry';
+import { boundsCenter, containsFeature, fitZoom, MAX_ZOOM, world } from './geometry';
 import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinsOverlap, stationSinglePinRectangle } from './station-pin';
 import type { Bounds, City, Feature, Point, Viewport } from './types';
 
 export type Station = { id: string; name: string; lat: number; lng: number };
-export type StationMarker = Station & { count: number; members?: Station[]; street?: true };
+export type StationMarker = Station & { count: number; members?: Station[]; street?: true; pinPoint?: Point };
+export type StationExpansion = { center: Point; zoom: number; pins: StationMarker[] };
+
+export const stationPinPoint = (station: StationMarker): Point => station.pinPoint ?? [station.lng, station.lat];
+
+export function expandStationGroup(station: StationMarker, viewport: Viewport): StationExpansion | undefined {
+  const members = station.members;
+  if (!members || members.length < 2 || members.length > 3) return;
+  const longitudes = members.map(member => member.lng);
+  const latitudes = members.map(member => member.lat);
+  const bounds: Bounds = [Math.min(...longitudes), Math.min(...latitudes), Math.max(...longitudes), Math.max(...latitudes)];
+  const padding = Math.min(64, viewport.width / 5, viewport.height / 5);
+  const zoom = Math.max(viewport.zoom, fitZoom(bounds, viewport.width, viewport.height, padding));
+  const scale = 256 * 2 ** zoom;
+  const placed: ReturnType<typeof stationSinglePinRectangle>[] = [];
+  const pins = [...members].sort((a, b) => a.lng - b.lng).map((member): StationMarker => {
+    const [x, y] = world([member.lng, member.lat]);
+    const pin = stationSinglePinRectangle([x * scale, y * scale]);
+    const originalX = pin.x;
+    // Give overlapping markers separate tap targets while keeping their real coordinates for directions.
+    for (const other of placed) {
+      if (Math.abs(pin.y - other.y) < pin.height + 4) {
+        pin.x = Math.max(pin.x, other.x + pin.width + 8);
+      }
+    }
+    placed.push(pin);
+    const lngOffset = (pin.x - originalX) * 360 / scale;
+    return { ...member, count: 1, street: true, pinPoint: [member.lng + lngOffset, member.lat] };
+  });
+  const center = boundsCenter([bounds[0], bounds[1], Math.max(...pins.map(pin => stationPinPoint(pin)[0])), bounds[3]]);
+  return { center, zoom, pins };
+}
 
 const stationPins: StationMarker[] = data.map(station => ({ ...station, count: 1 }));
 const projectedPins = stationPins.map((station, order) => ({ station, order, point: world([station.lng, station.lat]) }));
@@ -201,9 +232,20 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
   return groups.filter(group => withinBounds(group, bounds));
 }
 
-export function stationOverlayCandidates(view: Viewport) {
+export function stationOverlayCandidates(view: Viewport, expansion?: StationExpansion) {
   // Include anchors just outside the map so their cards and pins can clip naturally.
-  return stationMarkers(view, Math.max(view.width, view.height) + stationPinMaxWidth);
+  const markers = stationMarkers(view, Math.max(view.width, view.height) + stationPinMaxWidth);
+  if (!expansion || view.zoom < expansion.zoom - 0.125) return markers;
+  const ids = new Set(expansion.pins.map(pin => pin.id));
+  const result = markers.flatMap((marker): StationMarker[] => {
+    if (!marker.members) return ids.has(marker.id.replace(/^group:/, '')) ? [] : [marker];
+    const members = marker.members.filter(member => !ids.has(member.id));
+    if (members.length === marker.members.length) return [marker];
+    if (!members.length) return [];
+    return [{ ...members[0], id: `group:${members[0].id}`, count: members.length,
+      members: members.length > 1 ? members : undefined, street: marker.street }];
+  });
+  return [...result, ...expansion.pins];
 }
 
 export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {

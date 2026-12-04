@@ -22,7 +22,7 @@ export function renderStationPin(button: HTMLButtonElement, station: StationMark
   button.replaceChildren();
   button.style.width = `${width}px`;
   button.style.height = `${height}px`;
-  button.style.zIndex = highlighted ? '2' : '1';
+  button.style.zIndex = highlighted ? '3' : station.pinPoint ? '2' : '1';
   button.setAttribute('aria-pressed', String(highlighted));
   const layered = pins.length > 0;
   const pinImage = (count: number) => {

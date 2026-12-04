@@ -20,8 +20,8 @@ import { LocationPulse } from './location-pulse';
 import { LocationSearchShimmer } from './location-search-shimmer';
 import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
-import { estimatedStationSource, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
-import { cityForStation, type Station, type StationMarker } from './stations';
+import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
+import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
 import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
@@ -80,7 +80,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
-  const [zoomCommand, setZoomCommand] = useState<{ focus: ZoomFocus; location: LocationFocus | null; areaId?: string } | null>(null);
+  const [zoomCommand, setZoomCommand] = useState<{
+    focus: ZoomFocus; location: LocationFocus | null; areaId?: string; expansion?: StationExpansion;
+  } | null>(null);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
   const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
@@ -318,6 +320,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [userPoint, clearSelection, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
+  const stationExpansion = zoomFocus ? zoomCommand?.expansion : undefined;
   const targetId = target?.id;
   const focusStation = useCallback((station: StationMarker, cityId: string) => {
     if (!snapshot.index || !authenticated || stationPriceSource?.cityId !== cityId) return false;
@@ -374,23 +377,36 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       return source;
     };
   }, [authenticated, snapshot.cities, snapshot.index?.version, snapshot.prices, stationPriceSource]);
-  const openStationFromMap = useCallback((station: StationMarker, nearbyPrice?: StationPriceSource) => {
+  const focusStationPin = useCallback((station: StationMarker, zoom: number) => {
+    setZoomCommand({ location: locationFocus, focus: {
+      center: [station.lng, station.lat], zoom: Math.max(zoom, 17), animate: true,
+    }, expansion: stationExpansion?.pins.includes(station) ? stationExpansion : undefined });
+  }, [locationFocus, stationExpansion]);
+  const onStationPinPress = (station: StationMarker, view: Viewport) => {
     if (station.count === 1) {
-      setZoomCommand({ location: locationFocus, focus: {
-        center: [station.lng, station.lat], zoom: Math.max(viewport?.zoom ?? 0, 17), animate: true,
+      focusStationPin(station, view.zoom);
+      openStation(station);
+    } else if (!stationPinOpensDetails(station)) {
+      const expansion = expandStationGroup(station, view);
+      setZoomCommand({ location: locationFocus, expansion, focus: {
+        center: expansion?.center ?? [station.lng, station.lat], zoom: expansion?.zoom ?? stationClusterZoom(view.zoom),
+        animate: true,
       } });
+      if (station.count <= 3) openStation(null);
+    } else {
+      openStation(station);
     }
-    openStation(station, nearbyPrice);
-  }, [locationFocus, viewport?.zoom, openStation]);
+  };
   const openNearbyStation = (station: StationMarker, price?: StationPriceSource) => {
-    openStationFromMap(station, price);
+    if (station.count === 1) focusStationPin(station, viewport?.zoom ?? 0);
+    openStation(station, price);
     onNearbyStationFocus?.();
   };
   const detailsPriceFor = authenticated && nearbyStationPrice?.playerId === String(session?.playerId)
     ? () => nearbyStationPrice.source : priceFor;
   const stationPricing = useMemo<StationPricing>(() => ({
-    priceFor, lookup, selection: stationDetails, open: openStationFromMap,
-  }), [priceFor, lookup, stationDetails, openStationFromMap]);
+    priceFor, lookup, selection: stationDetails, open: openStation,
+  }), [priceFor, lookup, stationDetails, openStation]);
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
@@ -526,7 +542,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         rankedRoutes={rankedResults?.stations.length ? rankedResults : undefined}
-        stationPricing={stationPricing} hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
+        stationPricing={stationPricing} stationExpansion={stationExpansion} onStationPinPress={onStationPinPress}
+        hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
         focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}

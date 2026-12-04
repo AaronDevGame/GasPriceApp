@@ -83,21 +83,18 @@ export function StationPriceCards({ viewport, stations, cardStations, userPoint,
       </View>)}
     </View>}
     {cards.map(card => {
-      const { station, interactive } = card;
+      const { station } = card;
       const position = positions.get(station.id);
       if (!position?.visible) return null;
       const { x, y, width, height } = position;
       const selected = isSelectedStation(station, selection);
       const style = [styles.card, selected && styles.selectedCard];
-      const contents = <StationCardContents card={card} />;
       return <View key={station.id} pointerEvents="box-none" style={[
         styles.cardPosition, { left: x - width / 2, top: y - height / 2, width, height }, selected && styles.selectedPosition,
       ]}>
-        {interactive
-          ? <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(station)} style={style}>
-            {contents}
-          </Pressable>
-          : <View pointerEvents="none" style={style}>{contents}</View>}
+        <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={() => open(station)} style={style}>
+          <StationCardContents card={card} />
+        </Pressable>
       </View>;
     })}
   </View>;

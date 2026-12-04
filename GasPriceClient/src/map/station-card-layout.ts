@@ -1,7 +1,7 @@
 import type { LabelRectangle } from './labels';
 import { stationOverlayVisibility, stationPinLayout, stationPinRectangle } from './station-pin';
 import type { StationCard } from './station-prices';
-import { isSelectedStation, type StationMarker } from './stations';
+import { isSelectedStation, stationPinPoint, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 
 type Placement = LabelRectangle & { side: number; visible: boolean };
@@ -13,11 +13,10 @@ export function placeStationCards(cards: readonly StationCard[], stations: reado
   if (userPosition) obstacles.push({ x: userPosition[0], y: userPosition[1], width: 16, height: 16 });
   const pins = new Map<string, { point: Point; pin: LabelRectangle }>();
   for (const station of stations) {
-    const { id, lng, lat } = station;
-    const point = projectPoint([lng, lat]);
+    const point = projectPoint(stationPinPoint(station));
     if (!point) continue;
     const pin = stationPinRectangle(point, stationPinLayout(station));
-    pins.set(id, { point, pin });
+    pins.set(station.id, { point, pin });
     obstacles.push(pin);
   }
   const positions = cards.flatMap(card => {

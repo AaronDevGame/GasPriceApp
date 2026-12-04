@@ -19,14 +19,12 @@ export type StationCardFrame = {
 };
 
 function createCard(card: StationCard, open: StationPricing['open']) {
-  const element = document.createElement(card.interactive ? 'button' : 'div');
+  const element = document.createElement('button');
   element.className = classes.stationCard;
   element.title = card.names.join(' · ');
-  if (element instanceof HTMLButtonElement) {
-    element.type = 'button';
-    element.addEventListener('click', () => open(card.station));
-    google.maps.OverlayView.preventMapHitsFrom(element);
-  }
+  element.type = 'button';
+  element.addEventListener('click', () => open(card.station));
+  google.maps.OverlayView.preventMapHitsFrom(element);
   for (const { id, name } of card.station.members ?? [card.station]) {
     const heading = document.createElement('span');
     heading.className = classes.stationHeading;
@@ -73,7 +71,7 @@ function createCard(card: StationCard, open: StationPricing['open']) {
 }
 
 export function createStationCards() {
-  const entries = new Map<string, { card: StationCard; contentKey: string; element: HTMLElement; measured?: { mapWidth: number; width: number; height: number } }>();
+  const entries = new Map<string, { card: StationCard; contentKey: string; element: HTMLButtonElement; measured?: { mapWidth: number; width: number; height: number } }>();
   let data: StationPricing | undefined;
   let positions: ReturnType<typeof placeStationCards> | undefined;
   return ({ root, viewport, projectPoint, origin, userPosition }: StationCardFrame,
@@ -128,7 +126,7 @@ export function createStationCards() {
       element.hidden = !position?.visible;
       const selected = isSelectedStation(card.station, pricing.selection);
       element.classList.toggle(classes.stationCardSelected, selected);
-      if (element instanceof HTMLButtonElement) element.setAttribute('aria-pressed', String(selected));
+      element.setAttribute('aria-pressed', String(selected));
       if (!position?.visible) continue;
       visible = true;
       element.style.transform = `translate3d(${origin[0] + position.x - position.width / 2}px, ${origin[1] + position.y - position.height / 2}px, 0)`;

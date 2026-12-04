@@ -7,9 +7,9 @@ import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
 import { createStationPin, renderStationPin } from './station-marker.web';
-import { isSelectedStation, stationClusterZoom, stationOverlayCandidates, type StationMarker } from './stations';
+import { isSelectedStation, stationOverlayCandidates, stationPinPoint, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
-import { stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
+import { stationPairFrontId, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
@@ -416,7 +416,7 @@ export default function MapRenderer(props: MapRendererProps) {
         return drawStationCards(frame, stations, stationPricing);
       }, (frame, cards) => {
         for (const { button, station, highlighted } of markers.values()) {
-          const point = frame.projectPoint([station.lng, station.lat]);
+          const point = frame.projectPoint(stationPinPoint(station));
           const layout = stationPinLayout(station);
           const visibility = point ? stationOverlayVisibility(stationPinRectangle(point, layout), frame.viewport) : 'outside';
           button.hidden = !point || visibility === 'outside' ||
@@ -434,26 +434,24 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { active, stationPricing } = latest.current;
+        const { active, stationPricing, stationExpansion } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
           : active !== false && mapLevel(index, viewport) === 'city'
-          ? stationOverlayCandidates(viewport)
+          ? stationOverlayCandidates(viewport, stationExpansion)
           : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
           remaining.delete(station.id);
           let entry = markers.get(station.id);
           const highlighted = isSelectedStation(station, stationPricing?.selection);
-          const title = stationPinTitle(station, stationPricing);
+          const title = stationPinTitle(station);
           const frontId = stationPairFrontId(station, stationPricing);
           if (!entry) {
             const button = createStationPin(station, highlighted, frontId);
             const marker = { button, station, highlighted, frontId };
             button.addEventListener('click', () => {
-              const pricing = latest.current.stationPricing;
-              const current = marker.station;
-              if (stationPinOpensDetails(current, pricing)) pricing?.open(current);
-              else moveCamera(instance, { lat: current.lat, lng: current.lng }, stationClusterZoom(instance.getZoom() ?? 10), true);
+              const view = readViewport();
+              if (view) latest.current.onStationPinPress(marker.station, view);
             });
             pinRoot.appendChild(button);
             markers.set(station.id, marker);
@@ -606,7 +604,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.stationPricing]);
+  }, [ready, props.active, props.stationPricing, props.stationExpansion]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected),

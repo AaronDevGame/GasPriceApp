@@ -48,15 +48,15 @@ export function hasStationPrices(station: StationMarker, pricing: StationPricing
   });
 }
 
-export function stationPinOpensDetails(station: StationMarker, pricing?: StationPricing) {
-  return !!pricing && (station.count === 1 || !!(station.street && station.members?.length) ||
-    stationPinLayout(station).pins.some(pin => station.count === 2 || !!pin.brand) ||
-    (stationHasCard(station) && hasStationPrices(station, pricing)));
+export function stationPinOpensDetails(station: StationMarker) {
+  return station.count === 1 || (station.count > 3 &&
+    (!!(station.street && station.members?.length) || stationPinLayout(station).pins.some(pin => !!pin.brand)));
 }
 
-export function stationPinTitle(station: StationMarker, pricing?: StationPricing) {
+export function stationPinTitle(station: StationMarker) {
   if (station.count === 1) return `${station.name}. View station details`;
-  return `${station.count} fuel stations. ${stationPinOpensDetails(station, pricing) ? 'View station details' : 'Zoom in'}`;
+  const action = stationPinOpensDetails(station) ? 'View station details' : stationHasCard(station) ? 'Show individual pins' : 'Zoom in';
+  return `${station.count} fuel stations. ${action}`;
 }
 
 function lowestStationPrice(member: Station, pricing: StationPricing, grade: string) {
@@ -91,15 +91,15 @@ export function stationCard(station: StationMarker, pricing: StationPricing) {
     return price ? [{ label, price, fuel }] : [];
   }) : [];
   const hasPreviewPrices = rows.length > 0;
-  const interactive = station.count > 1 || hasPreviewPrices || hasStationPrices(station, pricing);
-  const status = hasPreviewPrices ? undefined : interactive ? 'View prices' : stationPricesUnavailable;
-  return { station, names, rows, interactive, status, hasPreviewPrices };
+  const status = station.count > 1 ? `View prices for ${station.count} stations`
+    : hasPreviewPrices ? undefined : hasStationPrices(station, pricing) ? 'View prices' : stationPricesUnavailable;
+  return { station, names, rows, status, hasPreviewPrices };
 }
 
 export type StationCard = ReturnType<typeof stationCard>;
 
 export function stationCardContentKey(card: StationCard) {
-  return JSON.stringify([card.names, card.status, card.rows, card.interactive]);
+  return JSON.stringify([card.names, card.status, card.rows]);
 }
 
 const stationPriceNozzles = { 'RON 91': 'gasoline', 'RON 95': 'gasoline95', DIESEL: 'diesel' } as const;

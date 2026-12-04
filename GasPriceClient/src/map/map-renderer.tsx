@@ -9,9 +9,9 @@ import { fuelNozzles } from '@/fuel/nozzles';
 import { StationLogo } from '@/components/station-brand';
 
 import { stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayers, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
-import { isSelectedStation, stationClusterZoom, stationOverlayCandidates, type StationMarker } from './stations';
+import { isSelectedStation, stationOverlayCandidates, stationPinPoint } from './stations';
 import { StationPriceCards } from './station-price-cards';
-import { stationHasCard, stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
+import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
@@ -40,7 +40,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, rankedRoutes, stationPricing, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -195,21 +195,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
-    ? stationOverlayCandidates(stationView)
-    : [], [active, index, stationView]);
+    ? stationOverlayCandidates(stationView, stationExpansion)
+    : [], [active, index, stationView, stationExpansion]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
-    stationOverlayVisibility(stationPinRectangle(project([station.lng, station.lat], stationView),
+    stationOverlayVisibility(stationPinRectangle(project(stationPinPoint(station), stationView),
       stationPinLayout(station)), stationView) !== 'outside');
-  const onStationPress = useCallback((station: StationMarker) => {
-    if (stationPinOpensDetails(station, stationPricing)) stationPricing?.open(station);
-    else {
-      const camera = { center: { latitude: station.lat, longitude: station.lng },
-        zoom: stationClusterZoom(stationViewport?.zoom ?? 10) };
-      if (reduceMotion) map.current?.setCamera(camera);
-      else map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
-    }
-  }, [stationPricing, stationViewport?.zoom, reduceMotion]);
   // Native Maps needs one overlay per separate island. Mount only the visible parts.
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
@@ -255,7 +246,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const highlighted = isSelectedStation(station, stationPricing?.selection);
     const layout = stationPinLayout(station);
     if (stationView) {
-      const point = project([station.lng, station.lat], stationView);
+      const point = project(stationPinPoint(station), stationView);
       const visibility = stationOverlayVisibility(stationPinRectangle(point, layout), stationView);
       if (visibility === 'outside' || (visibility === 'inside' && !highlighted && stationPinOverlaps(point, layout, cityCards))) {
         return null;
@@ -266,10 +257,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const isCluster = station.count > 1;
     const layered = pins.length > 0;
     return <Marker key={station.id}
-      coordinate={{ latitude: station.lat, longitude: station.lng }}
-      accessibilityLabel={stationPinTitle(station, stationPricing)}
+      coordinate={coordinate(stationPinPoint(station))}
+      accessibilityLabel={stationPinTitle(station)}
       anchor={{ x: anchor.x / width, y: anchor.y / height }}
-      zIndex={highlighted ? 2 : 1} onPress={() => onStationPress(station)}>
+      zIndex={highlighted ? 3 : station.pinPoint ? 2 : 1}
+      onPress={() => { if (stationView) onStationPinPress(station, stationView); }}>
       <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {layered ? <>
           {pins.map(({ id, brand, x, y, angle }) => <View key={id}
