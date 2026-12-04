@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Keep street-level station pins separate when their visible shapes fit.
 - Add peso signs to station detail prices and match fuel labels to their nozzle colors.
 - Float city and province search in a centered mobile panel so opening it keeps the fuel prices page in place.
 - Show traffic automatically at street zoom in **My location**. Traffic returns when you zoom back in and turns off when you choose another area.

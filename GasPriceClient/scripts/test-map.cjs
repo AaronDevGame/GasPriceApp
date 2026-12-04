@@ -1185,7 +1185,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
-const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers } = stationHarness.load('stations');
+const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers, stationOverlayCandidates } = stationHarness.load('stations');
 const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>
   JSON.parse(fs.readFileSync(path.join(dataRoot, file + '.geojson'), 'utf8')).features);
@@ -1202,7 +1202,8 @@ const individuals = stationMarkers(individualView);
 const imusIndividuals = cityStations(imusBoundary, imus.bbox);
 const bacoorIndividuals = cityStations(bacoorBoundary, bacoor.bbox);
 assert(imusIndividuals.length && bacoorIndividuals.length, 'Both cities have mapped stations');
-const visibleIds = new Set(individuals.map(station => station.id));
+const visibleIds = new Set(individuals.flatMap(marker =>
+  marker.members?.map(station => station.id) ?? [marker.id.replace(/^group:/, '')]));
 assert(imusIndividuals.every(station => visibleIds.has(station.id)));
 assert(bacoorIndividuals.every(station => visibleIds.has(station.id)), 'Visible pins include stations across the city boundary');
 assert.equal(cityForStation(bacoorIndividuals[0], [imus, bacoor], id => stationBoundary(stationFeatures, id))?.id, bacoor.id);
@@ -1271,7 +1272,7 @@ const comparisonPricing = { ...pricing, priceFor: member => member === petron ? 
 assert.equal(stationCard(comparisonPair, comparisonPricing).rows.length, 0, 'Even fully priced groups use the compact card');
 assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
 
-const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
+const { stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle, stationPinsOverlap } = stationHarness.load('station-pin');
 const { stationPairFrontId, stationPinOpensDetails } = stationHarness.load('station-prices');
 const group = (...names) => ({
   ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
@@ -1542,6 +1543,36 @@ for (const [partlyVisible, fullyOutside] of [
 }
 
 console.log('PASS station markers cross city boundaries, stay spaced, and follow the map viewport');
+
+const gassoCaltex = ['traffic_a/530547224', 'traffic_a/18262609'];
+const fuelExpressUnioil = ['traffic_a/1423916711', 'traffic_a/1423916710'];
+const petronMaxFuel = ['traffic_a/1225837029', 'traffic_a/1517304404'];
+for (const [zoom, ids] of [
+  [14.68, gassoCaltex], [14.86, gassoCaltex], [15.10, gassoCaltex],
+  [15.71, [...fuelExpressUnioil, ...petronMaxFuel]], [15.92, [...fuelExpressUnioil, ...petronMaxFuel]],
+]) {
+  const markers = stationMarkers({ ...stationView, zoom });
+  for (const id of ids) {
+    assert(markers.some(marker => marker.count === 1 && marker.id === `group:${id}`),
+      `Keep ${id} separate at zoom ${zoom} when its pin fits`);
+  }
+  const footprints = markers.map(marker => stationPinRectangle(
+    world([marker.lng, marker.lat]).map(value => value * 256 * 2 ** zoom), stationPinLayout(marker)));
+  for (const [i, footprint] of footprints.entries()) {
+    for (let j = 0; j < i; j++) {
+      assert(!stationPinsOverlap(footprint, footprints[j], markers[i].count === 1 && markers[j].count === 1),
+        'Street markers fit across the whole viewport');
+    }
+  }
+}
+const groupedStreet = stationMarkers({ ...stationView, zoom: 14.87 });
+for (const ids of [fuelExpressUnioil, petronMaxFuel]) {
+  const pair = groupedStreet.find(marker => ids.every(id => marker.members?.some(member => member.id === id)));
+  assert(pair, 'Group stations with overlapping pins at this zoom');
+  const { lat, lng } = pair;
+  assert.equal(stationMarkers({ ...stationView, zoom: 14.87, bounds: [lng - 1e-6, lat - 1e-6, lng + 1e-6, lat + 1e-6] })[0],
+    pair, 'The same street group survives panning its members outside the viewport');
+}
 
 (async () => {
   let matrixCall;

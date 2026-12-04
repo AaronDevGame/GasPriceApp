@@ -1,7 +1,7 @@
 import { stationMapBrand, type stationLogoAssets } from '@/fuel/station-brands';
 
 import type { LabelRectangle } from './labels';
-import { stationMarkers, type StationMarker } from './stations';
+import type { StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 
 const singlePin: number = require('./data/station-pin-single.svg');
@@ -15,6 +15,8 @@ const selectedPins = [
 ];
 
 const stationPin = { width: 40, height: 36, anchor: { x: 20, y: 34 } };
+// Keep the transparent side margins of the artwork outside the tap area.
+const singleBounds = { ...stationPin, width: 24, anchor: { ...stationPin.anchor, x: 12 } };
 export const stationPinLabel = { x: 20, y: 13 };
 export const stationPinLogo = { size: 16, background: 19 };
 export const stationPinBadge = { height: 14 };
@@ -33,6 +35,7 @@ const fanBounds = [
   { width: 64, height: 42, anchor: { x: 40, y: 40 } },
   { width: 52, height: 42, anchor: { x: 26, y: 40 } },
 ];
+export const stationPinMaxWidth = Math.max(pairBounds.width, ...fanBounds.map(bounds => bounds.width));
 type MapBrand = { name: string; logo: keyof typeof stationLogoAssets };
 type PinLayer = (typeof fanPositions)[number] & { id: string; brand?: MapBrand };
 type PinLayout = typeof stationPin & { pins: PinLayer[]; badge: { x: number; y: number } };
@@ -41,6 +44,20 @@ const layouts = new WeakMap<StationMarker, PinLayout>();
 export function stationPinLayout(station: StationMarker): PinLayout {
   const cached = layouts.get(station);
   if (cached) return cached;
+  if (station.count === 1 && station.street) {
+    const mark = stationMapBrand(station.name, station.id);
+    const layout = {
+      ...singleBounds,
+      pins: [{
+        id: station.id, x: singleBounds.anchor.x - stationPin.anchor.x,
+        y: singleBounds.anchor.y - stationPin.anchor.y, angle: 0,
+        brand: mark?.logo ? { name: mark.name, logo: mark.logo } : undefined,
+      }],
+      badge: singleBounds.anchor,
+    };
+    layouts.set(station, layout);
+    return layout;
+  }
   if (station.count === 2 && station.members?.length === 2) {
     const pins = station.members.map(({ id, name }, index): PinLayer => {
       const mark = stationMapBrand(name, id);
@@ -85,13 +102,30 @@ export function stationPinImage(count: number, selected = false) {
   return count === 2 ? pairPin : singlePin;
 }
 
-export function stationPinRectangle([x, y]: Point, { width, height, anchor }: PinLayout): LabelRectangle {
+export function stationPinRectangle([x, y]: Point, { width, height, anchor }: typeof stationPin): LabelRectangle {
   return { x: x - anchor.x + width / 2, y: y - anchor.y + height / 2, width, height };
 }
 
-export function stationOverlayCandidates(view: Viewport) {
-  // Include anchors just outside the map so their cards and pins can clip naturally.
-  return stationMarkers(view, Math.max(view.width, view.height) + Math.max(...fanBounds.map(bounds => bounds.width)));
+export function stationSinglePinRectangle(point: Point) {
+  return stationPinRectangle(point, singleBounds);
+}
+
+function stationPinRectanglesOverlap(pin: LabelRectangle, other: LabelRectangle, gap: number) {
+  return Math.abs(other.x - pin.x) < (other.width + pin.width) / 2 + gap &&
+    Math.abs(other.y - pin.y) < (other.height + pin.height) / 2 + gap;
+}
+
+// Circles centered on the head and down the taper leave room beside the tip.
+// The offsets are relative to the center of singleBounds.
+const singlePinCircles = [[-5, 12], [4, 8], [12, 5]];
+export function stationPinsOverlap(pin: LabelRectangle, other: LabelRectangle, bothSingle: boolean) {
+  const gap = 2;
+  if (!stationPinRectanglesOverlap(pin, other, gap)) return false;
+  if (!bothSingle) return true;
+  const dx = other.x - pin.x;
+  const dy = other.y - pin.y;
+  return singlePinCircles.some(([offset, radius]) => singlePinCircles.some(([otherOffset, otherRadius]) =>
+    Math.hypot(dx, dy + otherOffset - offset) < radius + otherRadius + gap));
 }
 
 export function stationOverlayVisibility(rectangle: LabelRectangle, viewport: Pick<Viewport, 'width' | 'height'>) {
@@ -105,6 +139,5 @@ export function stationOverlayVisibility(rectangle: LabelRectangle, viewport: Pi
 
 export function stationPinOverlaps(point: Point, layout: PinLayout, cards: readonly LabelRectangle[]) {
   const pin = stationPinRectangle(point, layout);
-  return cards.some(card => Math.abs(card.x - pin.x) < (card.width + pin.width) / 2 + 3 &&
-    Math.abs(card.y - pin.y) < (card.height + pin.height) / 2 + 3);
+  return cards.some(card => stationPinRectanglesOverlap(pin, card, 3));
 }

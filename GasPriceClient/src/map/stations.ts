@@ -1,16 +1,24 @@
 import data from './data/fuel-stations.json';
 import { containsFeature, MAX_ZOOM, world } from './geometry';
+import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinsOverlap, stationSinglePinRectangle } from './station-pin';
 import type { Bounds, City, Feature, Point, Viewport } from './types';
 
 export type Station = { id: string; name: string; lat: number; lng: number };
-export type StationMarker = Station & { count: number; members?: Station[] };
+export type StationMarker = Station & { count: number; members?: Station[]; street?: true };
 
 const stationPins: StationMarker[] = data.map(station => ({ ...station, count: 1 }));
-const projectedPins = stationPins.map(station => ({ station, point: world([station.lng, station.lat]) }));
+const projectedPins = stationPins.map((station, order) => ({ station, order, point: world([station.lng, station.lat]) }));
 
 type ProjectedPin = typeof projectedPins[number];
 let cachedCity: { boundary: Feature; pins: ProjectedPin[] } | undefined;
 const mapClusters = new Map<number, StationMarker[]>();
+const streetZoom = 14.5;
+// Include every anchor that could touch even the widest group at the lowest street zoom.
+const streetCell = (stationPinMaxWidth + 4) / (256 * 2 ** streetZoom);
+const streetKey = (column: number, row: number) => `${column}/${row}`;
+const streetComponents = new Map<ProjectedPin, ProjectedPin[]>();
+const streetCache = new Map<number, Map<ProjectedPin[], Map<ProjectedPin, StationMarker>>>();
+let streetGrid: Map<string, ProjectedPin[]> | undefined;
 
 export function stationBoundary(features: readonly Feature[], selected: string | null) {
   return features.find(feature => 'cityId' in feature.properties && feature.properties.cityId === selected);
@@ -56,6 +64,101 @@ function clustersAtZoom(pins: ProjectedPin[], zoom: number): StationMarker[] {
   return groups;
 }
 
+function streetNeighbors(start: ProjectedPin) {
+  const existing = streetComponents.get(start);
+  if (existing) return existing;
+  if (!streetGrid) {
+    streetGrid = new Map();
+    for (const pin of projectedPins) {
+      const [x, y] = pin.point;
+      const key = streetKey(Math.floor(x / streetCell), Math.floor(y / streetCell));
+      const cell = streetGrid.get(key);
+      if (cell) cell.push(pin);
+      else streetGrid.set(key, [pin]);
+    }
+  }
+  // Expand the whole neighborhood once so panning cannot change its grouping.
+  const pins = [start];
+  streetComponents.set(start, pins);
+  for (const { point: [x, y] } of pins) {
+    const column = Math.floor(x / streetCell);
+    const row = Math.floor(y / streetCell);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const neighbors = streetGrid.get(streetKey(column + dx, row + dy)) ?? [];
+        for (const neighbor of neighbors) {
+          if (streetComponents.has(neighbor)) continue;
+          const [otherX, otherY] = neighbor.point;
+          if (Math.max(Math.abs(otherX - x), Math.abs(otherY - y)) >= streetCell) continue;
+          streetComponents.set(neighbor, pins);
+          pins.push(neighbor);
+        }
+      }
+    }
+  }
+  return pins.sort((a, b) => a.order - b.order);
+}
+
+function streetGroups(pins: ProjectedPin[], zoom: number) {
+  const scale = 256 * 2 ** zoom;
+  const groups: { marker: StationMarker; anchor: ProjectedPin; point: Point; rectangle: ReturnType<typeof stationPinRectangle> }[] = [];
+  for (const pin of pins) {
+    const { station, point: [x, y] } = pin;
+    const point: Point = [x * scale, y * scale];
+    const rectangle = stationSinglePinRectangle(point);
+    let nearest: typeof groups[number] | undefined;
+    let nearestDistance = Infinity;
+    for (const group of groups) {
+      if (!stationPinsOverlap(rectangle, group.rectangle, group.marker.count === 1)) continue;
+      const distance = Math.hypot(point[0] - group.point[0], point[1] - group.point[1]);
+      if (distance >= nearestDistance) continue;
+      nearest = group;
+      nearestDistance = distance;
+    }
+    if (!nearest) {
+      groups.push({ marker: { ...station, id: `group:${station.id}`, street: true }, anchor: pin, point, rectangle });
+      continue;
+    }
+    const members = [...(nearest.marker.members ?? [nearest.anchor.station]), station];
+    for (;;) {
+      nearest.marker = { ...nearest.marker, count: members.length, members };
+      nearest.rectangle = stationPinRectangle(nearest.point, stationPinLayout(nearest.marker));
+      const overlap = groups.findIndex(group => group !== nearest &&
+        stationPinsOverlap(nearest.rectangle, group.rectangle, false));
+      if (overlap < 0) break;
+      const [absorbed] = groups.splice(overlap, 1);
+      members.push(...(absorbed.marker.members ?? [absorbed.anchor.station]));
+    }
+  }
+  return new Map(groups.map(({ anchor, marker }) => [anchor, marker]));
+}
+
+function streetMarkers(bounds: Bounds, zoom: number) {
+  let cache = streetCache.get(zoom);
+  if (!cache) {
+    if (streetCache.size >= 4) {
+      const oldest = streetCache.keys().next();
+      if (!oldest.done) streetCache.delete(oldest.value);
+    }
+    cache = new Map();
+    streetCache.set(zoom, cache);
+  }
+  // Only lay out neighborhoods with an anchor candidate within the padded viewport.
+  const markers: StationMarker[] = [];
+  for (const pin of projectedPins) {
+    if (!withinBounds(pin.station, bounds)) continue;
+    const neighborhood = streetNeighbors(pin);
+    let groups = cache.get(neighborhood);
+    if (!groups) {
+      groups = streetGroups(neighborhood, zoom);
+      cache.set(neighborhood, groups);
+    }
+    const marker = groups.get(pin);
+    if (marker) markers.push(marker);
+  }
+  return markers;
+}
+
 function cityPins(boundary: Feature, cityBounds: Bounds) {
   if (cachedCity?.boundary !== boundary) {
     const pins = projectedPins.filter(({ station }) =>
@@ -82,7 +185,7 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
     bounds = [west - longitudePadding, latitudeAt(southY + latitudePadding),
       east + longitudePadding, latitudeAt(northY - latitudePadding)];
   }
-  if (view.zoom >= MAX_ZOOM) return stationPins.filter(station => withinBounds(station, bounds));
+  if (view.zoom >= streetZoom) return streetMarkers(bounds, Math.floor(Math.min(view.zoom, MAX_ZOOM) * 8) / 8);
 
   const zoom = Math.floor(view.zoom * 2) / 2;
   let groups = mapClusters.get(zoom);
@@ -96,6 +199,11 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
   }
   // Keep the anchor and membership fixed while panning, then cull the whole pin.
   return groups.filter(group => withinBounds(group, bounds));
+}
+
+export function stationOverlayCandidates(view: Viewport) {
+  // Include anchors just outside the map so their cards and pins can clip naturally.
+  return stationMarkers(view, Math.max(view.width, view.height) + stationPinMaxWidth);
 }
 
 export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {
