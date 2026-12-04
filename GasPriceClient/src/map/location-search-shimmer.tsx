@@ -5,54 +5,60 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-const columnHeights = [3, 5, 5, 7, 7, 9, 9, 9, 9, 9, 9, 9, 9, 9, 7, 7, 5, 5, 3];
 const dotColors = ['#498BEA', '#549DF1', '#5BAFF2', '#5BC1EA', '#57CFDE', '#51DACD'];
-const highlightRadius = 6;
+const rowCount = 17;
+const centerRow = (rowCount - 1) / 2;
+const highlightRadius = 0.2;
 
-function DotColumn({ index, height, sweep, animating }: {
+function DotColumn({ index, columnCount, sweep, animating }: {
   index: number;
-  height: number;
+  columnCount: number;
   sweep: SharedValue<number>;
   animating: boolean;
 }) {
+  const position = index / (columnCount - 1);
   const highlight = useAnimatedStyle(() => {
-    const distance = Math.abs(sweep.get() - index) / highlightRadius;
+    const distance = Math.abs(sweep.get() - position) / highlightRadius;
     const brightness = Math.max(0, 1 - distance);
-    return { opacity: 0.24 + 0.66 * brightness * brightness };
+    return { opacity: 0.16 + 0.42 * brightness * brightness };
   });
-  const color = dotColors[Math.floor(index * dotColors.length / columnHeights.length)];
-  const middle = (height - 1) / 2;
+  const color = dotColors[Math.floor(index * dotColors.length / columnCount)];
+  const distanceFromCenter = (index - (columnCount - 1) / 2) / 5;
 
   return <Animated.View style={[styles.column, animating ? highlight : styles.still]}>
-    {Array.from({ length: height }, (_, row) => <View key={row}
-      style={[styles.dot, { backgroundColor: color, opacity: 1 - 0.55 * Math.abs(row - middle) / middle }]} />)}
+    {Array.from({ length: rowCount }, (_, row) => {
+      const distanceFromLabel = Math.hypot(distanceFromCenter, (row - centerRow) / 2);
+      const opacity = Math.min(1, 0.12 + distanceFromLabel);
+      return <View key={row} style={[styles.dot, { backgroundColor: color, opacity }]} />;
+    })}
   </Animated.View>;
 }
 
-export function LocationSearchShimmer({ active }: { active: boolean }) {
+export function LocationSearchShimmer({ active, viewportWidth }: { active: boolean; viewportWidth: number }) {
   const reducedMotion = useReducedMotion();
   const sweep = useSharedValue(-highlightRadius);
   const animating = active && !reducedMotion;
+  const columnCount = Math.min(41, Math.max(9, Math.round(viewportWidth / 30)));
 
   useEffect(() => {
     if (!animating) return;
     sweep.set(-highlightRadius);
-    sweep.set(withRepeat(withTiming(columnHeights.length - 1 + highlightRadius, {
-      duration: 2400,
+    sweep.set(withRepeat(withTiming(1 + highlightRadius, {
+      duration: 4600,
       easing: Easing.linear,
     }), -1));
     return () => cancelAnimation(sweep);
   }, [animating, sweep]);
 
-  return <View aria-hidden pointerEvents="none" style={styles.field}>
-    {columnHeights.map((height, index) => <DotColumn
-      key={index} index={index} height={height} sweep={sweep} animating={animating} />)}
+  return <View aria-hidden style={styles.field}>
+    {Array.from({ length: columnCount }, (_, index) => <DotColumn
+      key={index} index={index} columnCount={columnCount} sweep={sweep} animating={animating} />)}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  field: { width: '72%', maxWidth: 320, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  column: { gap: 9 },
-  dot: { width: 4, height: 4, borderRadius: 2 },
-  still: { opacity: 0.48 },
+  field: { ...StyleSheet.absoluteFill, pointerEvents: 'none', flexDirection: 'row', justifyContent: 'space-around' },
+  column: { justifyContent: 'space-around' },
+  dot: { width: 3, height: 3, borderRadius: 1.5 },
+  still: { opacity: 0.25 },
 });

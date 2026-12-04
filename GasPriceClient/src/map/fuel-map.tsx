@@ -532,7 +532,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
         active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
         <View style={styles.initial} accessibilityLiveRegion="polite">
-          <LocationSearchShimmer active={mapActive} />
+          <LocationSearchShimmer active={mapActive} viewportWidth={width} />
           <ThemedText>{waitingForLocation ? 'Finding your area…' : 'Loading map…'}</ThemedText>
         </View>}
       {showLocationControl && <View style={styles.locationControls}
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
   wrapper: { gap: 10 },
   canvas: { height: 500, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.inset },
   wideCanvas: { height: 550 },
-  initial: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, credits: { gap: 8 },
+  initial: { flex: 1, alignItems: 'center', justifyContent: 'center' }, credits: { gap: 8 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   error: { gap: 6 },
   retry: { alignSelf: 'flex-start', padding: 10, borderRadius: 8, backgroundColor: colors.raised },
