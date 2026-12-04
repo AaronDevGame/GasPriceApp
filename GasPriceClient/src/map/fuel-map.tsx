@@ -240,7 +240,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const { drillDown } = transition;
       if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
         if (drillDown.parentId && drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
-        if (drillDown.parentLevel === 'country' || drillDown.parentLevel === 'island') setMapSelection(null);
+        if (drillDown.level !== 'city') setMapSelection(null);
         controller.current?.setDrillDown(drillDown, viewport);
         return;
       }
@@ -495,7 +495,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     const parentLevel = mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown);
     const area = viewportAreas(snapshot.index, snapshot.viewport, snapshot.drillDown).find(value => value.id === id);
     if (!area) return;
-    if ((parentLevel === 'country' || parentLevel === 'island') && selected !== id) {
+    if (parentLevel !== 'city' && selected !== id) {
       cancelAreaZoom();
       return;
     }

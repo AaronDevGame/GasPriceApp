@@ -12,7 +12,7 @@
 - Open Island groups, Regions, and Provinces from the navigation pills with the same map framing as the cards and with all areas available to browse.
 - Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
 - Tap the Philippines or an island group to highlight it at the current zoom. Tap its card or highlighted land again to open the next geographic level. Luzon opens Regions at zoom 6.20.
-- Tap a region or province price card to highlight it before zooming. The next geographic level appears when the camera settles.
+- Tap a region or province price card or boundary to highlight it at the current zoom. Tap it again to open Provinces or Cities.
 - Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.
 - Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.

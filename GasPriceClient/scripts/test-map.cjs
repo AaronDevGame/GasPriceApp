@@ -1314,8 +1314,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
       const startingZoom = renderer().snapshot.viewport.zoom;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
-      if ((level === 'country' || level === 'island') && renderer().selected !== areaId) {
+      if (level !== 'city' && renderer().selected !== areaId) {
         const previousFocus = renderer().zoomFocus;
+        const previousLocationChanges = locationChanges.length;
         renderer().onSelect(areaId, true);
         await new Promise(resolve => setTimeout(resolve, 280));
         await ui.settle();
@@ -1323,6 +1324,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         assert.equal(renderer().zoomFocus, previousFocus, 'First tap selects the area without issuing a camera command');
         assert.equal(renderer().areaZooming, false);
         assert.equal(renderer().snapshot.viewport.zoom, startingZoom);
+        assert.equal(locationChanges.length, previousLocationChanges, 'First tap does not recenter through the shared location');
       }
       renderer().onSelect(areaId, true);
       await ui.settle();
@@ -1352,7 +1354,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       renderer().onIdle({ ...viewport, zoom }, focus);
       await ui.settle();
       assert.equal(renderer().areaZooming, false);
-      if (level === 'country' || level === 'island') assert.notEqual(renderer().selected, areaId);
+      if (['country', 'island', 'region'].includes(level)) assert.notEqual(renderer().selected, areaId);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
@@ -1427,6 +1429,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       'The Provinces pill includes areas outside the last region even when pressed at the active level');
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
     await tapArea('province', provinceId, 'Show cities');
+    assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The second province tap updates the shared location');
     const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
     assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
     const cityView = renderer().snapshot;
