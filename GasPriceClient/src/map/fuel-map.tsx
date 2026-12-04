@@ -535,6 +535,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
           <LocationSearchShimmer active={mapActive} viewportWidth={width} />
           <ThemedText>{waitingForLocation ? 'Finding your area…' : 'Loading map…'}</ThemedText>
         </View>}
+      {snapshot.index && viewport && !waitingForLocation && <View style={styles.zoomReadout} pointerEvents="none">
+        <ThemedText type="smallBold" style={styles.zoomReadoutText}>{`Zoom ${viewport.zoom.toFixed(2)}`}</ThemedText>
+      </View>}
       {showLocationControl && <View style={styles.locationControls}
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
@@ -676,6 +679,10 @@ const styles = StyleSheet.create({
     maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
     borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
     paddingHorizontal: 3, boxShadow: '0px 4px 14px rgba(10, 18, 30, 0.24)', zIndex: 20 },
+  zoomReadout: { position: 'absolute', top: locationControl.top, right: locationControl.left, zIndex: 20,
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
+    paddingHorizontal: 8, paddingVertical: 3 },
+  zoomReadoutText: { color: '#F0F4FA', fontSize: 11, fontVariant: ['tabular-nums'] },
   locationDivider: { width: 1, height: 20, backgroundColor: 'rgba(170, 186, 205, 0.4)' },
   locationButton: { minWidth: locationControl.height, height: locationControl.height - 2, flexDirection: 'row', flexShrink: 1, gap: 6,
     borderRadius: 999, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },

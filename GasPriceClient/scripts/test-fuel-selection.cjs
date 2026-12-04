@@ -857,7 +857,15 @@ function harness(options = {}) {
   const levelButtons = () => mapHarness.nodes().filter(n => n.type === 'Pressable' && n.props?.accessibilityLabel?.startsWith('Show '));
   assert.equal(levelButtons().length, 5);
   assert(levelButtons().every(n => n.props.disabled), 'Level controls wait for a usable map viewport');
+  const zoomReadout = () => mapHarness.nodes().find(n => /^Zoom \d/.test(n.props?.children));
+  assert.equal(zoomReadout(), undefined, 'The zoom readout waits for the map viewport');
   const viewport = { bounds: [120.85, 14.3, 121.05, 14.55], width: 1200, height: 560, zoom: 12 };
+  mapSnapshot.viewport = viewport;
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(zoomReadout()?.props.children, 'Zoom 12.00');
+  mapSnapshot.viewport = { ...viewport, zoom: 12.375 };
+  mapHarness.render(); await mapHarness.settle();
+  assert.equal(zoomReadout()?.props.children, 'Zoom 12.38', 'The readout updates for fractional map zoom');
   mapSnapshot.viewport = viewport;
   mapHarness.render(); await mapHarness.settle();
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
