@@ -14,11 +14,20 @@ export const mapLevelButtons: { level: MapLevel; label: string }[] = [
 export const nextMapLevel = (level: MapLevel) =>
   mapLevelButtons[mapLevelButtons.findIndex(item => item.level === level) + 1]?.level;
 const CITY_LEVEL_OFFSET = 5;
+const nationwideDrillZoomStep = 0.35;
+const luzonRegionCamera = { center: [121.68, 14.35] as Point, zoom: 6.2 };
 const overviewZoom = (index: GeographicIndex, width: number, height: number) => fitZoom(index.bbox, width, height, 35);
 // Aim inside each existing zoom band so button navigation and manual zoom agree.
 export function zoomForLevel(index: GeographicIndex, viewport: Pick<Viewport, 'width' | 'height'>, level: MapLevel) {
   const offsets: Record<MapLevel, number> = { country: 0.15, island: 1.375, region: 2.75, province: 4.25, city: 5.75 };
   return Math.min(MAX_ZOOM, overviewZoom(index, viewport.width, viewport.height) + offsets[level]);
+}
+export function areaCamera(area: MapArea, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
+  if (area.id === 'island:Luzon') return luzonRegionCamera;
+  const fittedZoom = fitZoom(area.bbox, viewport.width, viewport.height, AREA_FIT_PADDING);
+  // Move closer from Nationwide while keeping the island groups in view.
+  const zoom = parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, viewport.zoom + nationwideDrillZoomStep)) : fittedZoom;
+  return { center: boundsCenter(area.bbox), zoom };
 }
 export function metroManilaBounds(index: GeographicIndex): Bounds | undefined {
   return mapAreas(index, 'region').find(area => area.id === 'region:1300000000')?.bbox;

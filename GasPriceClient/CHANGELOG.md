@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Open Island groups, Regions, and Provinces from the navigation pills with the same map framing and area scope as the cards.
 - Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
 - Tap the Philippines or an island group to highlight it at the current zoom. Tap its card or highlighted land again to open the next geographic level. Luzon opens Regions at zoom 6.20.
 - Tap a region or province price card to highlight it before zooming. The next geographic level appears when the camera settles.

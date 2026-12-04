@@ -22,7 +22,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel, type MapDrillDown } from './hierarchy';
+import { areaCamera, areaIdentity, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -36,8 +36,6 @@ const showMapCredits = false;
 const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
 const trafficStreetZoom = 14;
 const areaHighlightDuration = 260;
-const nationwideDrillZoomStep = 0.35;
-const luzonRegionCamera = { center: [121.68, 14.35] as Point, zoom: 6.2 };
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
 const positionViewKey = 'gaspriceapp.map-my-location';
 
@@ -59,6 +57,7 @@ function rememberPositionView(enabled: boolean) {
 }
 type CheapestSearch = { scope: string; loading?: boolean; message?: string; result?: Awaited<ReturnType<typeof findCheapestNearby>> };
 type MapZoomCommand = { focus: ZoomFocus; location: LocationFocus | null; areaId?: string; expansion?: StationExpansion };
+type AreaView = { focus: ZoomFocus; drillDown: MapDrillDown };
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -104,9 +103,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setCameraCommand] = useState<MapZoomCommand | null>(null);
   const [areaZoomId, setAreaZoomId] = useState<string>();
-  const areaZoom = useRef<{ command: MapZoomCommand; drillDown?: MapDrillDown; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const areaZoom = useRef<{ command: MapZoomCommand; drillDown?: MapDrillDown; timer?: ReturnType<typeof setTimeout> } | null>(null);
+  const lastAreaViews = useRef<Partial<Record<MapLevel, AreaView>>>({});
   const cancelAreaZoom = useCallback(() => {
-    if (areaZoom.current) clearTimeout(areaZoom.current.timer);
+    clearTimeout(areaZoom.current?.timer);
     areaZoom.current = null;
     setAreaZoomId(undefined);
   }, []);
@@ -114,6 +114,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     cancelAreaZoom();
     setCameraCommand(command);
   }, [cancelAreaZoom]);
+  const beginAreaZoom = useCallback((command: MapZoomCommand, drillDown?: MapDrillDown, delay = 0) => {
+    setZoomCommand(null);
+    areaZoom.current = { command, drillDown,
+      ...(delay ? { timer: setTimeout(() => setCameraCommand(command), delay) } : {}) };
+    setAreaZoomId(command.areaId);
+    if (!delay) setCameraCommand(command);
+  }, [setZoomCommand]);
   useEffect(() => cancelAreaZoom, [cancelAreaZoom]);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position'; animate: boolean } | null>(null);
   const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
@@ -230,9 +237,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       cancelAreaZoom();
       const center = focus.center;
       // An interrupted camera move keeps the previous drill-down path.
-      if (transition.drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
-        if (transition.drillDown.parentLevel === 'country' || transition.drillDown.parentLevel === 'island') setMapSelection(null);
-        controller.current?.setDrillDown(transition.drillDown, viewport);
+      const { drillDown } = transition;
+      if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
+        if (drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
+        if (drillDown.parentLevel === 'country' || drillDown.parentLevel === 'island') setMapSelection(null);
+        controller.current?.setDrillDown(drillDown, viewport);
         return;
       }
     }
@@ -490,26 +499,15 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       cancelAreaZoom();
       return;
     }
-    setZoomCommand(null);
     if (zoomToArea || !area.id.includes(':')) {
-      const { width, height, zoom: currentZoom } = snapshot.viewport;
       const level = nextMapLevel(parentLevel);
-      const fittedZoom = fitZoom(area.bbox, width, height, AREA_FIT_PADDING);
-      // The country is already framed at Nationwide. Move closer while keeping the three island groups in view.
-      const { center, zoom } = id === 'island:Luzon' ? luzonRegionCamera : {
-        center: boundsCenter(area.bbox),
-        zoom: parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, currentZoom + nationwideDrillZoomStep)) : fittedZoom,
-      };
-      const drillDown = level ? { parentId: id, parentLevel, parentZoom: currentZoom, level, zoom,
+      const focus = { ...areaCamera(area, snapshot.viewport, parentLevel), animate: true };
+      const drillDown = level ? { parentId: id, parentLevel, parentZoom: snapshot.viewport.zoom, level, zoom: focus.zoom,
         cityFocused: level === 'city' && area.id === area.members[0].id }
         : snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused
           ? { ...snapshot.drillDown, cityFocused: true } : undefined;
-      const command: MapZoomCommand = { location: locationFocus, areaId: id, focus: {
-        center, zoom, animate: true,
-      } };
-      areaZoom.current = { command, drillDown, timer: setTimeout(() => setCameraCommand(command), areaHighlightDuration) };
-      setAreaZoomId(id);
-    }
+      beginAreaZoom({ location: locationFocus, areaId: id, focus }, drillDown, areaHighlightDuration);
+    } else setZoomCommand(null);
     if (!authenticated) return;
     const city = !area.id.includes(':') ? area.members[0] : undefined;
     const known = locationForMapArea(area, locations);
@@ -518,8 +516,39 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, selected, openStation, locationFocus, leavePositionView, cancelAreaZoom, setZoomCommand]);
+  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, selected, openStation, locationFocus, leavePositionView, cancelAreaZoom, beginAreaZoom, setZoomCommand]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : metroBounds ? 'city' : 'country';
+  const navigateToLevel = (nextLevel: MapLevel) => {
+    const { index, viewport, drillDown } = snapshot;
+    if (!index || !viewport) return;
+    leavePositionView();
+    openStation(null);
+    const parentLevel = mapLevelButtons[mapLevelButtons.findIndex(item => item.level === nextLevel) - 1]?.level;
+    if (parentLevel && nextLevel !== 'city') {
+      const parents = level === parentLevel ? viewportAreas(index, viewport, drillDown) : mapAreas(index, parentLevel);
+      const selectedParent = parents.find(area => area.id === selected);
+      const saved = lastAreaViews.current[nextLevel];
+      if (saved && parents.some(area => area.id === saved.drillDown.parentId) && (!selectedParent || selectedParent.id === saved.drillDown.parentId)) {
+        beginAreaZoom({ location: locationFocus, areaId: saved.drillDown.parentId, focus: { ...saved.focus } }, saved.drillDown);
+        return;
+      }
+      const city = target?.members[0] ?? userArea?.members[0] ?? index.cities.find(city => city.id === index.defaultCityId);
+      const parentId = city && areaIdentity(city, parentLevel)[0];
+      const parent = selectedParent ?? parents.find(area => area.id === parentId) ?? parents.find(area => viewportCenter && inBox(viewportCenter, area.bbox)) ?? parents[0];
+      if (parent) {
+        const parentZoom = level === parentLevel ? viewport.zoom : zoomForLevel(index, viewport, parentLevel);
+        const focus = { ...areaCamera(parent, { ...viewport, zoom: parentZoom }, parentLevel), animate: true };
+        beginAreaZoom({ location: locationFocus, areaId: parent.id, focus },
+          { parentId: parent.id, parentLevel, parentZoom, level: nextLevel, zoom: focus.zoom });
+        return;
+      }
+    }
+    controller.current?.setDrillDown();
+    setZoomCommand({ location: locationFocus, focus: {
+      zoom: zoomForLevel(index, viewport, nextLevel),
+      ...(nextLevel === 'country' ? { center: cameraCenter(index.bbox) } : {}),
+    } });
+  };
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
   const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
@@ -565,16 +594,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               aria-pressed={!!snapshot.viewport && level === item.level}
               accessibilityState={{ selected: !!snapshot.viewport && level === item.level, disabled: !snapshot.index || !snapshot.viewport }}
               disabled={!snapshot.index || !snapshot.viewport}
-              onPress={() => {
-                if (!snapshot.index || !snapshot.viewport) return;
-                leavePositionView();
-                openStation(null);
-                controller.current?.setDrillDown();
-                setZoomCommand({ location: locationFocus, focus: {
-                  zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
-                  ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),
-                } });
-              }}
+              onPress={() => navigateToLevel(item.level)}
               style={({ hovered, pressed }) => [pill.item, levelButtonSize, !wide && styles.fillLevelButton, compactLevelButtons && styles.compactLevelButton,
                 (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover),
                 !!snapshot.viewport && level === item.level && (web ? pill.webItemSelected : styles.levelButtonSelected),

@@ -1299,6 +1299,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
       assert.equal(renderer().snapshot.drillDown, undefined);
     };
+    const openFromPill = async (button, expectedFocus, parentId) => {
+      pressMapButton(ui, button);
+      await ui.settle();
+      const focus = renderer().zoomFocus;
+      assert.deepEqual([focus.zoom, ...focus.center], [expectedFocus.zoom, ...expectedFocus.center],
+        `${button} uses the same zoom and center as its parent card`);
+      renderer().onIdle({ ...viewport, zoom: focus.zoom }, focus);
+      await ui.settle();
+      assert(ui.nodes().find(node => node.props.accessibilityLabel === button).props['aria-pressed']);
+      assert.equal(renderer().snapshot.drillDown.parentId, parentId);
+    };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
       const startingZoom = renderer().snapshot.viewport.zoom;
@@ -1355,6 +1366,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
     renderer().onIdle({ ...viewport, zoom: countryZoom });
     await ui.settle();
+    await openFromPill('Show island groups', hierarchy.areaCamera(country, { ...viewport, zoom: countryZoom }, 'country'), country.id);
+    await resetTo('country', 'Show nationwide');
     renderer().onSelect(country.id, true);
     await ui.settle();
     await manualZoom(hierarchy.zoomForLevel(index, viewport, 'island'));
@@ -1370,9 +1383,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
     assert.equal(renderer().selected, country.id, 'An interrupted zoom keeps the country selected');
     await tapArea('country', country.id, 'Show island groups');
+    const islandFocus = renderer().zoomFocus;
     await manualZoom(countryZoom);
     assert.deepEqual(cardIds(), [country.id], 'Zooming out from a two-tap drill-down restores the Philippines card');
     assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show nationwide').props['aria-pressed']);
+    await manualZoom(hierarchy.zoomForLevel(index, viewport, 'city'));
+    await openFromPill('Show island groups', islandFocus, country.id);
+    await resetTo('country', 'Show nationwide');
     for (const sample of [cebu, davao, imus]) {
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
@@ -1393,10 +1410,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         }, sizes: new Map(), locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
       assert.deepEqual(new Set(positions.keys()), new Set(regions.map(area => area.id)), `${islandId} shows all region cards after fitting`);
       await resetTo('country', 'Show nationwide');
+      await openFromPill('Show regions', { center, zoom }, islandId);
+      assert.deepEqual(new Set(cardIds()), new Set(regions.map(area => area.id)));
+      await resetTo('country', 'Show nationwide');
     }
     await tapArea('country', country.id, 'Show island groups');
     await tapArea('island', 'island:Luzon', 'Show regions');
-    await tapArea('region', hierarchy.areaIdentity(imus, 'region')[0], 'Show provinces');
+    const [regionId] = hierarchy.areaIdentity(imus, 'region');
+    await tapArea('region', regionId, 'Show provinces');
+    const provinceFocus = renderer().zoomFocus;
+    await resetTo('country', 'Show nationwide');
+    await openFromPill('Show provinces', provinceFocus, regionId);
     assert(!mapLabels(renderer().snapshot, null).some(label => label.id === manila.id));
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
     await tapArea('province', provinceId, 'Show cities');
@@ -1407,7 +1431,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
-    await resetTo('province', 'Show provinces');
+    await resetTo('country', 'Show nationwide');
+    await manualZoom(hierarchy.zoomForLevel(index, viewport, 'province'));
     await tapArea('province', baguio.id, 'Show cities');
     assert.equal(locationChanges.at(-1)[1], baguio.id, 'Independent cities open directly from Provinces');
     ui.dispose();

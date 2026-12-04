@@ -11,10 +11,12 @@ On the web, the map remembers **My location** when you reopen the site and cente
 The geographic level buttons above the map follow its actual zoom: Nationwide,
 Island groups, Regions, Provinces and Cities. They use the same responsive zoom
 bands as boundaries and labels, so manual zoom automatically updates the active
-button. Tapping a level changes zoom around the current center; Nationwide also
-recenters the Philippines overview. Provinces includes independent cities, and
-Cities includes municipalities. Controls become available after the map reports
-its first viewport.
+button. Island groups, Regions, and Provinces use the same center, zoom, and area
+scope as the cards. They use the selected parent area or reopen the most recent
+applicable view for that level. Nationwide recenters the Philippines overview.
+Cities changes zoom around the current center. Provinces includes independent
+cities, and Cities includes municipalities. Controls become available after the
+map reports its first viewport.
 
 ## Required backend deployment
 
