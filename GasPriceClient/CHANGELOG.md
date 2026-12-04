@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.
 - Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.
 - Keep street-level station pins separate when their visible shapes fit.
@@ -32,6 +33,7 @@
 - Show a bottom shadow beneath the header and give the Fuel area card a more visible shadow above the map on mobile and web, including before the card pins.
 
 ### Removed
+- Remove the tagline and separate Fuel area card from the mobile web Fuel Prices screen.
 - Remove the manual traffic toggle from the map.
 - Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
 

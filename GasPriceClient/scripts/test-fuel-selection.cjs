@@ -218,14 +218,17 @@ function harness(options = {}) {
 }
 (async () => {
   const reload = harness({ initialLocationPending: true });
-  const areaHeading = screen => screen.nodes().find(n => n.props?.['aria-level'] === 2).props.children;
+  const locationLabel = 'Change fuel price location. ';
+  const areaButton = screen => screen.nodes().find(node => node.props?.accessibilityLabel?.startsWith(locationLabel));
+  const selectedArea = screen => areaButton(screen).props.accessibilityLabel.slice(locationLabel.length);
   const hasText = (screen, text) => screen.nodes().some(n => n.type === 'ThemedText' && n.props.children === text);
   const map = screen => screen.nodes().find(n => n.type === 'FuelMap').props;
   const dismissed = harness({ locationPermission: 'dismissed' });
   await dismissed.settle();
   assert(!hasText(dismissed, 'See fuel prices near you'), 'Dismissal leaves the main view free of the location card');
-  assert.equal(areaHeading(dismissed), 'Manila');
-  assert(!hasText(dismissed, 'Est. ₱/L'), 'Hide the header summary without estimates');
+  assert.equal(selectedArea(dismissed), 'Manila');
+  assert(!hasText(dismissed, 'Fuel area'), 'Mobile web uses the header picker as the location display');
+  assert(!hasText(dismissed, 'Est. ₱/L'), 'Hide the summary without estimates');
   map(dismissed).onRequestLocation(() => {});
   assert(dismissed.calls.includes('request location'));
   const storageEntries = new Map();
@@ -235,8 +238,6 @@ function harness(options = {}) {
     removeItem: key => storageEntries.delete(key),
   };
   const mobile = harness({ locationPermission: 'blocked', storage });
-  const areaButton = screen => screen.nodes().find(node =>
-    node.props?.accessibilityLabel?.startsWith('Change fuel price location.'));
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Manila');
   areaButton(mobile).props.onPress();
@@ -266,31 +267,31 @@ function harness(options = {}) {
   }
   const nextVisit = harness({ initialLocationPending: true, storage });
   await nextVisit.settle();
-  assert.equal(areaHeading(nextVisit), 'Cebu City', 'Manual area survives a fresh visit');
+  assert.equal(selectedArea(nextVisit), 'Cebu City', 'Manual area survives a fresh visit');
   assert(selection.sameLocation(nextVisit.calls.at(-1), cebu), 'The saved area loads its company prices');
   map(nextVisit).onReturnToLocation();
   nextVisit.fuel.initialLocationPending = false;
   nextVisit.render(); await nextVisit.settle();
-  assert.equal(areaHeading(nextVisit), 'Manila');
+  assert.equal(selectedArea(nextVisit), 'Manila');
   assert.equal(storageEntries.size, 0, 'Returning to automatic location clears the saved area');
 
   const browserCalls = screen => screen.calls.filter(call => call === 'default' || typeof call === 'object');
   reload.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila), priceKind: 'doe_reported' });
   await reload.settle();
   assert.equal(browserCalls(reload).length, 0, 'Startup does not fetch the DOE browse feed');
-  assert.equal(areaHeading(reload), 'Finding your area…');
+  assert.equal(selectedArea(reload), 'Finding your area…');
   assert(hasText(reload, 'Updating local prices…'));
   assert(!hasText(reload, 'Loading company prices…'));
   assert.equal(map(reload).location, null, 'Manila stays hidden while waiting for location');
   reload.fuel.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   reload.render(); await reload.settle();
-  assert.equal(areaHeading(reload), 'Finding your area…', 'Coordinates alone do not select Manila while startup is still resolving the city');
+  assert.equal(selectedArea(reload), 'Finding your area…', 'Coordinates alone do not select Manila while startup is still resolving the city');
   reload.fuel.initialLocationPending = false;
   const imusLocation = { city: 'Imus', province: 'Cavite' };
   reload.fuel.resolvedArea = imusLocation;
   reload.fuel.doePrices = { ...imusLocation, weekStart: '2026-11-02', weekEnd: '2026-11-08', prices: [reportedPrice] };
   reload.render(); await reload.settle();
-  assert.equal(areaHeading(reload), 'Imus');
+  assert.equal(selectedArea(reload), 'Imus');
   assert(!hasText(reload, 'Updating local prices…'));
   assert.equal(browserCalls(reload).length, 1);
   assert(selection.sameLocation(browserCalls(reload)[0], imusLocation));
@@ -299,7 +300,7 @@ function harness(options = {}) {
   reload.fuel.doePrices = null;
   reload.fuel.userCoordinates = null;
   reload.render(); await reload.settle();
-  assert.equal(areaHeading(reload), 'Manila', 'Return to Manila when location access is unavailable');
+  assert.equal(selectedArea(reload), 'Manila', 'Return to Manila when location access is unavailable');
 
   const imusCity = index.cities.find(city => city.id === cityId(imusLocation));
   const boundaryFile = fs.readFileSync(path.join(__dirname, '../../GasPriceBackend/Geography', index.version, imusCity.fileId + '.geojson'), 'utf8');
@@ -360,7 +361,7 @@ function harness(options = {}) {
     async refresh() {},
   };
   await imusEstimate.settle();
-  assert.equal(imusEstimate.button('Show on map'), undefined, 'The card has no map shortcut above the map');
+  assert.equal(imusEstimate.button('Show on map'), undefined, 'The header has no map shortcut above the map');
   imusScroll.props.onScroll({ nativeEvent: { contentOffset: { y: 900 } } });
   await imusEstimate.settle();
   imusEstimate.button('Show on map').props.onPress();
@@ -415,7 +416,7 @@ function harness(options = {}) {
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
   let comparisonOffset;
   scroll.props.ref.current = { scrollTo: ({ y }) => { comparisonOffset = y; } };
-  assert.deepEqual(Array.from(scroll.props.stickyHeaderIndices), [1]);
+  assert.equal(scroll.props.stickyHeaderIndices, undefined, 'Mobile web has no sticky Fuel area card');
   const header = scroll.props.children[0];
   const companySection = comparison.nodes().filter(n => n.type === 'View' && n.props?.onLayout).at(-1);
   header.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
@@ -430,10 +431,12 @@ function harness(options = {}) {
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
-  assert(hasText(h, '· Gas 91 60–68'), 'The header can show map estimates without company rows');
+  assert(hasText(h, '· Gas 91 60–68'), 'Mobile web can show map estimates without company rows');
   assert(hasText(h, '· Diesel 52–58'));
   const desktop = harness({ width: 1024 });
   await desktop.settle();
+  assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
+  assert.deepEqual(Array.from(desktop.nodes().find(n => n.type === 'RefreshableScrollView').props.stickyHeaderIndices), [1]);
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
@@ -469,7 +472,7 @@ function harness(options = {}) {
     areaButton(tabs).props.onPress(); await tabs.settle();
     input().props.onChangeText('cebu'); await tabs.settle();
     tabs.button('Cebu City').props.onPress(); await tabs.settle();
-    assert.equal(areaHeading(tabs), 'Cebu City');
+    assert.equal(selectedArea(tabs), 'Cebu City');
     assert(selection.sameLocation(map(tabs).location, cebu));
 
     areaButton(tabs).props.onPress(); await tabs.settle();
@@ -478,7 +481,7 @@ function harness(options = {}) {
     assert.equal(areaButton(tabs), undefined);
     assert.equal(input(), undefined, 'Leaving Fuel Prices closes the search');
     tabs.navigate('/'); await tabs.settle();
-    assert.equal(areaHeading(tabs), 'Cebu City', 'The selection survives a tab switch');
+    assert.equal(selectedArea(tabs), 'Cebu City', 'The selection survives a tab switch');
     assert(selection.sameLocation(map(tabs).location, cebu));
     assert.equal(input(), undefined);
     areaButton(tabs).props.onPress(); await tabs.settle();
@@ -491,11 +494,12 @@ function harness(options = {}) {
     areaButton(tabs).props.onPress(); await tabs.settle();
     input().props.onChangeText('Zamboanguita'); await tabs.settle();
     tabs.button('Zamboanguita').props.onPress(); await tabs.settle();
-    assert.equal(areaHeading(tabs), 'Zamboanguita');
+    assert.equal(selectedArea(tabs), 'Zamboanguita');
     assert.equal(map(tabs).location.province, 'Negros Oriental');
   }
-  const fuelAreaBar = h.nodes().find(n => n.type === 'RefreshableScrollView').props.children[1];
-  assert.equal(fuelAreaBar.props.children.type, 'AnimatedView', 'The fuel area bar has no price strip below it');
+  const mobileContent = h.nodes();
+  assert(mobileContent.findIndex(n => n.type === 'FuelMap') < mobileContent.findIndex(n => n.props?.children === 'Est. ₱/L'),
+    'Mobile web shows estimates after the map');
   assert.equal(h.button('View DOE company prices'), undefined);
   assert(hasText(h, 'Lowest reported price first'), 'The initial company report is shown automatically');
   assert.equal(h.button('Sort:'), undefined, 'Row order is fixed');
@@ -505,7 +509,7 @@ function harness(options = {}) {
   let finishCebu;
   h.setResponse(() => new Promise(resolve => { finishCebu = resolve; }));
   map(h).onLocationChange(cebu, cityId(cebu)); await h.settle();
-  assert.equal(areaHeading(h), 'Cebu City');
+  assert.equal(selectedArea(h), 'Cebu City');
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
   assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
@@ -516,8 +520,11 @@ function harness(options = {}) {
   const empty = 'No recent DOE company prices are available for this area.';
   assert(hasText(h, empty));
   assert(!hasText(h, 'Est. ₱/L'), 'Changing to an area without estimates clears the summary');
-  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 3,
-    'The header, area summary and company section name the selected area');
+  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 2,
+    'The location picker and company section name the selected area');
+  assert(areaButton(h).props.children.some(node =>
+    node.props?.children?.some?.(label => label.props?.children === 'Cavite')),
+  'The mobile picker includes the selected city’s province');
   finishCebu({ locations: [cebu, manila], selected: { ...cebu, prices: [reportedPrice] } }); await h.settle();
   assert(hasText(h, empty), 'A late report cannot replace the selected area’s empty state');
   assert(!hasText(h, 'Lowest reported price first'));

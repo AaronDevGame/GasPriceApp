@@ -123,6 +123,7 @@ export default function FuelPricesScreen() {
   const web = Platform.OS === 'web';
   const wide = width >= 900;
   const desktop = web && wide;
+  const mobileWeb = web && !desktop;
   const compactLocationActions = width < 480;
   const gutters = wide ? dashboard.wideGutters : dashboard.gutters;
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
@@ -289,23 +290,30 @@ export default function FuelPricesScreen() {
     return nearestStationsByCompany(cityStations(cityBoundary, selectedCity.bbox), stationPrices, origin);
   }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
   const hasNews = news.items.length > 0;
-  const updateStickyHeader = useCallback(() => {
-    const distanceToAnchor = topHeight - scrollOffset.current;
-    setAreaAnchored(topHeight > 0 && distanceToAnchor <= 0);
-    const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / fuelPanelCornerTransitionDistance));
-    const separation = topHeight > 0 ? (reduceMotion ? Math.ceil(progress) : progress) : 0;
-    if (separation !== previousPanelSeparation.current) {
-      previousPanelSeparation.current = separation;
-      panelSeparation.set(separation);
+  const updateScrollPosition = useCallback(() => {
+    if (!mobileWeb) {
+      const distanceToAnchor = topHeight - scrollOffset.current;
+      setAreaAnchored(topHeight > 0 && distanceToAnchor <= 0);
+      const progress = Math.max(0, Math.min(1, 1 - distanceToAnchor / fuelPanelCornerTransitionDistance));
+      const separation = topHeight > 0 ? (reduceMotion ? Math.ceil(progress) : progress) : 0;
+      if (separation !== previousPanelSeparation.current) {
+        previousPanelSeparation.current = separation;
+        panelSeparation.set(separation);
+      }
     }
     const layout = mapLayout.current;
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
-  }, [panelSeparation, reduceMotion, topHeight]);
-  useEffect(updateStickyHeader, [updateStickyHeader]);
+  }, [mobileWeb, panelSeparation, reduceMotion, topHeight]);
+  useEffect(updateScrollPosition, [updateScrollPosition]);
+  const scrollToMap = () => {
+    const layout = mapLayout.current;
+    if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
+  };
   const scrollToMapDetails = () => {
     const layout = mapLayout.current;
     if (layout) {
-      const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + stickyHeight.current) : 0;
+      const coveredHeight = mobileWeb ? 0 : stickyHeight.current;
+      const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + coveredHeight) : 0;
       scroll.current?.scrollTo({ y: topHeight + layout.y + hiddenHeight, animated: true });
     }
   };
@@ -341,7 +349,7 @@ export default function FuelPricesScreen() {
     const high = compactPrice.format(bounds.maxPrice);
     return [`${label} ${low === high ? low : `${low}–${high}`}`];
   }) : [];
-  const areaPriceSummary = areaPrices.length > 0 && <View style={styles.areaPriceSummary}>
+  const areaPriceSummary = areaPrices.length > 0 && <View style={[styles.areaPriceSummary, mobileWeb && styles.mobileAreaPriceSummary]}>
     <ThemedText style={styles.areaPriceText}>Est. ₱/L</ThemedText>
     {areaPrices.map(price => <ThemedText key={price} style={styles.areaPriceText}>
       {`· ${price}`}
@@ -351,17 +359,17 @@ export default function FuelPricesScreen() {
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
     <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
-      {web && !desktop && <MobileWebFuelAreaHeader summary={areaPriceSummary} />}
+      {mobileWeb && <MobileWebFuelAreaHeader onShowMap={pastMap ? scrollToMap : undefined} />}
       <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? dashboard.webBackground : undefined}
         contentContainerStyle={dashboard.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
           scrollOffset.current = event.nativeEvent.contentOffset.y;
-          updateStickyHeader();
+          updateScrollPosition();
         }}
         scrollEventThrottle={16}
         refreshing={refreshing || mapRefreshing} onRefresh={refresh}
-        refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
+        refreshEnabled={!fuel.busy} stickyHeaderIndices={mobileWeb ? undefined : [1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           {web ? <View style={dashboard.hero}>
             <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
@@ -390,17 +398,16 @@ export default function FuelPricesScreen() {
             <DashboardAction title="Reconnect" onPress={() => void restore()} />
           </View>}
           {hasNews && <View style={[styles.dashboardWidth, styles.dashboardTopSpacing, gutters]}>
-            <Animated.View style={[styles.priceGroup, styles.newsPanel, priceGroupColors, newsCorners]}>
+            <Animated.View style={[styles.priceGroup, priceGroupColors, mobileWeb ? styles.mobileNewsPanel : [styles.newsPanel, newsCorners]]}>
               <FuelNewsHeadline items={news.items} compact={!desktop} />
             </Animated.View>
           </View>}
         </View>
-        <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
+        {!mobileWeb && <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
           { backgroundColor: web ? WebHeaderBackground : areaAnchored ? theme.background : undefined }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, styles.areaShadow,
-            web && !desktop && areaAnchored && styles.anchoredAreaPanel, areaPanelStyle]}>
+            priceGroupColors, styles.areaShadow, areaPanelStyle]}>
             <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
@@ -409,17 +416,14 @@ export default function FuelPricesScreen() {
                 </ThemedText>
               </View>
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                onPress={() => {
-                  const layout = mapLayout.current;
-                  if (layout) scroll.current?.scrollTo({ y: topHeight + layout.y, animated: true });
-                }}
+                onPress={scrollToMap}
                 style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
                 <AppIcon name="map" color={dispenserColors.plate} />
                 {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
               </Pressable>}
             </View>
           </Animated.View>
-        </View>
+        </View>}
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{fuel.locationNote}</ThemedText>}
@@ -432,13 +436,14 @@ export default function FuelPricesScreen() {
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
             onMapLayout={event => {
               mapLayout.current = event.nativeEvent.layout;
-              updateStickyHeader();
+              updateScrollPosition();
             }}
             onRequestLocation={authenticated ? requestMapLocation : undefined}
             locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
             onReturnToLocation={returnToLocation}
             locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
             initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
+          {mobileWeb && areaPriceSummary}
           <View style={[styles.panel, styles.comparison, web && dashboard.webPanel, web && desktop && dashboard.desktopPanel]}
             onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
             <View style={styles.comparisonControls}>
@@ -547,6 +552,7 @@ export default function FuelPricesScreen() {
 
 const styles = StyleSheet.create({
   areaPriceSummary: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 4 },
+  mobileAreaPriceSummary: { justifyContent: 'flex-start' },
   areaPriceText: { color: WebHeaderMutedText, fontSize: 12, lineHeight: 16, textAlign: 'right' },
   heroLead: { gap: 20 },
   desktopHeroLead: { flexDirection: 'row', alignItems: 'center', gap: 24 },
@@ -563,11 +569,11 @@ const styles = StyleSheet.create({
       ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'
       : '0px 4px 6px -2px rgba(0, 0, 0, 0.72), 0px 9px 14px -5px rgba(0, 0, 0, 0.8)',
   },
-  anchoredAreaPanel: { borderTopColor: 'transparent' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
   priceGroup: { padding: 10, borderWidth: 1, borderRadius: fuelPanelRadius },
   newsPanel: { borderBottomWidth: 0, paddingBottom: 0, overflow: 'hidden' },
+  mobileNewsPanel: { overflow: 'hidden' },
   joinedAreaPanel: { borderTopWidth: 0 },
   locationHeading: { flexDirection: 'row', alignItems: 'stretch', gap: 5, padding: 5, borderRadius: 10 },
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
