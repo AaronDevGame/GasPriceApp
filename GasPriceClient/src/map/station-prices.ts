@@ -1,6 +1,5 @@
 import { companyFuelGrades, companyPriceLabel } from '@/fuel/company-prices';
 import { companyKey } from '@/fuel/weekly-adjustment-estimate';
-import { stationPinLayout } from './station-pin';
 import type { Station, StationMarker } from './stations';
 import type { CityPrices, CompanyPrice, Point } from './types';
 
@@ -49,8 +48,7 @@ export function hasStationPrices(station: StationMarker, pricing: StationPricing
 }
 
 export function stationPinOpensDetails(station: StationMarker, pricing?: StationPricing) {
-  return !!pricing && (station.count === 1 || stationPinLayout(station).pins.length > 0 ||
-    (stationHasCard(station) && hasStationPrices(station, pricing)));
+  return !!pricing && (station.count === 1 || !!station.members?.length);
 }
 
 export function stationPinTitle(station: StationMarker, pricing?: StationPricing) {

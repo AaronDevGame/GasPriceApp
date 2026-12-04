@@ -1,7 +1,7 @@
 import { stationMapBrand, type stationLogoAssets } from '@/fuel/station-brands';
 
 import type { LabelRectangle } from './labels';
-import { stationMarkers, type StationMarker } from './stations';
+import type { StationMarker } from './stations';
 import type { Point, Viewport } from './types';
 
 const singlePin: number = require('./data/station-pin-single.svg');
@@ -33,6 +33,7 @@ const fanBounds = [
   { width: 64, height: 42, anchor: { x: 40, y: 40 } },
   { width: 52, height: 42, anchor: { x: 26, y: 40 } },
 ];
+export const stationPinMaxWidth = Math.max(pairBounds.width, ...fanBounds.map(bounds => bounds.width));
 type MapBrand = { name: string; logo: keyof typeof stationLogoAssets };
 type PinLayer = (typeof fanPositions)[number] & { id: string; brand?: MapBrand };
 type PinLayout = typeof stationPin & { pins: PinLayer[]; badge: { x: number; y: number } };
@@ -89,9 +90,9 @@ export function stationPinRectangle([x, y]: Point, { width, height, anchor }: Pi
   return { x: x - anchor.x + width / 2, y: y - anchor.y + height / 2, width, height };
 }
 
-export function stationOverlayCandidates(view: Viewport) {
-  // Include anchors just outside the map so their cards and pins can clip naturally.
-  return stationMarkers(view, Math.max(view.width, view.height) + Math.max(...fanBounds.map(bounds => bounds.width)));
+export function stationPinRectanglesOverlap(pin: LabelRectangle, other: LabelRectangle) {
+  return Math.abs(other.x - pin.x) < (other.width + pin.width) / 2 + 3 &&
+    Math.abs(other.y - pin.y) < (other.height + pin.height) / 2 + 3;
 }
 
 export function stationOverlayVisibility(rectangle: LabelRectangle, viewport: Pick<Viewport, 'width' | 'height'>) {
@@ -105,6 +106,5 @@ export function stationOverlayVisibility(rectangle: LabelRectangle, viewport: Pi
 
 export function stationPinOverlaps(point: Point, layout: PinLayout, cards: readonly LabelRectangle[]) {
   const pin = stationPinRectangle(point, layout);
-  return cards.some(card => Math.abs(card.x - pin.x) < (card.width + pin.width) / 2 + 3 &&
-    Math.abs(card.y - pin.y) < (card.height + pin.height) / 2 + 3);
+  return cards.some(card => stationPinRectanglesOverlap(pin, card));
 }

@@ -1,5 +1,6 @@
 import data from './data/fuel-stations.json';
 import { containsFeature, MAX_ZOOM, world } from './geometry';
+import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinRectanglesOverlap } from './station-pin';
 import type { Bounds, City, Feature, Point, Viewport } from './types';
 
 export type Station = { id: string; name: string; lat: number; lng: number };
@@ -21,39 +22,68 @@ function withinBounds({ lng, lat }: Station, [west, south, east, north]: Bounds)
 }
 
 function clustersAtZoom(pins: ProjectedPin[], zoom: number): StationMarker[] {
-  // Keep more space between markers at city zoom, then open up the map at street zoom.
-  const spacing = Math.max(42, Math.min(120, 120 - (zoom - 12) * 20));
-  const cell = spacing / (256 * 2 ** zoom);
-  const grid = new Map<string, { group: StationMarker; anchor: Station; x: number; y: number }>();
-  const groups: StationMarker[] = [];
-  for (const { station, point: [x, y] } of pins) {
-    const column = Math.floor(x / cell);
-    const row = Math.floor(y / cell);
-    let nearest: { group: StationMarker; anchor: Station } | undefined;
-    let nearestDistance = cell;
+  type Group = {
+    marker: StationMarker;
+    point: Point;
+    rectangle: ReturnType<typeof stationPinRectangle>;
+    column: number;
+    row: number;
+  };
+  const scale = 256 * 2 ** zoom;
+  // A cell spans the widest pin plus room for its offset anchor and the gap.
+  const cell = stationPinMaxWidth * 2;
+  const grid = new Map<string, Set<Group>>();
+  const groups = new Set<Group>();
+  const key = (column: number, row: number) => `${column}/${row}`;
+  const rectangleFor = (marker: StationMarker, point: Point) => stationPinRectangle(point, stationPinLayout(marker));
+
+  function nearestOverlap(group: Group) {
+    let nearest: Group | undefined;
+    let nearestDistance = Infinity;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
-        const candidate = grid.get(`${column + dx}/${row + dy}`);
-        if (!candidate) continue;
-        const distance = Math.max(Math.abs(x - candidate.x), Math.abs(y - candidate.y));
-        if (distance < nearestDistance) {
-          nearest = candidate;
-          nearestDistance = distance;
+        const neighbors = grid.get(key(group.column + dx, group.row + dy));
+        if (!neighbors) continue;
+        for (const candidate of neighbors) {
+          if (candidate === group || !stationPinRectanglesOverlap(group.rectangle, candidate.rectangle)) continue;
+          const distance = Math.hypot(group.point[0] - candidate.point[0], group.point[1] - candidate.point[1]);
+          if (distance < nearestDistance) {
+            nearest = candidate;
+            nearestDistance = distance;
+          }
         }
       }
     }
-    if (nearest) {
-      const { group, anchor } = nearest;
-      (group.members ??= [anchor]).push(station);
-      group.count++;
-    } else {
-      // A fixed station anchor keeps markers apart and stable as the viewport moves.
-      const group = { ...station, id: `group:${station.id}` };
-      grid.set(`${column}/${row}`, { group, anchor: station, x, y });
-      groups.push(group);
+    return nearest;
+  }
+
+  for (const { station, point: [x, y] } of pins) {
+    const point: Point = [x * scale, y * scale];
+    const single = { marker: station, point, rectangle: rectangleFor(station, point),
+      column: Math.floor(point[0] / cell), row: Math.floor(point[1] / cell) };
+    const group = nearestOverlap(single);
+    if (!group) {
+      const cellKey = key(single.column, single.row);
+      const neighbors = grid.get(cellKey) ?? new Set<Group>();
+      neighbors.add(single);
+      grid.set(cellKey, neighbors);
+      groups.add(single);
+      continue;
+    }
+    // Keep the existing anchor. Check the larger footprint after each merge.
+    const members = [...(group.marker.members ?? [group.marker]), station];
+    for (;;) {
+      const anchor = members[0];
+      group.marker = { ...anchor, id: `group:${anchor.id}`, count: members.length, members };
+      group.rectangle = rectangleFor(group.marker, group.point);
+      const overlap = nearestOverlap(group);
+      if (!overlap) break;
+      members.push(...(overlap.marker.members ?? [overlap.marker]));
+      grid.get(key(overlap.column, overlap.row))?.delete(overlap);
+      groups.delete(overlap);
     }
   }
-  return groups;
+  return Array.from(groups, group => group.marker);
 }
 
 function cityPins(boundary: Feature, cityBounds: Bounds) {
@@ -82,9 +112,7 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
     bounds = [west - longitudePadding, latitudeAt(southY + latitudePadding),
       east + longitudePadding, latitudeAt(northY - latitudePadding)];
   }
-  if (view.zoom >= MAX_ZOOM) return stationPins.filter(station => withinBounds(station, bounds));
-
-  const zoom = Math.floor(view.zoom * 2) / 2;
+  const zoom = Math.floor(Math.min(view.zoom, MAX_ZOOM) * 8) / 8;
   let groups = mapClusters.get(zoom);
   if (!groups) {
     groups = clustersAtZoom(projectedPins, zoom);
@@ -96,6 +124,11 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
   }
   // Keep the anchor and membership fixed while panning, then cull the whole pin.
   return groups.filter(group => withinBounds(group, bounds));
+}
+
+export function stationOverlayCandidates(view: Viewport) {
+  // Include anchors just outside the map so their cards and pins can clip naturally.
+  return stationMarkers(view, Math.max(view.width, view.height) + stationPinMaxWidth);
 }
 
 export function cityForStation(station: Station, cities: readonly City[], feature: (id: string) => Feature | undefined) {
@@ -123,7 +156,7 @@ export function stationDirections(station: Station) {
 
 export function isSelectedStation(station: StationMarker, selection?: StationMarker | null) {
   if (!selection) return false;
-  if (selection.count > 1) return station.id === selection.id;
   const id = selection.id.replace(/^group:/, '');
-  return station.id.replace(/^group:/, '') === id || !!station.members?.some(member => member.id === id);
+  return station.id.replace(/^group:/, '') === id ||
+    (selection.count === 1 && !!station.members?.some(member => member.id === id));
 }

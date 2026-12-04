@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
-import { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
+import { stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
 import { createStationPin, renderStationPin } from './station-marker.web';
-import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
+import { isSelectedStation, stationClusterZoom, stationOverlayCandidates, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';

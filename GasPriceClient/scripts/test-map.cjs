@@ -39,6 +39,7 @@ function harness(overrides = {}) {
         if (spec === '@/fuel/api') return { getDoePriceBrowse: overrides.doeBrowse ?? (async () => ({ selected: null })) };
         if (spec.startsWith('@/map/')) return load(spec.slice('@/map/'.length));
         if (spec.startsWith('@/fuel/')) return load('../fuel/' + spec.slice('@/fuel/'.length));
+        if (spec === './data/fuel-stations.json' && overrides.stationData) return overrides.stationData;
         if (spec.endsWith('.json')) return require(path.resolve(root, 'src/map', spec));
         if (spec === 'expo-asset') return { Asset: { fromModule: uri => ({ uri }) } };
         if (spec.endsWith('.svg') || spec.endsWith('.png')) return spec;
@@ -1185,7 +1186,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
-const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers } = stationHarness.load('stations');
+const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers, stationOverlayCandidates } = stationHarness.load('stations');
 const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>
   JSON.parse(fs.readFileSync(path.join(dataRoot, file + '.geojson'), 'utf8')).features);
@@ -1197,12 +1198,11 @@ const stationView = { bounds: [Math.min(west, bacoor.bbox[0]), Math.min(south, b
   Math.max(east, bacoor.bbox[2]), Math.max(north, bacoor.bbox[3])], zoom: 12, width: 1000, height: 700 };
 const cityMarkers = stationMarkers(stationView);
 const streetMarkers = stationMarkers({ ...stationView, zoom: 16 });
-const individualView = { ...stationView, zoom: MAX_ZOOM };
-const individuals = stationMarkers(individualView);
+const closestMarkers = stationMarkers({ ...stationView, zoom: MAX_ZOOM });
 const imusIndividuals = cityStations(imusBoundary, imus.bbox);
 const bacoorIndividuals = cityStations(bacoorBoundary, bacoor.bbox);
 assert(imusIndividuals.length && bacoorIndividuals.length, 'Both cities have mapped stations');
-const visibleIds = new Set(individuals.map(station => station.id));
+const visibleIds = new Set(closestMarkers.flatMap(marker => (marker.members ?? [marker]).map(station => station.id)));
 assert(imusIndividuals.every(station => visibleIds.has(station.id)));
 assert(bacoorIndividuals.every(station => visibleIds.has(station.id)), 'Visible pins include stations across the city boundary');
 assert.equal(cityForStation(bacoorIndividuals[0], [imus, bacoor], id => stationBoundary(stationFeatures, id))?.id, bacoor.id);
@@ -1271,7 +1271,7 @@ const comparisonPricing = { ...pricing, priceFor: member => member === petron ? 
 assert.equal(stationCard(comparisonPair, comparisonPricing).rows.length, 0, 'Even fully priced groups use the compact card');
 assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
 
-const { stationOverlayCandidates, stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
+const { stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
 const { stationPairFrontId, stationPinOpensDetails } = stationHarness.load('station-prices');
 const group = (...names) => ({
   ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
@@ -1504,17 +1504,37 @@ for (const [dx, dy] of [[15, 12], [80, 55], [180, 120], [80, 55], [0, 0]]) {
   prior = next;
 }
 
-const anchoredMarkers = cityMarkers.filter(marker => marker.id === `group:${marker.members?.[0]?.id}`);
-for (const [i, marker] of anchoredMarkers.entries()) {
-  const [x, y] = world([marker.lng, marker.lat]);
-  for (const other of anchoredMarkers.slice(i + 1)) {
-    const [otherX, otherY] = world([other.lng, other.lat]);
-    const spacing = Math.max(Math.abs(x - otherX), Math.abs(y - otherY)) * 256 * 2 ** stationView.zoom;
-    assert(spacing >= 119, 'City cluster anchors are spaced even across grid cell boundaries');
+for (const [zoom, markers] of [[stationView.zoom, cityMarkers], [16, streetMarkers], [MAX_ZOOM, closestMarkers]]) {
+  const rectangles = markers.map(marker => stationPinRectangle(
+    world([marker.lng, marker.lat]).map(value => value * 256 * 2 ** zoom), stationPinLayout(marker)));
+  for (const [i, pin] of rectangles.entries()) {
+    for (const other of rectangles.slice(i + 1)) {
+      assert(Math.abs(pin.x - other.x) >= (pin.width + other.width) / 2 + 3 ||
+        Math.abs(pin.y - other.y) >= (pin.height + other.height) / 2 + 3,
+      'Standalone and grouped pins have room for their full tap areas');
+    }
   }
 }
+function markersAtOffsets(offsets, zoom) {
+  const [originX, originY] = world([121, 14]);
+  const scale = 256 * 2 ** zoom;
+  const stationData = offsets.map(([x, y], i) => ({
+    id: `test-${i}`, name: 'Unbranded station',
+    lng: (originX + x / scale) * 360 - 180,
+    lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * (originY + y / scale)))) * 180 / Math.PI,
+  }));
+  return harness({ stationData }).load('stations').stationMarkers({ ...stationView, bounds: [120, 13, 122, 15], zoom });
+}
+const spaced = markersAtOffsets([[0, 0], [46, 0], [0, 40]], 12);
+assert.equal(spaced.length, 3, 'Keep close stations separate when their pins fit at city zoom');
+const coincident = markersAtOffsets([[0, 0], [0, 0], [10, 0], [65, 0]], MAX_ZOOM);
+assert.equal(coincident.length, 2, 'Group overlapping pins even at the closest zoom');
+const overlapping = coincident.find(marker => marker.count === 3);
+assert.deepEqual(Array.from(overlapping.members, member => member.id), ['test-0', 'test-1', 'test-2']);
+assert.equal(stationPinOpensDetails(overlapping, pricing), true, 'A group with no prices or logos still opens its stations');
+
 assert.equal(stationClusterZoom(MAX_ZOOM - 1), MAX_ZOOM, 'Clusters can open past the former zoom 15 cap');
-const cluster = anchoredMarkers.find(marker => marker.count >= 3);
+const cluster = cityMarkers.find(marker => marker.count >= 3);
 assert(cluster, 'There is a station cluster at city zoom');
 const { lat, lng } = cluster;
 const edgeView = { ...stationView, bounds: [lng, lat - 0.000001, lng + 0.000001, lat + 0.000001] };
