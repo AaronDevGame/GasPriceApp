@@ -149,7 +149,7 @@ export class MapController {
     this.selected = id;
     const { index, viewport } = this.snapshot;
     if (index && viewport && mapLevel(index, viewport, this.drillDown) === 'country' && countryBoundary(index.version)) {
-      this.publish();
+      // The bundled country outline is already available for selection.
       return;
     }
     // Both polygon and card taps can highlight an already drawn area immediately.
@@ -238,7 +238,7 @@ export class MapController {
     const detail = level === 'city' && areas.length <= MAX_DETAIL_CITIES;
     const selected = areas.find(area => area.id === this.selected);
     const outlines = this.cache.index && areaBoundaries(level, this.cache.index.version);
-    const country = level === 'country' && selected && this.cache.index && countryBoundary(this.cache.index.version);
+    const country = level === 'country' && this.cache.index && countryBoundary(this.cache.index.version);
     const cityAreaIds = detail ? new Set(areas.map(area => area.id)) : undefined;
     const features = country ? [country] : outlines
       ? areas.flatMap(area => outlines.get(area.id) ?? [])

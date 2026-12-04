@@ -17,7 +17,7 @@ export const mapLabelShimmer = {
 export const mapLabelPriceGap = 8;
 export const mapLabelCoverage = { fontSize: 10, lineHeight: 14 };
 export const mapLabelFuelColors = { gasoline: '#85E3A4', diesel: '#FFD36A' };
-const overlappingRegionOpacity = 0.22;
+const overlappingRegionOpacity = 0.5;
 const exposedRegionCardHeight = 14;
 export const edgeMarker = {
   diameter: 60, minDiameter: 48, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,

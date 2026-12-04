@@ -604,10 +604,11 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     for (const { shape, areaId, hasOutline } of shapes.current) {
       const selected = areaId === props.selected;
+      const showBoundary = !props.hideAreaBoundaries && (areaId !== 'country:PH' || selected);
       const area = selected ? (props.areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
       shape.setOptions({
-        strokeColor: area.stroke, strokeWeight: !props.hideAreaBoundaries && hasOutline ? (selected ? 2.5 : 1) : 0,
-        fillColor: area.fill, fillOpacity: props.hideAreaBoundaries ? 0 : area.opacity,
+        strokeColor: area.stroke, strokeWeight: showBoundary && hasOutline ? (selected ? 2.5 : 1) : 0,
+        fillColor: area.fill, fillOpacity: showBoundary ? area.opacity : 0,
         zIndex: selected ? 1 : 0,
       });
     }

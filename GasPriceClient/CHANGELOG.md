@@ -9,9 +9,9 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
-- Keep overlapping region cards visible, with the cards behind shown at 22% opacity.
-- Highlight a tapped map area before zooming and reveal the next geographic level when the camera settles.
-- Tap a fuel map price card to fit the selected area and browse the next level, from Nationwide through Cities.
+- Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
+- Tap the Philippines or an island group to highlight it at the current zoom. Tap its card or highlighted land again to open the next geographic level. Luzon opens Regions at zoom 6.20.
+- Tap a region or province price card to highlight it before zooming. The next geographic level appears when the camera settles.
 - Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.
 - Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.
@@ -27,7 +27,6 @@
 
 ### Fixed
 - Keep web station pins, logos, and price cards at their intended size if the map stylesheet fails to load.
-- Highlight the Philippines boundary before zooming.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.

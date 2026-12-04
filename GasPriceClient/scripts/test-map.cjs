@@ -1258,7 +1258,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
       assert.deepEqual([...positions.keys()], labels.map(label => label.id), 'All region cards are rendered');
       assert.equal(positions.get(first.id).opacity, 1, 'The front region card stays fully opaque');
-      assert.equal(positions.get(second.id).opacity, 0.22, 'A background region card is more transparent');
+      assert.equal(positions.get(second.id).opacity, 0.5, 'A background region card is shown at 50% opacity');
       assert(positions.get(second.id).y > positions.get(first.id).y, 'A fully covered card gains an exposed tap target');
       assert.equal(positions.get(third.id).opacity, 1, 'A separate region card stays fully opaque');
     }
@@ -1278,7 +1278,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   nc.idle(overview.viewport, true); await national.advance(0);
   assert.equal(national.calls.prices[0].length, index.cities.length);
   assert.equal(national.calls.files.length, 0, 'Overview does not download unselected city polygons');
-  assert.equal(nc.snapshot.features.length, 0, 'The initial national overview has no selected boundary');
+  assert.deepEqual(Array.from(nc.snapshot.features, feature => feature.id), [country.id],
+    'The national outline is available to tap before selection');
 
   const baguio = index.cities.find(city => city.name === 'City of Baguio');
   const tuba = index.cities.find(city => city.name === 'Tuba' && city.groupName === 'Benguet');
@@ -1302,6 +1303,16 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
       const startingZoom = renderer().snapshot.viewport.zoom;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
+      if ((level === 'country' || level === 'island') && renderer().selected !== areaId) {
+        const previousFocus = renderer().zoomFocus;
+        renderer().onSelect(areaId, true);
+        await new Promise(resolve => setTimeout(resolve, 280));
+        await ui.settle();
+        assert.equal(renderer().selected, areaId);
+        assert.equal(renderer().zoomFocus, previousFocus, 'First tap selects the area without issuing a camera command');
+        assert.equal(renderer().areaZooming, false);
+        assert.equal(renderer().snapshot.viewport.zoom, startingZoom);
+      }
       renderer().onSelect(areaId, true);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
@@ -1313,9 +1324,14 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
       const focus = renderer().zoomFocus;
       const { zoom, center, animate } = focus;
-      if (level === 'country') assert(zoom > startingZoom, 'Tapping Philippines zooms in from Nationwide');
-      else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
-      assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+      if (areaId === 'island:Luzon') {
+        assert.equal(zoom, 6.2, 'Luzon opens at the reference zoom');
+        assert.deepEqual([...center], [121.68, 14.35]);
+      } else {
+        if (level === 'country') assert(zoom > startingZoom, 'Tapping the selected Philippines zooms in from Nationwide');
+        else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
+        assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+      }
       assert.equal(animate, true);
       renderer().onMove({ ...viewport, zoom });
       renderer().onIdle({ ...viewport, zoom });
@@ -1325,9 +1341,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       renderer().onIdle({ ...viewport, zoom }, focus);
       await ui.settle();
       assert.equal(renderer().areaZooming, false);
+      if (level === 'country' || level === 'island') assert.notEqual(renderer().selected, areaId);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'country') });
+    await ui.settle();
+    renderer().onSelect(country.id, true);
     await ui.settle();
     renderer().onSelect(country.id, true);
     await ui.settle();
@@ -1335,10 +1354,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await new Promise(resolve => setTimeout(resolve, 280));
     await ui.settle();
     assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
+    assert.equal(renderer().selected, country.id, 'An interrupted zoom keeps the country selected');
     for (const sample of [cebu, davao, imus]) {
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
       const [islandId] = hierarchy.areaIdentity(sample, 'island');
+      renderer().onSelect(islandId === 'island:Luzon' ? 'island:Visayas' : 'island:Luzon', true);
+      await ui.settle();
       await tapArea('island', islandId, 'Show regions');
       const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
       const labels = mapLabels(renderer().snapshot, null);

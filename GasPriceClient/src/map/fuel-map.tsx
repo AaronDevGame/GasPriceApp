@@ -37,6 +37,7 @@ const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
 const trafficStreetZoom = 14;
 const areaHighlightDuration = 260;
 const nationwideDrillZoomStep = 0.35;
+const luzonRegionCamera = { center: [121.68, 14.35] as Point, zoom: 6.2 };
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
 const positionViewKey = 'gaspriceapp.map-my-location';
 
@@ -230,6 +231,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const center = focus.center;
       // An interrupted camera move keeps the previous drill-down path.
       if (transition.drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
+        if (transition.drillDown.parentLevel === 'country' || transition.drillDown.parentLevel === 'island') setMapSelection(null);
         controller.current?.setDrillDown(transition.drillDown, viewport);
         return;
       }
@@ -478,25 +480,32 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [selected]);
   const onSelect = useCallback((id: string, zoomToArea = false) => {
     leavePositionView();
-    setZoomCommand(null);
     openStation(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
     const parentLevel = mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown);
     const area = viewportAreas(snapshot.index, snapshot.viewport, snapshot.drillDown).find(value => value.id === id);
     if (!area) return;
+    if ((parentLevel === 'country' || parentLevel === 'island') && selected !== id) {
+      cancelAreaZoom();
+      return;
+    }
+    setZoomCommand(null);
     if (zoomToArea || !area.id.includes(':')) {
       const { width, height, zoom: currentZoom } = snapshot.viewport;
       const level = nextMapLevel(parentLevel);
       const fittedZoom = fitZoom(area.bbox, width, height, AREA_FIT_PADDING);
       // The country is already framed at Nationwide. Move closer while keeping the three island groups in view.
-      const zoom = parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, currentZoom + nationwideDrillZoomStep)) : fittedZoom;
+      const { center, zoom } = id === 'island:Luzon' ? luzonRegionCamera : {
+        center: boundsCenter(area.bbox),
+        zoom: parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, currentZoom + nationwideDrillZoomStep)) : fittedZoom,
+      };
       const drillDown = level ? { parentId: id, parentLevel, level, zoom,
         cityFocused: level === 'city' && area.id === area.members[0].id }
         : snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused
           ? { ...snapshot.drillDown, cityFocused: true } : undefined;
       const command: MapZoomCommand = { location: locationFocus, areaId: id, focus: {
-        center: boundsCenter(area.bbox), zoom, animate: true,
+        center, zoom, animate: true,
       } };
       areaZoom.current = { command, drillDown, timer: setTimeout(() => setCameraCommand(command), areaHighlightDuration) };
       setAreaZoomId(id);
@@ -509,7 +518,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView, setZoomCommand]);
+  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, selected, openStation, locationFocus, leavePositionView, cancelAreaZoom, setZoomCommand]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : metroBounds ? 'city' : 'country';
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
   const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';

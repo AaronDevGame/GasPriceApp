@@ -212,11 +212,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
     const highlighted = shape.areaId === selected;
+    const showBoundary = !hideAreaBoundaries && (shape.areaId !== 'country:PH' || highlighted);
     const area = highlighted ? (areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
-      tappable onPress={() => onSelect(shape.areaId, true)} strokeWidth={!hideAreaBoundaries && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
-      zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={hideAreaBoundaries ? 'transparent' : area.fill + alpha} />;
+      tappable onPress={() => onSelect(shape.areaId, true)} strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={showBoundary ? area.fill + alpha : 'transparent'} />;
   }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
