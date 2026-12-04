@@ -10,6 +10,9 @@ All notable changes to this project will be documented in this file.
 - Accept manual and photo-assisted station price reports, record the reporting guest or admin, and publish the latest approved observation per fuel grade.
 - Let admins publish their own reports and inspect, approve, or reject pending guest reports.
 
+### Fixed
+- Read segmented display prices when their fuel grades are clear, and match prices beneath their labels or on a shared line.
+
 ## [1.18.0] - 2026-12-02
 
 ### Added
