@@ -69,7 +69,7 @@ export function StationReportForm({ station, close }: { station: Station; close(
   const [step, setStep] = useState<'choose' | 'camera' | 'edit' | 'sent'>('choose');
   const [fields, setFields] = useState<Fields>({});
   const [observedAt, setObservedAt] = useState(observedNow);
-  const [draft, setDraft] = useState<{ evidenceId: string; uri: string }>();
+  const [draft, setDraft] = useState<{ evidenceId: string; uri: string; hasSuggestions: boolean }>();
   const [busy, setBusy] = useState<'photo' | 'submit'>();
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -93,7 +93,7 @@ export function StationReportForm({ station, close }: { station: Station; close(
     try {
       const { data, uri } = await photoForm(asset);
       const result = await readStationPhoto(data);
-      setDraft({ evidenceId: result.evidenceId, uri });
+      setDraft({ evidenceId: result.evidenceId, uri, hasSuggestions: result.suggestedPrices.length > 0 });
       setFields(Object.fromEntries(result.suggestedPrices.map(price => [price.fuelGrade, price.pricePerLiter.toFixed(2)])));
     } catch (failure) {
       setError(stationReportError(failure, true));
@@ -204,7 +204,10 @@ export function StationReportForm({ station, close }: { station: Station; close(
           {step === 'edit' && <>
             {draft && <>
               <Image source={draft.uri} style={styles.photo} contentFit="contain" accessibilityLabel="Price photo" />
-              <Text style={styles.hint}>Check the suggested prices against your photo.</Text>
+              <Text style={styles.hint} accessibilityLiveRegion="polite">
+                {draft.hasSuggestions ? 'Check the suggested prices against your photo.'
+                  : 'Photo attached. No prices could be matched to a fuel grade. Enter the prices manually.'}
+              </Text>
             </>}
             {busy === 'photo' ? <View style={styles.progress} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.accent} />

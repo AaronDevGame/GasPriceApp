@@ -25,6 +25,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Explain when a station price photo is attached but OCR cannot match any prices to a fuel grade.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.
