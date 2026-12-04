@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { StationLogo } from '@/components/station-brand';
@@ -13,11 +13,30 @@ import { project } from './geometry';
 import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
+import { currentStationReports, fuelGrades, type PublishedStationPrice } from './station-report-api';
+import { StationReportForm } from './station-report-form';
 import { isSelectedStation, stationDirections, type Station, type StationMarker } from './stations';
 import { stationCard, stationCardContentKey, stationCompanyPrice, stationPricesUnavailable, type StationCard, type StationPricing } from './station-prices';
 import type { Point, Viewport } from './types';
 
 type StationPriceRows = NonNullable<ReturnType<StationPricing['lookup']>>['rows'];
+
+const stationObservation = new Intl.DateTimeFormat('en-PH', {
+  timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+
+function PublishedPrices({ prices }: { prices: PublishedStationPrice[] }) {
+  return fuelGrades.map(({ fuelGrade, label, fuel }) => {
+    const price = prices.find(row => row.fuelGrade === fuelGrade);
+    if (!price) return null;
+    return <View key={fuelGrade}>
+      <PriceRows rows={[{ label, fuel, price: `₱${price.pricePerLiter.toFixed(2)}/L`, range: undefined }]} />
+      <Text style={styles.source}>
+        {price.source === 'admin' ? 'Admin report' : 'Community report'} · {stationObservation.format(new Date(price.observedAt))} PHT
+      </Text>
+    </View>;
+  });
+}
 
 function PriceRows({ rows }: { rows: StationPriceRows }) {
   return rows.map(({ label, price, fuel, range }) => <View key={label} style={styles.row}>
@@ -111,6 +130,26 @@ export function StationPriceDetails({ station, source, priceFor, lookup, directi
     getDirections(station: Station): void; close(): void;
   }) {
   const [navigationError, setNavigationError] = useState('');
+  const [reportStation, setReportStation] = useState<Station>();
+  const [published, setPublished] = useState<PublishedStationPrice[]>([]);
+  const members = useMemo(() => station.members ?? [{
+    ...station, id: station.id.replace(/^group:/, ''),
+  }], [station]);
+
+  useEffect(() => {
+    let active = true;
+    const ids = members.map(member => member.id);
+    void (async () => {
+      const prices: PublishedStationPrice[] = [];
+      for (let offset = 0; active && offset < ids.length; offset += 30) {
+        prices.push(...await currentStationReports(ids.slice(offset, offset + 30)));
+      }
+      if (active) setPublished(prices);
+    })().catch(() => {
+      // Existing DOE and estimate rows are still available if station reports cannot be loaded.
+    });
+    return () => { active = false; };
+  }, [members]);
   const openNavigation = (url: string, provider: string) => {
     setNavigationError('');
     void Linking.openURL(url).catch(() => setNavigationError(`Could not open ${provider}.`));
@@ -126,16 +165,22 @@ export function StationPriceDetails({ station, source, priceFor, lookup, directi
       </Pressable>
     </View>
     <ScrollView nestedScrollEnabled style={styles.detailsScroll} contentContainerStyle={styles.detailsContent}>
-      {(station.members ?? [station]).map(member => {
+      {members.map(member => {
         const price = stationCompanyPrice(member, { source, priceFor, lookup });
         const { source: memberSource, company } = price;
         const trip = directions?.stationId === member.id ? directions : null;
+        const reports = published.filter(row => row.stationId === member.id);
         return <View key={member.id} style={styles.detailsStation}>
           {station.count > 1 && <StationHeading station={member} />}
+          {!!reports.length && <PublishedPrices prices={reports} />}
           {company && memberSource ? <>
             <Text style={styles.grade}>{memberSource.label} · ₱/L</Text>
             <PriceRows rows={company.rows} />
-          </> : <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
+          </> : !reports.length && <Text style={styles.grade}>{stationPricesUnavailable}</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Submit price for ${member.name}`}
+            onPress={() => setReportStation(member)} style={styles.submitPrice}>
+            <Text style={styles.link}>+ Submit price</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Get directions to ${member.name}`}
             accessibilityState={{ disabled: trip?.loading }} disabled={trip?.loading}
             onPress={() => getDirections(member)} style={[styles.directionButton, trip?.loading && styles.loadingButton]}>
@@ -171,6 +216,7 @@ export function StationPriceDetails({ station, source, priceFor, lookup, directi
         </View>;
       })}
     </ScrollView>
+    {reportStation && <StationReportForm station={reportStation} close={() => setReportStation(undefined)} />}
     {!!navigationError && <Text accessibilityRole="alert" style={styles.navigationError}>{navigationError}</Text>}
   </View>;
 }
@@ -205,6 +251,7 @@ const styles = StyleSheet.create({
   detailsContent: { paddingStart: 12, paddingEnd: 15, paddingBottom: 8, gap: 5 },
   detailsStation: { gap: 3, paddingTop: 7, borderTopWidth: 1, borderColor: colors.border },
   action: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
+  submitPrice: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 10 },
   directionButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     minHeight: 44, borderRadius: 8, marginTop: 5, backgroundColor: colors.accent, gap: 7 },
   loadingButton: { opacity: 0.65 },
