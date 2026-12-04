@@ -7,12 +7,12 @@ export const mapLabelColors = {
   selected: { background: '#2C211B', border: '#FF8A3D' },
   neutral: { background: '#101419', border: '#65778E' },
   unavailableText: '#E7EBF0',
-  skeleton: { background: 'rgba(17, 31, 48, 0.92)', border: '#7997B5' },
 };
-export const mapLabelCard = { borderWidth: 2, borderRadius: 7, lineHeight: 16, padding: 4, contentPaddingX: 8, contentPaddingY: 5, loadingPaddingY: 3 };
+export const mapLabelCard = { borderWidth: 2, borderRadius: 7, fontWeight: '600' as const, lineHeight: 16,
+  padding: 4, contentPaddingX: 8, contentPaddingY: 5, loadingPaddingY: 3 };
 export const mapLabelShimmer = {
-  durationMs: 1400,
-  gradient: 'linear-gradient(105deg, transparent 20%, rgba(175, 212, 239, 0.28) 50%, transparent 80%)',
+  durationMs: 1100,
+  gradient: 'linear-gradient(105deg, transparent 8%, rgba(142, 192, 231, 0.22) 32%, rgba(142, 192, 231, 0.54) 50%, rgba(142, 192, 231, 0.22) 68%, transparent 92%)',
 };
 export const mapLabelPriceGap = 8;
 export const mapLabelCoverage = { fontSize: 10, lineHeight: 14 };

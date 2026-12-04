@@ -379,7 +379,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
         const pending = label.pending;
-        const colors = highlighted ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
+        const colors = highlighted ? mapLabelColors.selected : mapLabelColors.neutral;
         const { leader, pin } = position;
         const surfaceStyle = [styles.label, edge ? styles.edgeLabel : styles.contentCard,
           !edge && pending && styles.loadingCard, { width, height,
@@ -474,5 +474,5 @@ const styles = StyleSheet.create({
   edgeColumn: { width: edgeMarker.columnWidth, alignItems: 'center' },
   edgeDiesel: { marginLeft: 'auto' },
   edgeNozzle: { width: edgeMarker.nozzleSize, height: edgeMarker.nozzleSize },
-  price: { color: '#FFFFFF', fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  price: { color: '#FFFFFF', fontWeight: mapLabelCard.fontWeight, fontVariant: ['tabular-nums'], includeFontPadding: false },
 });

@@ -141,10 +141,10 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             card.addEventListener('click', () => onSelect(label));
             const hasPrices = label.priceRows.length > 0;
             const pending = label.pending;
-            const colors = selected ? mapLabelColors.selected : pending ? mapLabelColors.skeleton : mapLabelColors.neutral;
+            const colors = selected ? mapLabelColors.selected : mapLabelColors.neutral;
             card.setAttribute('aria-label', label.accessibilityLabel);
             if (selected) card.setAttribute('aria-current', 'true');
-            card.style.cssText = `appearance:none;box-sizing:border-box;padding:${mapLabelCard.padding}px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelColors.unavailableText};border:${mapLabelCard.borderWidth}px solid ${colors.border};border-radius:${mapLabelCard.borderRadius}px;font:600 ${label.fontSize}px/${mapLabelCard.lineHeight}px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
+            card.style.cssText = `appearance:none;box-sizing:border-box;padding:${mapLabelCard.padding}px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelColors.unavailableText};border:${mapLabelCard.borderWidth}px solid ${colors.border};border-radius:${mapLabelCard.borderRadius}px;font:${mapLabelCard.fontWeight} ${label.fontSize}px/${mapLabelCard.lineHeight}px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
             card.style.backgroundColor = colors.background;
             card.style.setProperty('--content-card-padding-x', `${mapLabelCard.contentPaddingX}px`);
             card.style.setProperty('--content-card-padding-y', `${mapLabelCard.contentPaddingY}px`);
