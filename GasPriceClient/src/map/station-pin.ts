@@ -44,7 +44,7 @@ const layouts = new WeakMap<StationMarker, PinLayout>();
 export function stationPinLayout(station: StationMarker): PinLayout {
   const cached = layouts.get(station);
   if (cached) return cached;
-  if (station.count === 1) {
+  if (station.count === 1 && station.closeUp) {
     const mark = stationMapBrand(station.name, station.id);
     const layout = {
       ...singleBounds,
@@ -102,8 +102,12 @@ export function stationPinImage(count: number, selected = false) {
   return count === 2 ? pairPin : singlePin;
 }
 
-export function stationPinRectangle([x, y]: Point, { width, height, anchor }: PinLayout): LabelRectangle {
+export function stationPinRectangle([x, y]: Point, { width, height, anchor }: typeof stationPin): LabelRectangle {
   return { x: x - anchor.x + width / 2, y: y - anchor.y + height / 2, width, height };
+}
+
+export function stationSinglePinRectangle(point: Point) {
+  return stationPinRectangle(point, singleBounds);
 }
 
 function stationPinRectanglesOverlap(pin: LabelRectangle, other: LabelRectangle, gap: number) {

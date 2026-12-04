@@ -434,10 +434,10 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { active, stationPricing } = latest.current;
+        const { active, showsTraffic, stationPricing } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
           : active !== false && mapLevel(index, viewport) === 'city'
-          ? stationOverlayCandidates(viewport)
+          ? stationOverlayCandidates(viewport, showsTraffic)
           : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
@@ -606,7 +606,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.stationPricing]);
+  }, [ready, props.active, props.stationPricing, showsTraffic]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected),

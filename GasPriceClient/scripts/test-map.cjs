@@ -1345,7 +1345,9 @@ const webHarness = harness({ globals: {
 } });
 const webCards = webHarness.load('station-cards.web');
 const { createStationPin, renderStationPin } = webHarness.load('station-marker.web');
-const webSingle = createStationPin(pricedStation, false);
+const cityPin = createStationPin(pricedStation, false);
+assert.equal(cityPin.style.width, '44px', 'City views keep the original branded pin layout');
+const webSingle = createStationPin({ ...pricedStation, closeUp: true }, false);
 assert.equal(webSingle.style.width, '24px', 'The station button excludes the transparent side margins');
 assert.equal(webSingle.children[0].children[0].width, 40, 'The pin is drawn at its original size');
 assert.match(webSingle.children[0].style.cssText, /left:-8px/, 'The pin remains centered on its anchor');
@@ -1508,7 +1510,15 @@ for (const [dx, dy] of [[15, 12], [80, 55], [180, 120], [80, 55], [0, 0]]) {
   prior = next;
 }
 
-for (const [zoom, markers] of [[stationView.zoom, cityMarkers], [16, streetMarkers], [MAX_ZOOM, closestMarkers]]) {
+for (const [i, marker] of cityMarkers.entries()) {
+  const [x, y] = world([marker.lng, marker.lat]);
+  for (const other of cityMarkers.slice(i + 1)) {
+    const [otherX, otherY] = world([other.lng, other.lat]);
+    const spacing = Math.max(Math.abs(x - otherX), Math.abs(y - otherY)) * 256 * 2 ** stationView.zoom;
+    assert(spacing >= 119, 'City zoom restores the original 120-pixel anchor spacing');
+  }
+}
+for (const [zoom, markers] of [[16, streetMarkers], [MAX_ZOOM, closestMarkers]]) {
   const rectangles = markers.map(marker => ({ count: marker.count, rectangle: stationPinRectangle(
     world([marker.lng, marker.lat]).map(value => value * 256 * 2 ** zoom), stationPinLayout(marker)) }));
   for (const [i, pin] of rectangles.entries()) {
@@ -1518,7 +1528,7 @@ for (const [zoom, markers] of [[stationView.zoom, cityMarkers], [16, streetMarke
     }
   }
 }
-function markersAtOffsets(offsets, zoom) {
+function markersAtOffsets(offsets, zoom, bounds = [120, 13, 122, 15], showsTraffic = false) {
   const [originX, originY] = world([121, 14]);
   const scale = 256 * 2 ** zoom;
   const stationData = offsets.map(([x, y], i) => ({
@@ -1526,11 +1536,17 @@ function markersAtOffsets(offsets, zoom) {
     lng: (originX + x / scale) * 360 - 180,
     lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * (originY + y / scale)))) * 180 / Math.PI,
   }));
-  return harness({ stationData }).load('stations').stationMarkers({ ...stationView, bounds: [120, 13, 122, 15], zoom });
+  return harness({ stationData }).load('stations').stationMarkers({ ...stationView, bounds, zoom }, 0, showsTraffic);
 }
-const spaced = markersAtOffsets([[0, 0], [28, 0], [-13, 33]], 12);
-assert.equal(spaced.length, 3, 'Keep close stations separate when their pins fit at city zoom');
-assert.equal(markersAtOffsets([[0, 0], [20, 8]], 12).length, 1, 'Group pins when their heads would overlap');
+const spacedOffsets = [[0, 0], [28, 0], [-13, 33]];
+assert.equal(markersAtOffsets(spacedOffsets, 14.5).length, 1, 'Wide views keep the original grouping');
+assert.equal(markersAtOffsets(spacedOffsets, 14.5, [120.98, 13.98, 121.02, 14.02]).length, 3,
+  'A view spanning about 4.5 km keeps separate pins');
+assert.equal(markersAtOffsets(spacedOffsets, 14.5, undefined, true).length, 3, 'Traffic views keep separate pins');
+assert.equal(markersAtOffsets(spacedOffsets, 14, undefined, true).length, 1,
+  'Zooming out restores city grouping even before an old traffic flag clears');
+assert.equal(markersAtOffsets(spacedOffsets, 16).length, 3, 'My location zoom keeps separate pins');
+assert.equal(markersAtOffsets([[0, 0], [20, 8]], 16).length, 1, 'Group pins when their heads would overlap');
 const coincident = markersAtOffsets([[0, 0], [0, 0], [10, 0], [65, 0]], MAX_ZOOM);
 assert.equal(coincident.length, 2, 'Group overlapping pins even at the closest zoom');
 const overlapping = coincident.find(marker => marker.count === 3);
@@ -1569,7 +1585,7 @@ for (const { names, ids, zoom } of [
   { names: 'Flying V and Seaoil on Buhay na Tubig Road', ids: ['traffic_a/16123260', 'traffic_a/15352282'], zoom: 16.5 },
   { names: 'PTT and Gasso in Bayan Luma', ids: ['traffic/1439194313', 'traffic_a/16272709'], zoom: 14.5 },
 ]) {
-  const markers = stationMarkers({ ...stationView, zoom });
+  const markers = stationMarkers({ ...stationView, zoom }, 0, true);
   assert(ids.every(id => markers.some(marker => marker.id === id && marker.count === 1)),
     `${names} appear individually when their visible pins fit`);
 }

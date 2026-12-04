@@ -23,7 +23,7 @@ import { StationPriceDetails, type StationDirectionsState } from './station-pric
 import { estimatedStationSource, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, type Station, type StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
-import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
+import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM, MY_LOCATION_ZOOM, TRAFFIC_STREET_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
@@ -34,7 +34,6 @@ const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new 
   viewport: null, loading: true, detail: false, error: null };
 const showMapCredits = false;
 const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
-const trafficStreetZoom = 14;
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
 type CheapestSearch = { scope: string; loading?: boolean; message?: string; result?: Awaited<ReturnType<typeof findCheapestNearby>> };
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
@@ -173,8 +172,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [eligible]);
   const updateTrafficZoom = useCallback((zoom: number) => {
     setTrafficMode(mode => {
-      if (mode === 'waiting-for-street-zoom' && zoom > trafficStreetZoom) return 'on';
-      if (mode === 'on' && zoom <= trafficStreetZoom) return 'waiting-for-street-zoom';
+      if (mode === 'waiting-for-street-zoom' && zoom > TRAFFIC_STREET_ZOOM) return 'on';
+      if (mode === 'on' && zoom <= TRAFFIC_STREET_ZOOM) return 'waiting-for-street-zoom';
       return mode;
     });
   }, []);
@@ -289,7 +288,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const cityBounds = positionView ? undefined : userArea?.bbox;
   const locationFocus = useMemo((): LocationFocus | null => userPoint && ({
     center: cityBounds ? boundsCenter(cityBounds) : userPoint,
-    zoom: positionView ? 16 : 12,
+    zoom: positionView ? MY_LOCATION_ZOOM : 12,
     areaBounds: cityBounds,
     animate: !!requestedLocation,
   }), [userPoint, requestedLocation, positionView, cityBounds]);
@@ -310,7 +309,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     clearSelection();
     if (mode === 'position') {
       // Low-zoom animation frames should not cancel the request before it reaches street scale.
-      setTrafficMode((lastViewport.current?.zoom ?? 0) > trafficStreetZoom ? 'on' : 'waiting-for-street-zoom');
+      setTrafficMode((lastViewport.current?.zoom ?? 0) > TRAFFIC_STREET_ZOOM ? 'on' : 'waiting-for-street-zoom');
     }
     setLocationRequest({ point: userPoint, mode });
     onReturnToLocation?.();

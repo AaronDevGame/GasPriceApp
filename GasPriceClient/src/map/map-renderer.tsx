@@ -195,8 +195,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
-    ? stationOverlayCandidates(stationView)
-    : [], [active, index, stationView]);
+    ? stationOverlayCandidates(stationView, showsTraffic)
+    : [], [active, index, showsTraffic, stationView]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
     stationOverlayVisibility(stationPinRectangle(project([station.lng, station.lat], stationView),
