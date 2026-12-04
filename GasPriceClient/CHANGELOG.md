@@ -21,6 +21,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.
 - Join two-station pins into a balanced fan and bring the lower available Gas price forward.

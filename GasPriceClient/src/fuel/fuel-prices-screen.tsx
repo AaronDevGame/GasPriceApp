@@ -128,9 +128,9 @@ export default function FuelPricesScreen() {
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
   const [reportRetry, setReportRetry] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const requestCityLocation = () => {
+  const requestMapLocation = (onLocated: () => void) => {
     void fuel.useLocation(() => {
-      map.current?.clearSelection();
+      onLocated();
       returnToLocation();
     });
   };
@@ -434,7 +434,7 @@ export default function FuelPricesScreen() {
               mapLayout.current = event.nativeEvent.layout;
               updateStickyHeader();
             }}
-            onRequestLocation={authenticated ? requestCityLocation : undefined}
+            onRequestLocation={authenticated ? requestMapLocation : undefined}
             locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
             onReturnToLocation={returnToLocation}
             locations={areaDirectory?.locations} onLocationChange={chooseOnMap}

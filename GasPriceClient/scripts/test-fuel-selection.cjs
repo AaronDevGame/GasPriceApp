@@ -226,7 +226,7 @@ function harness(options = {}) {
   assert(!hasText(dismissed, 'See fuel prices near you'), 'Dismissal leaves the main view free of the location card');
   assert.equal(areaHeading(dismissed), 'Manila');
   assert(!hasText(dismissed, 'Est. ₱/L'), 'Hide the header summary without estimates');
-  map(dismissed).onRequestLocation();
+  map(dismissed).onRequestLocation(() => {});
   assert(dismissed.calls.includes('request location'));
   const storageEntries = new Map();
   const storage = {
@@ -823,7 +823,7 @@ function harness(options = {}) {
   assert.equal(renderer().zoomFocus, null, 'Viewing a priced cluster keeps the current camera');
   assert.equal(stationCompanyPrice(neighboringBranch, stationDetails.props).company, undefined,
     'A station across the boundary never inherits the selected city’s price');
-  renderer().stationPricing.open(branch); await mapHarness.settle();
+  renderer().onStationPinPress(branch, mapSnapshot.viewport); await mapHarness.settle();
   assert.deepEqual([...renderer().zoomFocus.center], [branch.lng, branch.lat]);
   assert.equal(renderer().zoomFocus.animate, true, 'Tapping an individual station animates the camera');
   renderer().onSelect(bacoor); await mapHarness.settle();
