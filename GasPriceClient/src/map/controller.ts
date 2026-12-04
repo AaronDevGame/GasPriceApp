@@ -139,10 +139,10 @@ export class MapController {
     this.timer = setTimeout(() => { this.timer = undefined; void this.load(generation); }, immediate ? 0 : 750);
   };
   retry = () => { if (this.snapshot.viewport) this.idle(this.snapshot.viewport, true); else void this.start(); };
-  setDrillDown(drillDown?: MapDrillDown) {
-    if (this.drillDown === drillDown) return;
+  setDrillDown(drillDown?: MapDrillDown, viewport = this.snapshot.viewport) {
+    if (this.drillDown === drillDown && viewport === this.snapshot.viewport) return;
     this.drillDown = drillDown;
-    if (this.snapshot.viewport) this.idle(this.snapshot.viewport);
+    if (viewport) this.idle(viewport);
   }
   select = (id: string | null) => {
     if (this.selected === id) return;

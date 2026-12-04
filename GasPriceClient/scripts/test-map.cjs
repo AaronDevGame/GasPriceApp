@@ -1287,20 +1287,39 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
+      const startingZoom = renderer().snapshot.viewport.zoom;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
       renderer().onSelect(areaId, true);
       await ui.settle();
-      const { zoom, center, animate } = renderer().zoomFocus;
-      assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
+      assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
+      assert.equal(renderer().zoomFocus, null);
+      assert.equal(hierarchy.mapLevel(index, renderer().snapshot.viewport, renderer().snapshot.drillDown), level);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      await ui.settle();
+      const focus = renderer().zoomFocus;
+      const { zoom, center, animate } = focus;
+      if (level === 'country') assert(zoom > startingZoom, 'Tapping Philippines zooms in from Nationwide');
+      else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
       assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
       assert.equal(animate, true);
-      // Keep neighboring areas in view to check the hierarchy filter independently of the camera crop.
+      renderer().onMove({ ...viewport, zoom });
       renderer().onIdle({ ...viewport, zoom });
       await ui.settle();
+      assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId), 'The parent stays visible until its camera command settles');
+      // Keep neighboring areas in view to check the hierarchy filter independently of the camera crop.
+      renderer().onIdle({ ...viewport, zoom }, focus);
+      await ui.settle();
+      assert.equal(renderer().areaZooming, false);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'country') });
     await ui.settle();
+    renderer().onSelect(country.id, true);
+    await ui.settle();
+    renderer().onCameraGesture();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await ui.settle();
+    assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
     for (const sample of [cebu, davao, imus]) {
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));

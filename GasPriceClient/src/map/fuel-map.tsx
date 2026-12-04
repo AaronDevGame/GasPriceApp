@@ -22,7 +22,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel } from './hierarchy';
+import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel, type MapDrillDown } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -35,6 +35,8 @@ const empty: MapSnapshot = { index: null, cities: [], features: [], prices: new 
 const showMapCredits = false;
 const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
 const trafficStreetZoom = 14;
+const areaHighlightDuration = 180;
+const nationwideDrillZoomStep = 0.35;
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
 const positionViewKey = 'gaspriceapp.map-my-location';
 
@@ -55,6 +57,7 @@ function rememberPositionView(enabled: boolean) {
   } catch { /* The map can still use the location for this visit. */ }
 }
 type CheapestSearch = { scope: string; loading?: boolean; message?: string; result?: Awaited<ReturnType<typeof findCheapestNearby>> };
+type MapZoomCommand = { focus: ZoomFocus; location: LocationFocus | null; areaId?: string; expansion?: StationExpansion };
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
   refresh(): Promise<void>;
@@ -98,9 +101,19 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
-  const [zoomCommand, setZoomCommand] = useState<{
-    focus: ZoomFocus; location: LocationFocus | null; areaId?: string; expansion?: StationExpansion;
-  } | null>(null);
+  const [zoomCommand, setCameraCommand] = useState<MapZoomCommand | null>(null);
+  const [areaZoomId, setAreaZoomId] = useState<string>();
+  const areaZoom = useRef<{ command: MapZoomCommand; drillDown?: MapDrillDown; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancelAreaZoom = useCallback(() => {
+    if (areaZoom.current) clearTimeout(areaZoom.current.timer);
+    areaZoom.current = null;
+    setAreaZoomId(undefined);
+  }, []);
+  const setZoomCommand = useCallback((command: MapZoomCommand | null) => {
+    cancelAreaZoom();
+    setCameraCommand(command);
+  }, [cancelAreaZoom]);
+  useEffect(() => cancelAreaZoom, [cancelAreaZoom]);
   const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position'; animate: boolean } | null>(null);
   const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
@@ -151,7 +164,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     setMapSelection(null);
     setZoomCommand(null);
     openStation(null);
-  }, [openStation]);
+  }, [openStation, setZoomCommand]);
   const leavePositionView = useCallback(() => {
     setTrafficMode('off');
     rememberPositionView(false);
@@ -172,6 +185,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     next.setAuthenticated(authState.current);
     void next.start().then(() => { if (lastViewport.current) next.idle(lastViewport.current, true); });
     const activity = (visible: boolean) => {
+      if (!eligibility.current || !visible) cancelAreaZoom();
       if (!next.setActive(eligibility.current && visible)) return;
       const initialLocationTransition = locating.current;
       void next.start().then(() => {
@@ -189,7 +203,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       controller.current = null; updateActivity.current = null; refreshRequest.current = null;
       onForegroundRefreshChange?.(false);
     };
-  }, [refresh, onForegroundRefreshChange]);
+  }, [refresh, onForegroundRefreshChange, cancelAreaZoom]);
   useEffect(() => {
     authState.current = authenticated;
     controller.current?.setAuthenticated(authenticated);
@@ -206,14 +220,25 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       return mode;
     });
   }, []);
-  const onIdle = useCallback((viewport: Viewport) => {
+  const onIdle = useCallback((viewport: Viewport, focus?: ZoomFocus | null) => {
     lastViewport.current = viewport;
     updateTrafficZoom(viewport.zoom);
+    const transition = areaZoom.current;
+    if (transition) {
+      if (focus !== transition.command.focus) return;
+      cancelAreaZoom();
+      const center = focus.center;
+      // An interrupted camera move keeps the previous drill-down path.
+      if (transition.drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
+        controller.current?.setDrillDown(transition.drillDown, viewport);
+        return;
+      }
+    }
     controller.current?.idle(viewport);
-  }, [updateTrafficZoom]);
+  }, [updateTrafficZoom, cancelAreaZoom]);
   const onMove = useCallback((viewport?: Viewport) => {
     if (viewport) updateTrafficZoom(viewport.zoom);
-    controller.current?.move(viewport);
+    if (!areaZoom.current) controller.current?.move(viewport);
   }, [updateTrafficZoom]);
   const metroBounds = useMemo(() => snapshot.index ? metroManilaBounds(snapshot.index) : undefined, [snapshot.index]);
   const locationCity = location?.city;
@@ -325,6 +350,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     areaBounds: cityBounds,
     animate: requestedLocation?.animate ?? false,
   }), [userPoint, requestedLocation, positionView, cityBounds]);
+  useEffect(() => {
+    if (areaZoom.current && areaZoom.current.command.location !== locationFocus) cancelAreaZoom();
+  }, [locationFocus, cancelAreaZoom]);
   const viewport = snapshot.viewport;
   const hasViewport = !!viewport;
   const getMapCenter = () => {
@@ -362,7 +390,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     setZoomCommand({ location: locationFocus, focus: { center: [station.lng, station.lat], zoom: MAX_ZOOM, animate: true } });
     openStation(station);
     return true;
-  }, [snapshot.index, authenticated, stationPriceSource?.cityId, targetId, locationFocus, openStation]);
+  }, [snapshot.index, authenticated, stationPriceSource?.cityId, targetId, locationFocus, openStation, setZoomCommand]);
   useImperativeHandle(ref, () => ({ refresh, clearSelection, focusStation }),
     [refresh, clearSelection, focusStation]);
   const waitingForLocation = initialLocationPending && !canLocate && !target;
@@ -419,7 +447,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     setZoomCommand({ location: locationFocus, focus: {
       center: [station.lng, station.lat], zoom: Math.max(zoom, 17), animate: true,
     }, expansion: stationExpansion?.pins.includes(station) ? stationExpansion : undefined });
-  }, [locationFocus, stationExpansion]);
+  }, [locationFocus, stationExpansion, setZoomCommand]);
   const onStationPinPress = (station: StationMarker, view: Viewport) => {
     if (station.count === 1) {
       focusStationPin(station, view.zoom);
@@ -458,18 +486,20 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     const area = viewportAreas(snapshot.index, snapshot.viewport, snapshot.drillDown).find(value => value.id === id);
     if (!area) return;
     if (zoomToArea || !area.id.includes(':')) {
-      const { width, height } = snapshot.viewport;
+      const { width, height, zoom: currentZoom } = snapshot.viewport;
       const level = nextMapLevel(parentLevel);
-      const zoom = fitZoom(area.bbox, width, height, AREA_FIT_PADDING);
-      if (level) {
-        controller.current?.setDrillDown({ parentId: id, parentLevel, level, zoom,
-          cityFocused: level === 'city' && area.id === area.members[0].id });
-      } else if (snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused) {
-        controller.current?.setDrillDown({ ...snapshot.drillDown, cityFocused: true });
-      }
-      setZoomCommand({ location: locationFocus, areaId: id, focus: {
+      const fittedZoom = fitZoom(area.bbox, width, height, AREA_FIT_PADDING);
+      // The country is already framed at Nationwide. Move closer while keeping the three island groups in view.
+      const zoom = parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, currentZoom + nationwideDrillZoomStep)) : fittedZoom;
+      const drillDown = level ? { parentId: id, parentLevel, level, zoom,
+        cityFocused: level === 'city' && area.id === area.members[0].id }
+        : snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused
+          ? { ...snapshot.drillDown, cityFocused: true } : undefined;
+      const command: MapZoomCommand = { location: locationFocus, areaId: id, focus: {
         center: boundsCenter(area.bbox), zoom, animate: true,
-      } });
+      } };
+      areaZoom.current = { command, drillDown, timer: setTimeout(() => setCameraCommand(command), areaHighlightDuration) };
+      setAreaZoomId(id);
     }
     if (!authenticated) return;
     const city = !area.id.includes(':') ? area.members[0] : undefined;
@@ -479,7 +509,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView]);
+  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView, setZoomCommand]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : metroBounds ? 'city' : 'country';
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
   const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
@@ -592,10 +622,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         rankedRoutes={rankedResults?.stations.length ? rankedResults : undefined}
         stationPricing={stationPricing} stationExpansion={stationExpansion} onStationPinPress={onStationPinPress}
         hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
-        focusBounds={(zoomFocus && target?.id === zoomCommand?.areaId) ||
+        areaZooming={!!areaZoomId}
+        focusBounds={(target && (target.id === areaZoomId || (zoomFocus && target.id === zoomCommand?.areaId))) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} metroBounds={metroBounds} locationControlWidth={locationControlWidth}
-        active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} /> :
+        active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} onCameraGesture={cancelAreaZoom} /> :
         <View style={styles.initial} accessibilityLiveRegion="polite">
           <LocationSearchShimmer active={mapActive} viewportWidth={width} />
           <ThemedText>{waitingForLocation ? 'Finding your area…' : 'Loading map…'}</ThemedText>

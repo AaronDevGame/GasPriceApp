@@ -40,7 +40,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onSelect, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, areaZooming, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onSelect, onCameraGesture, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -70,7 +70,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     if (labelFrame.current !== null) cancelAnimationFrame(labelFrame.current);
     labelFrame.current = null;
   }, []);
-  const start = useCallback((region: Region) => {
+  const start = useCallback((region: Region, details?: { isGesture?: boolean }) => {
+    if (details?.isGesture) onCameraGesture?.();
     ++sequence.current;
     let viewport: Viewport | undefined;
     if (region.latitudeDelta > 0 && region.longitudeDelta > 0) {
@@ -93,10 +94,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     if (Math.abs(latitude - region.latitude) > 0.00001 || Math.abs(longitude - region.longitude) > 0.00001) {
       map.current?.setCamera({ center: { latitude, longitude }, pitch: 0, heading: 0 });
     }
-  }, [bounds, onMove, size]);
+  }, [bounds, onCameraGesture, onMove, size]);
   const settle = useCallback(async () => {
     if (!map.current || !size.width) return;
     const ticket = ++sequence.current;
+    const focus = focusedZoom.current;
     try {
       const [visible, camera] = await Promise.all([map.current.getMapBoundaries(), map.current.getCamera()]);
       if (ticket !== sequence.current) return;
@@ -113,7 +115,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       const viewport: Viewport = { bounds: [visible.southWest.longitude, visible.southWest.latitude, visible.northEast.longitude, visible.northEast.latitude],
         zoom, ...size };
       setStationViewport(viewport);
-      onIdle(viewport);
+      onIdle(viewport, focus);
       setLiveBounds(null);
     } catch { setFailure(true); }
   }, [bounds, minZoom, size, onIdle, cancelLabelFrame]);
@@ -160,12 +162,16 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     if (!ready || !size.width || active === false || !zoomFocus || focusedZoom.current === zoomFocus) return;
     const frame = requestAnimationFrame(() => {
       const camera = { zoom: zoomFocus.zoom, ...(zoomFocus.center ? { center: coordinate(zoomFocus.center) } : {}) };
-      if (zoomFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
-      else map.current?.setCamera(camera);
       focusedZoom.current = zoomFocus;
+      const currentCenter = stationViewport && boundsCenter(stationViewport.bounds);
+      if (stationViewport?.zoom === zoomFocus.zoom && (!zoomFocus.center ||
+        (currentCenter && Math.abs(currentCenter[0] - zoomFocus.center[0]) < 0.00001 && Math.abs(currentCenter[1] - zoomFocus.center[1]) < 0.00001))) {
+        void settle();
+      } else if (zoomFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
+      else map.current?.setCamera(camera);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, size, zoomFocus, active, reduceMotion]);
+  }, [ready, size, zoomFocus, active, reduceMotion, stationViewport, settle]);
   useEffect(() => {
     if (!routeGeometry.points.length) { focusedRoute.current = undefined; return; }
     if (!ready || !size.width || active === false || focusedRoute.current === routeGeometry) return;
@@ -194,9 +200,10 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const stationView = useMemo(() => liveBounds && size.width && size.height
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
-  const stations = useMemo(() => active !== false && stationView && showMapStations(index, stationView, snapshot.drillDown)
+  const stationLevelView = areaZooming ? snapshot.viewport ?? stationView : stationView;
+  const stations = useMemo(() => active !== false && stationView && stationLevelView && showMapStations(index, stationLevelView, snapshot.drillDown)
     ? stationOverlayCandidates(stationView, stationExpansion)
-    : [], [active, index, stationView, stationExpansion, snapshot.drillDown]);
+    : [], [active, index, stationView, stationLevelView, stationExpansion, snapshot.drillDown]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
     stationOverlayVisibility(stationPinRectangle(project(stationPinPoint(station), stationView),
@@ -208,7 +215,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const area = highlighted ? fuelMapAreas.selected : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
-      tappable onPress={() => onSelect(shape.areaId)} strokeWidth={!hideAreaBoundaries && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      tappable onPress={() => onSelect(shape.areaId, true)} strokeWidth={!hideAreaBoundaries && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={hideAreaBoundaries ? 'transparent' : area.fill + alpha} />;
   }), [shapes, visibleBounds, selected, hideAreaBoundaries, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);

@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Highlight a tapped map area before zooming and reveal the next geographic level when the camera settles.
 - Tap a fuel map price card to fit the selected area and browse the next level, from Nationwide through Cities.
 - Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.

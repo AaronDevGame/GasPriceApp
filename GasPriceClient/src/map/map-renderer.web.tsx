@@ -338,12 +338,14 @@ export default function MapRenderer(props: MapRendererProps) {
     cancelCameraAnimation();
     const origin = instance.getCenter()?.toJSON();
     const startZoom = instance.getZoom();
+    if (origin?.lat === center.lat && origin.lng === center.lng && startZoom === zoom) {
+      google.maps.event.trigger(instance, 'idle');
+      return;
+    }
     if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !origin || startZoom === undefined) {
       instance.moveCamera({ center, zoom });
       return;
     }
-    if (origin.lat === center.lat && origin.lng === center.lng && startZoom === zoom) return;
-
     const start = performance.now();
     const move = (now: number) => {
       const progress = Math.min(1, (now - start) / MAP_CAMERA_DURATION_MS);
@@ -381,8 +383,14 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     if (!key || !host.current) return;
     const element = host.current;
-    element.addEventListener('wheel', cancelCameraAnimation, { passive: true });
-    element.addEventListener('pointerdown', cancelCameraAnimation, true);
+    const interruptCamera = () => {
+      const wasMoving = cameraFrame.current !== null;
+      cancelCameraAnimation();
+      latest.current.onCameraGesture?.();
+      if (wasMoving && map.current) google.maps.event.trigger(map.current, 'idle');
+    };
+    element.addEventListener('wheel', interruptCamera, { passive: true });
+    element.addEventListener('pointerdown', interruptCamera, true);
     let active = true;
     let resize: ResizeObserver | undefined;
     const listeners: google.maps.MapsEventListener[] = [];
@@ -434,9 +442,10 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { active, stationPricing, stationExpansion, snapshot } = latest.current;
+        const { active, areaZooming, stationPricing, stationExpansion, snapshot } = latest.current;
+        const stationLevelView = areaZooming ? snapshot.viewport ?? viewport : viewport;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
-          : active !== false && showMapStations(index, viewport, snapshot.drillDown)
+          : active !== false && showMapStations(index, stationLevelView, snapshot.drillDown)
           ? stationOverlayCandidates(viewport, stationExpansion)
           : [];
         const remaining = new Set(markers.keys());
@@ -485,10 +494,10 @@ export default function MapRenderer(props: MapRendererProps) {
         const viewport = readViewport();
         if (viewport) {
           labels.scheduleDraw();
-          latest.current.onIdle(viewport);
+          latest.current.onIdle(viewport, focusedZoom.current);
         }
       }));
-      listeners.push(instance.addListener('dragstart', cancelCameraAnimation));
+      listeners.push(instance.addListener('dragstart', interruptCamera));
       const updateSize = () => {
         const width = host.current?.clientWidth, height = host.current?.clientHeight;
         if (!width || !height) return;
@@ -505,8 +514,8 @@ export default function MapRenderer(props: MapRendererProps) {
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
     }).catch(() => { if (active) setError(true); });
     return () => {
-      element.removeEventListener('wheel', cancelCameraAnimation);
-      element.removeEventListener('pointerdown', cancelCameraAnimation, true);
+      element.removeEventListener('wheel', interruptCamera);
+      element.removeEventListener('pointerdown', interruptCamera, true);
       cancelCameraAnimation();
       active = false; resize?.disconnect(); listeners.forEach(listener => listener.remove());
       refreshStations.current = null;
@@ -544,9 +553,9 @@ export default function MapRenderer(props: MapRendererProps) {
     if (!ready || !map.current || props.active === false || !focus || !host.current?.clientWidth || focusedZoom.current === focus) return;
     cancelCameraAnimation();
     const center = focus.center ? { lng: focus.center[0], lat: focus.center[1] } : map.current.getCenter()?.toJSON();
+    focusedZoom.current = focus;
     if (center) moveCamera(map.current, center, focus.zoom, !!focus.animate);
     else map.current.setZoom(focus.zoom);
-    focusedZoom.current = focus;
   }, [ready, props.zoomFocus, props.active, cancelCameraAnimation, moveCamera]);
   useEffect(() => {
     if (!ready || error || !map.current || !showsTraffic) return;
@@ -580,7 +589,7 @@ export default function MapRenderer(props: MapRendererProps) {
         map: map.current, clickable: true,
         paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
       });
-      shape.addListener('click', () => latest.current.onSelect(areaId));
+      shape.addListener('click', () => latest.current.onSelect(areaId, true));
       return { shape, areaId, hasOutline: feature.id === areaId };
     });
     return () => {
@@ -604,7 +613,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.stationPricing, props.stationExpansion]);
+  }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected),

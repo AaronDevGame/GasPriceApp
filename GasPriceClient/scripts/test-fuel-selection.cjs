@@ -121,7 +121,7 @@ function harness(options = {}) {
     './controller': { MapController: class {
       snapshot = options.snapshot;
       subscribe() { return () => {}; } setActive() { return false; } setAuthenticated() {} resetPriceRequests() {} async start() {}
-      isActive() { return true; } dispose() {} select() {}
+      isActive() { return true; } dispose() {} select() {} setDrillDown() {}
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
@@ -771,6 +771,7 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   assert.equal(locationButton().props.accessibilityState.selected, true);
   renderer().onSelect(bacoor, true); await mapHarness.settle();
+  await new Promise(resolve => setTimeout(resolve, 200)); await mapHarness.settle();
   assert.equal(renderer().zoomFocus?.animate, true, 'Tapping a price label animates the camera to its area');
   assert.deepEqual([...renderer().zoomFocus.center], [...compile('map/geometry').boundsCenter(index.cities.find(city => city.id === bacoor).bbox)]);
   assert.equal(renderer().selected, bacoor, 'Selecting another city overrides the detected city highlight');
@@ -870,6 +871,7 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
+  await new Promise(resolve => setTimeout(resolve, 200)); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
   const geometry = compile('map/geometry');
   assert.equal(renderer().zoomFocus?.zoom, geometry.fitZoom(imus.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING),

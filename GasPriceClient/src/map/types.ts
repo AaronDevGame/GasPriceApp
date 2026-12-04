@@ -56,6 +56,7 @@ export type MapRendererProps = {
   locationControlWidth: number;
   showsTraffic: boolean;
   hideAreaBoundaries?: boolean;
+  areaZooming?: boolean;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;
@@ -64,6 +65,7 @@ export type MapRendererProps = {
   stationPricing?: StationPricing;
   stationExpansion?: StationExpansion;
   onStationPinPress(station: StationMarker, viewport: Viewport): void;
+  onCameraGesture?(): void;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
-  onMove(viewport?: Viewport): void; onIdle(viewport: Viewport): void; onSelect(id: string, zoomToArea?: boolean): void;
+  onMove(viewport?: Viewport): void; onIdle(viewport: Viewport, focus?: ZoomFocus | null): void; onSelect(id: string, zoomToArea?: boolean): void;
 };
