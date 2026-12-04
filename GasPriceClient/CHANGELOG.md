@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Keep overlapping region cards visible, with the cards behind shown at 22% opacity.
 - Highlight a tapped map area before zooming and reveal the next geographic level when the camera settles.
 - Tap a fuel map price card to fit the selected area and browse the next level, from Nationwide through Cities.
 - Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.

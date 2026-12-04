@@ -1250,11 +1250,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(narrowCard.height, card.height, level);
     assert.equal(narrowCard.width, Math.min(card.width, 184), level);
     if (level === 'region') {
-      const labels = labelsAtWidth(1200).slice(0, 2);
-      const overlapping = placeFuelMapLabels({ labels, viewport: overview.viewport, level, selected: null,
-        projectPoint: () => [600, 280], sizes: new Map(), locationControlWidth: 0,
-        hasZoomControl: false, collisionHidden: new Set() });
-      assert.deepEqual([...overlapping.keys()], [labels[0].id], 'Overlapping region cards stay hidden until there is room');
+      const [first, second, third] = labelsAtWidth(1200);
+      const labels = [first, { ...second, labelPoint: first.labelPoint }, third];
+      const positions = placeFuelMapLabels({ labels, viewport: overview.viewport, level, selected: null,
+        projectPoint: point => point === third.labelPoint ? [950, 280] : [600, 280],
+        sizes: new Map(labels.map(label => [label.id, { width: 160, height: 60 }])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert.deepEqual([...positions.keys()], labels.map(label => label.id), 'All region cards are rendered');
+      assert.equal(positions.get(first.id).opacity, 1, 'The front region card stays fully opaque');
+      assert.equal(positions.get(second.id).opacity, 0.22, 'A background region card is more transparent');
+      assert(positions.get(second.id).y > positions.get(first.id).y, 'A fully covered card gains an exposed tap target');
+      assert.equal(positions.get(third.id).opacity, 1, 'A separate region card stays fully opaque');
     }
   }
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
@@ -1335,7 +1341,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       const [islandId] = hierarchy.areaIdentity(sample, 'island');
       await tapArea('island', islandId, 'Show regions');
       const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
-      assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), new Set(regions.map(area => area.id)));
+      const labels = mapLabels(renderer().snapshot, null);
+      assert.deepEqual(new Set(labels.map(label => label.id)), new Set(regions.map(area => area.id)));
+      const { center, zoom } = renderer().zoomFocus;
+      const [centerX, centerY] = geometry.world(center);
+      const scale = 256 * 2 ** zoom;
+      const positions = placeFuelMapLabels({ labels, viewport: { ...viewport, zoom }, level: 'region', selected: null,
+        projectPoint: point => {
+          const [x, y] = geometry.world(point);
+          return [(x - centerX) * scale + viewport.width / 2, (y - centerY) * scale + viewport.height / 2];
+        }, sizes: new Map(), locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert.deepEqual(new Set(positions.keys()), new Set(regions.map(area => area.id)), `${islandId} shows all region cards after fitting`);
       await resetTo('country', 'Show nationwide');
     }
     await tapArea('country', country.id, 'Show island groups');

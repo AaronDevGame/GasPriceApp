@@ -17,6 +17,11 @@
   padding-block: var(--loading-card-padding-y) !important;
 }
 
+.regionCard:has(button:focus-visible) {
+  opacity: 1 !important;
+  z-index: 100 !important;
+}
+
 .cityPin button {
   width: var(--city-pin-size) !important;
   height: var(--city-pin-size) !important;

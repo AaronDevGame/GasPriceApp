@@ -17,6 +17,8 @@ export const mapLabelShimmer = {
 export const mapLabelPriceGap = 8;
 export const mapLabelCoverage = { fontSize: 10, lineHeight: 14 };
 export const mapLabelFuelColors = { gasoline: '#85E3A4', diesel: '#FFD36A' };
+const overlappingRegionOpacity = 0.22;
+const exposedRegionCardHeight = 14;
 export const edgeMarker = {
   diameter: 60, minDiameter: 48, tailLength: 12, tailHalfWidth: 7, tailOverlap: 3,
   fontSize: 9, nameFontSize: 8, lineHeight: 11, padding: 4, columnWidth: 24, nozzleSize: 11,
@@ -304,6 +306,27 @@ function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, p
   return positions;
 }
 
+function placeRegionLabels(labels: readonly MapLabel[], viewport: LabelSize, projectPoint: (point: Point) => Point | null) {
+  const positions = new Map<string, LabelPosition>();
+  for (const label of labels) {
+    const anchored = labelPosition(label, viewport, projectPoint, []);
+    if (!anchored) continue;
+    const { x, y, width, height } = anchored;
+    const front = [...positions.values()].filter(card => Math.abs(card.x - x) < (card.width + width) / 2 &&
+      Math.abs(card.y - y) < (card.height + height) / 2);
+    const covering = front.find(card => Math.abs(card.x - x) <= (card.width - width) / 2 &&
+      Math.abs(card.y - y) <= (card.height - height) / 2);
+    // Reveal a tap target when another card would completely cover this one.
+    const below = covering && covering.y + (covering.height - height) / 2 + exposedRegionCardHeight;
+    const above = covering && covering.y - (covering.height - height) / 2 - exposedRegionCardHeight;
+    const visibleY = below !== undefined && below + height / 2 <= viewport.height ? below :
+      above !== undefined && above - height / 2 >= 0 ? above : y;
+    positions.set(label.id, { ...anchored, y: visibleY, atEdge: false,
+      opacity: front.length ? overlappingRegionOpacity : 1 });
+  }
+  return positions;
+}
+
 export function placeFuelMapLabels({ labels, viewport, projectPoint, level, compact = false, selected, sizes,
   locationControlWidth, hasZoomControl, collisionHidden }: {
   labels: readonly MapLabel[]; viewport: LabelSize & Pick<Viewport, 'zoom'>; projectPoint: (point: Point) => Point | null;
@@ -325,6 +348,7 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, comp
     // Treat small camera rounding differences as the fitted zoom.
     return level === 'city' && viewport.zoom < fittedZoom - 0.01;
   }).map(label => ({ ...label, ...sizes.get(label.id) }));
+  if (level === 'region') return placeRegionLabels(measured, viewport, projectPoint);
   const controls = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
   if (level === 'city') {
     if (!compact) {
