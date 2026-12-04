@@ -115,6 +115,7 @@ function harness(options = {}) {
     './location-search-shimmer': { LocationSearchShimmer: 'LocationSearchShimmer' },
     './station-price-cards': { StationPriceDetails: 'StationPriceDetails' },
     './nearby-fuel-comparison': { __esModule: true, default: 'NearbyFuelComparison' },
+    './nearby-fuel': { cheapestDriveLimitKm: 10 },
     './driving-route': { routingConfigured: false },
     '@/fuel/location': { requestLocation: async () => { throw new Error('Unexpected location request'); } },
     './controller': { MapController: class {
