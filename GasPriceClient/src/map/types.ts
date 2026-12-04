@@ -1,6 +1,7 @@
 import type { DoePreviousPrice } from '@/fuel/api';
 
 import type { DrivingRoute, RankedRoutes } from './driving-route';
+import type { MapDrillDown } from './hierarchy';
 import type { StationPricing } from './station-prices';
 import type { StationExpansion, StationMarker } from './stations';
 
@@ -45,6 +46,7 @@ export type Viewport = { bounds: Bounds; zoom: number; width: number; height: nu
 export type MapSnapshot = {
   index: GeographicIndex | null; cities: City[]; features: Feature[];
   prices: ReadonlyMap<string, CityPrices>; pendingPriceIds: ReadonlySet<string>; viewport: Viewport | null;
+  drillDown?: MapDrillDown;
   loading: boolean; detail: boolean; error: string | null;
 };
 export type LocationFocus = { center: Point; zoom: number; areaBounds?: Bounds; animate?: boolean };

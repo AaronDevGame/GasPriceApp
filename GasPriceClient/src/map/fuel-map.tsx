@@ -22,7 +22,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
+import { defaultMapCamera, levelNames, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -147,6 +147,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     return request;
   }, [onForegroundRefreshChange]);
   const resetSelection = useCallback(() => {
+    controller.current?.setDrillDown();
     setMapSelection(null);
     setZoomCommand(null);
     openStation(null);
@@ -356,6 +357,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const targetId = target?.id;
   const focusStation = useCallback((station: StationMarker, cityId: string) => {
     if (!snapshot.index || !authenticated || stationPriceSource?.cityId !== cityId) return false;
+    controller.current?.setDrillDown();
     setMapSelection({ id: cityId, targetId });
     setZoomCommand({ location: locationFocus, focus: { center: [station.lng, station.lat], zoom: MAX_ZOOM, animate: true } });
     openStation(station);
@@ -386,6 +388,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const centerOnMetroManila = () => {
     if (!snapshot.index || !viewport || !metroBounds) return;
     leavePositionView();
+    controller.current?.setDrillDown();
     openStation(null);
     setMapSelection({ id: null, targetId });
     setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, viewport, metroBounds) });
@@ -451,12 +454,21 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     openStation(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
-    const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
+    const parentLevel = mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown);
+    const area = viewportAreas(snapshot.index, snapshot.viewport, snapshot.drillDown).find(value => value.id === id);
     if (!area) return;
     if (zoomToArea || !area.id.includes(':')) {
       const { width, height } = snapshot.viewport;
+      const level = nextMapLevel(parentLevel);
+      const zoom = fitZoom(area.bbox, width, height, AREA_FIT_PADDING);
+      if (level) {
+        controller.current?.setDrillDown({ parentId: id, parentLevel, level, zoom,
+          cityFocused: level === 'city' && area.id === area.members[0].id });
+      } else if (snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused) {
+        controller.current?.setDrillDown({ ...snapshot.drillDown, cityFocused: true });
+      }
       setZoomCommand({ location: locationFocus, areaId: id, focus: {
-        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, AREA_FIT_PADDING), animate: true,
+        center: boundsCenter(area.bbox), zoom, animate: true,
       } });
     }
     if (!authenticated) return;
@@ -467,8 +479,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView]);
-  const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
+  }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView]);
+  const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : metroBounds ? 'city' : 'country';
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
   const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
@@ -518,6 +530,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
                 if (!snapshot.index || !snapshot.viewport) return;
                 leavePositionView();
                 openStation(null);
+                controller.current?.setDrillDown();
                 setZoomCommand({ location: locationFocus, focus: {
                   zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
                   ...(item.level === 'country' ? { center: cameraCenter(snapshot.index.bbox) } : {}),

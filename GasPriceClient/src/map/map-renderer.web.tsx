@@ -12,7 +12,7 @@ import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinTitle } from './station-prices';
 import { AREA_FIT_PADDING, cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
-import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
+import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStations, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
@@ -375,7 +375,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const { route, rankedRoutes, active, showsTraffic } = props;
   useEffect(() => { if (active === false) cancelCameraAnimation(); }, [active, cancelCameraAnimation]);
   const index = props.snapshot.index!;
-  const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport) : 'country';
+  const level = props.snapshot.viewport ? mapLevel(index, props.snapshot.viewport, props.snapshot.drillDown) : 'country';
   const areaIds = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
   useEffect(() => { latest.current = props; }, [props]);
   useEffect(() => {
@@ -434,9 +434,9 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { active, stationPricing, stationExpansion } = latest.current;
+        const { active, stationPricing, stationExpansion, snapshot } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
-          : active !== false && mapLevel(index, viewport) === 'city'
+          : active !== false && showMapStations(index, viewport, snapshot.drillDown)
           ? stationOverlayCandidates(viewport, stationExpansion)
           : [];
         const remaining = new Set(markers.keys());

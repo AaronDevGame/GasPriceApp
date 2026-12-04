@@ -1271,6 +1271,64 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const tuba = index.cities.find(city => city.name === 'Tuba' && city.groupName === 'Benguet');
   const cebu = index.cities.find(city => city.groupName === 'Cebu' && city.name === 'City of Naga');
   const davao = index.cities.find(city => city.name === 'City of Davao');
+  for (const width of [390, 1200]) {
+    const drill = harness();
+    const locationChanges = [];
+    const ui = lifecycle(drill, { onLocationChange: (location, cityId) => locationChanges.push([location, cityId]) });
+    await ui.settle();
+    const renderer = () => ui.camera().props;
+    const viewport = { ...overview.viewport, width };
+    const resetTo = async (level, button) => {
+      pressMapButton(ui, button);
+      await ui.settle();
+      renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, level) });
+      await ui.settle();
+      assert.equal(renderer().snapshot.drillDown, undefined);
+    };
+    const tapArea = async (level, areaId, nextButton) => {
+      const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
+      assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
+      renderer().onSelect(areaId, true);
+      await ui.settle();
+      const { zoom, center, animate } = renderer().zoomFocus;
+      assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
+      assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+      assert.equal(animate, true);
+      // Keep neighboring areas in view to check the hierarchy filter independently of the camera crop.
+      renderer().onIdle({ ...viewport, zoom });
+      await ui.settle();
+      assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
+    };
+    renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'country') });
+    await ui.settle();
+    for (const sample of [cebu, davao, imus]) {
+      await tapArea('country', country.id, 'Show island groups');
+      assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
+      const [islandId] = hierarchy.areaIdentity(sample, 'island');
+      await tapArea('island', islandId, 'Show regions');
+      const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
+      assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), new Set(regions.map(area => area.id)));
+      await resetTo('country', 'Show nationwide');
+    }
+    await tapArea('country', country.id, 'Show island groups');
+    await tapArea('island', 'island:Luzon', 'Show regions');
+    await tapArea('region', hierarchy.areaIdentity(imus, 'region')[0], 'Show provinces');
+    assert(!mapLabels(renderer().snapshot, null).some(label => label.id === manila.id));
+    const [provinceId] = hierarchy.areaIdentity(imus, 'province');
+    await tapArea('province', provinceId, 'Show cities');
+    const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
+    assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
+    const cityView = renderer().snapshot;
+    assert(!hierarchy.showMapStations(index, cityView.viewport, cityView.drillDown), 'City cards are visible at the province fit');
+    await tapArea('city', imus.id, 'Show cities');
+    assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
+    assert.equal(locationChanges.at(-1)[1], imus.id);
+    await resetTo('province', 'Show provinces');
+    await tapArea('province', baguio.id, 'Show cities');
+    assert.equal(locationChanges.at(-1)[1], baguio.id, 'Independent cities open directly from Provinces');
+    ui.dispose();
+  }
+  console.log('PASS fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
   for (const [level, offset] of [['island', 1], ['region', 2.5], ['province', 4]]) {
     nc.idle({ ...overview.viewport, zoom: overview.viewport.zoom + offset }, true);
     const displayed = nc.snapshot.features;

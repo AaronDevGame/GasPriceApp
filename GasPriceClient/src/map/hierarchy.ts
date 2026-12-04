@@ -2,6 +2,7 @@ import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midp
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
+export type MapDrillDown = { parentId: string; parentLevel: MapLevel; level: MapLevel; zoom: number; cityFocused?: boolean };
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
 export const levelNames: Record<MapLevel, string> = {
   country: 'Nationwide', island: 'Island groups', region: 'Regions', province: 'Provinces / independent cities', city: 'Cities / municipalities',
@@ -10,6 +11,8 @@ export const mapLevelButtons: { level: MapLevel; label: string }[] = [
   { level: 'country', label: 'Nationwide' }, { level: 'island', label: 'Island groups' },
   { level: 'region', label: 'Regions' }, { level: 'province', label: 'Provinces' }, { level: 'city', label: 'Cities' },
 ];
+export const nextMapLevel = (level: MapLevel) =>
+  mapLevelButtons[mapLevelButtons.findIndex(item => item.level === level) + 1]?.level;
 const CITY_LEVEL_OFFSET = 5;
 const overviewZoom = (index: GeographicIndex, width: number, height: number) => fitZoom(index.bbox, width, height, 35);
 // Aim inside each existing zoom band so button navigation and manual zoom agree.
@@ -35,9 +38,19 @@ export function defaultMapCamera(index: GeographicIndex, size: Pick<Viewport, 'w
   };
 }
 // Relative to the national fit so the hierarchy also works on narrow phone screens.
-export function mapLevel(index: GeographicIndex, viewport: Viewport): MapLevel {
-  const delta = viewport.zoom - overviewZoom(index, viewport.width, viewport.height);
+export function mapLevel(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown): MapLevel {
+  const overview = overviewZoom(index, viewport.width, viewport.height);
+  // Use the fitted zoom as the center of the requested level's band. Areas at the
+  // same administrative level can have very different sizes.
+  const delta = drillDown
+    ? viewport.zoom - drillDown.zoom + zoomForLevel(index, viewport, drillDown.level) - overview
+    : viewport.zoom - overview;
   return delta < 0.75 ? 'country' : delta < 2 ? 'island' : delta < 3.5 ? 'region' : delta < CITY_LEVEL_OFFSET ? 'province' : 'city';
+}
+export function showMapStations(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
+  // Let users pick a city at the fitted province zoom before station cards take over.
+  const choosingCity = drillDown?.level === 'city' && !drillDown.cityFocused && viewport.zoom < drillDown.zoom + 0.5;
+  return !choosingCity && mapLevel(index, viewport, drillDown) === 'city';
 }
 export function areaIdentity(city: City, level: MapLevel): [string, string] {
   if (level === 'country') return ['country:PH', 'Philippines'];
@@ -71,21 +84,27 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
   }
   return [...areas.values()];
 }
-export function visibleAreas(index: GeographicIndex, viewport: Viewport) {
-  return mapAreas(index, mapLevel(index, viewport)).filter(area => intersects(area.bbox, viewport.bounds));
+export function viewportAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
+  const level = mapLevel(index, viewport, drillDown);
+  if (!drillDown || mapLevelButtons.findIndex(item => item.level === level) <=
+    mapLevelButtons.findIndex(item => item.level === drillDown.parentLevel)) return mapAreas(index, level);
+  return mapAreas(index, level).filter(area => areaIdentity(area.members[0], drillDown.parentLevel)[0] === drillDown.parentId);
+}
+export function visibleAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
+  return viewportAreas(index, viewport, drillDown).filter(area => intersects(area.bbox, viewport.bounds));
 }
 export const fuelCardEdgeIndicatorsEnabled = false;
 export const maxOffscreenCardDistance = 96;
 // Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
 const caviteCityLabelPoint: Point = [120.898, 14.481];
 export const fuelCardPointOverride = (area: MapArea) => area.id === '0402105000' ? caviteCityLabelPoint : undefined;
-export function fuelCardAreas(index: GeographicIndex, viewport: Viewport) {
+export function fuelCardAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   // Keep partially visible cards, plus extra candidates when edge indicators are enabled.
   // The vertical allowance also covers wrapped text in short map layouts.
   const edgeAllowance = fuelCardEdgeIndicatorsEnabled ? maxOffscreenCardDistance : 0;
   const horizontal = viewport.width / 2 + edgeAllowance;
   const vertical = Math.max(96, viewport.height / 2) + edgeAllowance;
-  return mapAreas(index, mapLevel(index, viewport)).filter(area => {
+  return viewportAreas(index, viewport, drillDown).filter(area => {
     if (intersects(area.bbox, viewport.bounds)) return true;
     const [x, y] = project(fuelCardPointOverride(area) ?? area.labelPoint, viewport);
     return x >= -horizontal && x <= viewport.width + horizontal &&

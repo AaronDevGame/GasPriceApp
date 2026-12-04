@@ -229,8 +229,8 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null, cardVi
   const viewport = snapshot.viewport;
   if (!viewport) return [];
   if (!snapshot.index) return [];
-  const level = mapLevel(snapshot.index, viewport);
-  const areas = fuelCardAreas(snapshot.index, viewport);
+  const level = mapLevel(snapshot.index, viewport, snapshot.drillDown);
+  const areas = fuelCardAreas(snapshot.index, viewport, snapshot.drillDown);
   const sorted = areas.map(area => {
     const price = areaPrices(area, snapshot);
     const pending = !price.gasoline && !price.diesel && area.members.some(city => snapshot.pendingPriceIds.has(city.id));

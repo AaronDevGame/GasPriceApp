@@ -14,7 +14,7 @@ import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-prices';
 import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
-import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
+import { areaIdentity, defaultMapCamera, mapLevel, showMapStations } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
@@ -182,7 +182,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const timeout = setTimeout(() => setFailure(true), 25000);
     return () => clearTimeout(timeout);
   }, [ready]);
-  const level = snapshot.viewport ? mapLevel(index, snapshot.viewport) : 'country';
+  const level = snapshot.viewport ? mapLevel(index, snapshot.viewport, snapshot.drillDown) : 'country';
   const ids = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
   const shapes = useMemo(() => snapshot.features.flatMap(feature => {
     const areaId = ids.get(feature.id) ?? feature.id;
@@ -194,9 +194,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const stationView = useMemo(() => liveBounds && size.width && size.height
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
-  const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
+  const stations = useMemo(() => active !== false && stationView && showMapStations(index, stationView, snapshot.drillDown)
     ? stationOverlayCandidates(stationView, stationExpansion)
-    : [], [active, index, stationView, stationExpansion]);
+    : [], [active, index, stationView, stationExpansion, snapshot.drillDown]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
     stationOverlayVisibility(stationPinRectangle(project(stationPinPoint(station), stationView),

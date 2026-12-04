@@ -1,7 +1,7 @@
 import { MapDataCache, MapRequestFailure, mapCache, priceRequestInterval } from './cache';
 import { areaBoundaries } from './area-boundaries';
 import { intersects, MAX_DETAIL_CITIES } from './geometry';
-import { fuelCardAreas, mapLevel, visibleAreas } from './hierarchy';
+import { fuelCardAreas, mapLevel, visibleAreas, type MapDrillDown } from './hierarchy';
 import type { CityPrices, MapSnapshot, Viewport } from './types';
 
 const movingViewportInterval = 100;
@@ -28,6 +28,7 @@ export class MapController {
   private disposed = false;
   private authenticated = false;
   private selected: string | null = null;
+  private drillDown?: MapDrillDown;
   private unsubscribe: () => void;
   constructor(private cache: MapDataCache = mapCache) {
     this.unsubscribe = cache.subscribe(() => {
@@ -119,7 +120,7 @@ export class MapController {
     }
     this.lastMotionPriceViewport = viewport;
     this.motionPricesAt = Date.now() + priceRequestInterval;
-    const members = visibleAreas(index, viewport).flatMap(area => area.members);
+    const members = visibleAreas(index, viewport, this.drillDown).flatMap(area => area.members);
     // Stop showing skeletons for cities in backoff. The settled load handles the error message.
     this.motionPriceFlight = this.cache.loadPrices(members).catch(() => {
       if (this.isActive()) this.publish();
@@ -138,12 +139,17 @@ export class MapController {
     this.timer = setTimeout(() => { this.timer = undefined; void this.load(generation); }, immediate ? 0 : 750);
   };
   retry = () => { if (this.snapshot.viewport) this.idle(this.snapshot.viewport, true); else void this.start(); };
+  setDrillDown(drillDown?: MapDrillDown) {
+    if (this.drillDown === drillDown) return;
+    this.drillDown = drillDown;
+    if (this.snapshot.viewport) this.idle(this.snapshot.viewport);
+  }
   select = (id: string | null) => {
     if (this.selected === id) return;
     this.selected = id;
     const { index, viewport } = this.snapshot;
     // Both polygon and card taps can highlight an already drawn area immediately.
-    if (index && viewport && areaBoundaries(mapLevel(index, viewport), index.version)) return;
+    if (index && viewport && areaBoundaries(mapLevel(index, viewport, this.drillDown), index.version)) return;
     this.publish();
     if (this.snapshot.viewport && !this.snapshot.detail) this.idle(this.snapshot.viewport, true);
   };
@@ -156,16 +162,15 @@ export class MapController {
       await this.cache.loadIndex();
       if (generation !== this.generation || this.disposed || !this.active) return;
       const viewport = this.snapshot.viewport;
-      const candidates = this.cache.cities(viewport);
-      const level = mapLevel(this.cache.index!, viewport);
-      const detail = level === 'city' && candidates.length <= MAX_DETAIL_CITIES;
-      const areas = visibleAreas(this.cache.index!, viewport);
+      const level = mapLevel(this.cache.index!, viewport, this.drillDown);
+      const areas = visibleAreas(this.cache.index!, viewport, this.drillDown);
       const members = areas.flatMap(area => area.members);
+      const detail = level === 'city' && members.length <= MAX_DETAIL_CITIES;
       const selected = areas.find(area => area.id === this.selected);
       const outlines = areaBoundaries(level, this.cache.index!.version);
       // A boundary failure must not prevent the independent batch price read (and vice versa).
       const results = await Promise.allSettled([
-        outlines ? Promise.resolve() : this.cache.loadBoundaries(detail ? candidates : selected?.members ?? []),
+        outlines ? Promise.resolve() : this.cache.loadBoundaries(detail ? members : selected?.members ?? []),
         this.authenticated ? this.cache.loadPrices(members, refresh || this.refreshPrices) : Promise.resolve(),
       ]);
       if (generation !== this.generation || this.disposed || !this.active) return;
@@ -192,10 +197,10 @@ export class MapController {
     clearTimeout(this.expiryTimer);
     if (!this.active || this.disposed || this.moving || this.timer !== undefined || this.snapshot.loading) return;
     const { index, viewport } = this.snapshot;
-    const members = index && viewport ? visibleAreas(index, viewport).flatMap(area => area.members) : [];
+    const members = index && viewport ? visibleAreas(index, viewport, this.drillDown).flatMap(area => area.members) : [];
     const due = this.retryAt || (this.authenticated && viewport ? this.cache.nextPriceRefreshAt(members) : Infinity);
     // Hide expired prices on time, even if backoff defers the next network attempt.
-    const cardMembers = index && viewport ? fuelCardAreas(index, viewport).flatMap(area => area.members) : [];
+    const cardMembers = index && viewport ? fuelCardAreas(index, viewport, this.drillDown).flatMap(area => area.members) : [];
     const deadline = Math.min(due, this.authenticated ? this.cache.nextPriceExpiry(cardMembers) : Infinity);
     if (!Number.isFinite(deadline)) return;
     this.expiryTimer = setTimeout(() => {
@@ -221,17 +226,18 @@ export class MapController {
   };
   private publish(viewport = this.snapshot.viewport) {
     if (this.disposed) return;
-    const candidates = viewport ? this.cache.cities(viewport) : [];
     const cities = viewport ? this.cache.cities(viewport, true) : [];
-    const level = viewport && this.cache.index ? mapLevel(this.cache.index, viewport) : 'country';
-    const detail = level === 'city' && candidates.length <= MAX_DETAIL_CITIES;
-    const cardAreas = viewport && this.cache.index ? fuelCardAreas(this.cache.index, viewport) : [];
+    const level = viewport && this.cache.index ? mapLevel(this.cache.index, viewport, this.drillDown) : 'country';
+    const cardAreas = viewport && this.cache.index ? fuelCardAreas(this.cache.index, viewport, this.drillDown) : [];
     const areas = viewport ? cardAreas.filter(area => intersects(area.bbox, viewport.bounds)) : [];
+    const detail = level === 'city' && areas.length <= MAX_DETAIL_CITIES;
     const selected = areas.find(area => area.id === this.selected);
     const outlines = this.cache.index && areaBoundaries(level, this.cache.index.version);
+    const cityAreaIds = detail ? new Set(areas.map(area => area.id)) : undefined;
     const features = outlines
       ? areas.flatMap(area => outlines.get(area.id) ?? [])
-      : (detail ? cities : selected?.members ?? []).flatMap(city => this.cache.feature(city.id) ?? []);
+      : (cityAreaIds ? cities.filter(city => cityAreaIds.has(city.id)) : selected?.members ?? [])
+        .flatMap(city => this.cache.feature(city.id) ?? []);
     const previous = this.snapshot.features;
     const prices = new Map<string, CityPrices>();
     const pendingPriceIds = new Set<string>();
@@ -246,7 +252,7 @@ export class MapController {
         }
       }
     }
-    this.update({ index: this.cache.index, viewport, cities, detail,
+    this.update({ index: this.cache.index, viewport, cities, detail, drillDown: this.drillDown,
       features: previous.length === features.length && previous.every((f, i) => f === features[i]) ? previous : features,
       prices, pendingPriceIds });
   }
