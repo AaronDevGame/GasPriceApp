@@ -1585,11 +1585,15 @@ console.log('PASS station markers cross city boundaries, stay spaced, and follow
 
 (async () => {
   const [lng, lat] = imus.labelPoint;
-  const picked = [...new Map(imusIndividuals.map(station => [station.name, station])).values()].slice(0, 5);
-  assert.equal(picked.length, 5);
-  const prices = [57, 55, 55, 59];
-  const distances = [1000, 3000, 2000, 500, 300];
+  const picked = ['9351623', '1257771830', '552521436', '369261929', '13552333', '366980871'].map(id => {
+    const station = imusIndividuals.find(station => station.id === `traffic_a/${id}`);
+    assert(station, `Expected mapped Imus station ${id}`);
+    return station;
+  });
+  const prices = { Shell: 56, Total: 55, Gasso: 55, Caltex: 40 };
+  const distances = [1000, 2600, 3000, 900, 6000, 800];
   const requestedRoutes = [];
+  let routingDetour = false;
   let pendingMatrix;
   let matrixSignal;
   const cheapest = harness({ globals: {
@@ -1607,20 +1611,22 @@ console.log('PASS station markers cross city boundaries, stay spaced, and follow
         })] }) };
       }
       assert.equal(endpoint.pathname, '/v1/routing');
+      assert.equal(endpoint.searchParams.get('type'), 'short');
       const [, target] = endpoint.searchParams.get('waypoints').split('|');
       const [y, x] = target.split(',').map(Number);
       requestedRoutes.push(target);
-      if (target === `${picked[1].lat},${picked[1].lng}`) return { ok: false };
+      const stationIndex = picked.findIndex(station => station.lng === x && station.lat === y);
+      if (stationIndex === 2) return { ok: false };
       return { ok: true, json: async () => ({ features: [{
         geometry: { type: 'MultiLineString', coordinates: [[[lng, lat], [x, y]]] },
-        properties: { distance: 2100, time: 100 },
+        properties: { distance: routingDetour && stationIndex === 0 ? 6000 : distances[stationIndex], time: 100 },
       }] }) };
     },
   } });
   await cheapest.load('cache').mapCache.loadIndex();
   const cheapestUI = lifecycle(cheapest, { userCoordinates: { latitude: lat, longitude: lng }, locationPermission: 'prompt',
-    stationPriceSource: { cityId: imus.id, label: 'City estimate', prices: prices.map((price, index) => ({
-      oilCompany: picked[index].name, fuelGrade: 'RON 91', minPricePerLiter: price, maxPricePerLiter: price + 2,
+    stationPriceSource: { cityId: imus.id, label: 'City estimate', prices: Object.entries(prices).map(([oilCompany, price]) => ({
+      oilCompany, fuelGrade: 'RON 91', minPricePerLiter: price, maxPricePerLiter: price + 2,
     })) },
   });
   const searchButton = () => cheapestUI.nodes().find(node => node.type === 'Pressable' &&
@@ -1632,14 +1638,20 @@ console.log('PASS station markers cross city boundaries, stay spaced, and follow
   await searchButton().props.onPress();
   await cheapestUI.settle();
   const ranked = cheapestUI.camera().props.rankedRoutes;
-  assert.deepEqual(Array.from(ranked.stations, row => row.station.id), [picked[2].id, picked[1].id, picked[0].id],
-    'Rank by low price, use distance for ties, and exclude unpriced stations');
+  assert.deepEqual(Array.from(ranked.stations, row => row.station.id), [picked[3].id, picked[2].id, picked[0].id],
+    'Rank by low price, use distance for ties, and exclude the farther Shell, 6 km Caltex, and unpriced station');
   assert.equal(requestedRoutes.length, 3, 'Fetch directions only for the three winners');
   assert.equal(ranked.stations[1].route, undefined, 'Keep a ranked station when its route fails');
   const { mapRouteGeometry, routeRanks } = cheapest.load('driving-route');
   const geometry = mapRouteGeometry(undefined, ranked);
   assert.deepEqual(Array.from(geometry.segments, segment => segment.color), [routeRanks[0].color, routeRanks[2].color]);
   assert.equal(geometry.points.length, 8, 'Fit all destinations, including the one without a route');
+
+  routingDetour = true;
+  await searchButton().props.onPress();
+  await cheapestUI.settle();
+  assert.deepEqual(Array.from(cheapestUI.camera().props.rankedRoutes.stations, row => row.station.id), [picked[3].id, picked[2].id],
+    'Exclude a branch when its drawn route exceeds the limit despite a shorter route matrix distance');
 
   pendingMatrix = deferred();
   const retry = searchButton().props.onPress();
@@ -1652,7 +1664,7 @@ console.log('PASS station markers cross city boundaries, stay spaced, and follow
   assert.equal(searchButton(), undefined);
   assert.equal(cheapestUI.camera().props.rankedRoutes, undefined);
   cheapestUI.dispose();
-  console.log('PASS cheapest nearby ranks priced stations, supplies colored routes, and clears on permission loss');
+  console.log('PASS cheapest nearby ranks distinct brands within 3 km, supplies colored routes, and clears on permission loss');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 // App config uses native keys only in the native plugin, never in public extra metadata.

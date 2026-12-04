@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Find the three cheapest nearby Gasoline 91 stations within a 10 km drive after allowing location access. See ranked routes on the fuel map.
+- Find up to three nearby companies with the lowest Gasoline 91 prices after allowing location access. See ranked routes to each company's closest priced branch within a 3 km drive.
 - Compare fuel prices by a 5, 10, or 20 km drive from your location or the map center, with city and brand price ranges and estimated drive times.
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 

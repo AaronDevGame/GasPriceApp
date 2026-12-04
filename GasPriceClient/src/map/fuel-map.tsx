@@ -518,7 +518,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         {cheapestSearch?.loading && <ThemedText type="small" style={web && styles.webMutedText}>Checking prices and driving routes…</ThemedText>}
         {!!cheapestSearch?.message && <ThemedText type="small" style={web && styles.webText}>{cheapestSearch.message}</ThemedText>}
         {rankedResults && <ThemedText type="small" style={web && styles.webMutedText}>
-          {rankedResults.stations.length === 0 ? 'No nearby Gasoline 91 prices found.' :
+          {rankedResults.stations.length === 0 ? `No priced stations within a ${cheapestDriveLimitKm} km drive.` :
             `${rankedResults.stations.length} ${rankedResults.stations.length === 1 ? 'station' : 'stations'} found`}
         </ThemedText>}
       </View>
@@ -596,6 +596,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     </View>
     {rankedResults && (rankedResults.stations.length > 0 || rankedResults.incomplete) && <View style={styles.rankedPanel}>
       <ThemedText type="smallBold">Gasoline 91 · Within {cheapestDriveLimitKm} km by car</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">Closest branch per company · City and brand prices</ThemedText>
       {rankedResults.stations.map(({ station, source, price, distanceMeters, route }, index) => {
         const { label, color } = routeRanks[index];
         return <Pressable key={station.id} accessibilityRole="button" style={styles.rankedRow}

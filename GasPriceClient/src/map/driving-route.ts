@@ -47,13 +47,15 @@ function isPoint(value: unknown): value is Point {
     Number.isFinite(value[1]) && Math.abs(value[1]) <= 90;
 }
 
-export async function fetchDrivingRoute(origin: Point, destination: Point, signal: AbortSignal): Promise<DrivingRoute> {
+export async function fetchDrivingRoute(origin: Point, destination: Point, signal: AbortSignal,
+  preference?: 'short'): Promise<DrivingRoute> {
   const key = process.env.EXPO_PUBLIC_GEOAPIFY_ROUTING_API_KEY?.trim();
   if (!key) throw new Error('Routing is not configured');
   const query = new URLSearchParams({
     waypoints: [origin, destination].map(([lng, lat]) => `${lat},${lng}`).join('|'),
     mode: 'drive', units: 'metric', format: 'geojson', apiKey: key,
   });
+  if (preference) query.set('type', preference);
   const response = await fetch(`https://api.geoapify.com/v1/routing?${query}`, { signal });
   if (!response.ok) throw new Error('Routing service unavailable');
   const data: RouteResponse | null = await response.json();
