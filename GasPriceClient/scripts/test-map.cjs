@@ -60,7 +60,7 @@ function harness(overrides = {}) {
   return { cache, calls, feed, Controller, load, flush, advance, timers, now: () => now };
 }
 // Exercise the actual map component lifecycle with its real cache/controller and fake camera/React.
-function lifecycle(h, initial = {}, requestLocation = async () => null) {
+function lifecycle(h, initial = {}, requestLocation = async () => null, localStorage) {
   const props = { active: true, ...initial }, cells = [], effects = [], visibility = new Set(), controllers = [];
   let cursor = 0, dirty = true, tree, focused = true, visible = true, handle, playerId = 1;
   const equal = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
@@ -79,7 +79,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     const code = ts.transpileModule(fs.readFileSync(path.join(root, 'src', file), 'utf8'), { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
     } }).outputText;
-    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise, AbortController, setTimeout, clearTimeout }); return exports;
+    vm.runInNewContext(code, { exports, require: requireModule, Date, Map, Set, Promise, AbortController, setTimeout, clearTimeout, localStorage }); return exports;
   }
   function requireModule(spec) {
     if (spec === 'react') return react;
@@ -281,6 +281,73 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
   assert.equal(camera().showsTraffic, false, 'My city disables traffic');
   trafficUI.dispose();
   console.log('PASS traffic follows My location, street zoom, geographic navigation and map focus');
+
+  const browserValues = new Map();
+  const browserStorage = {
+    getItem: key => browserValues.get(key) ?? null,
+    setItem: (key, value) => browserValues.set(key, value),
+    removeItem: key => browserValues.delete(key),
+  };
+  const position = { latitude: trafficLat, longitude: trafficLng };
+  const grantedLocation = { locationPermission: 'granted', userCoordinates: position };
+  const browserMap = props => lifecycle(harness(), props, undefined, browserStorage);
+  const pressMapButton = (ui, label) => ui.nodes().find(node => node.props.accessibilityLabel === label).props.onPress();
+  const firstVisit = browserMap(grantedLocation);
+  await firstVisit.settle();
+  assert.equal(firstVisit.camera().props.locationFocus.zoom, 12, 'A first visit starts at city scale');
+  pressMapButton(firstVisit, 'My location');
+  await firstVisit.settle();
+  firstVisit.camera().props.stationPricing.open({ id: 'station', count: 2 });
+  await firstVisit.settle();
+  assert.deepEqual([...browserValues.values()], ['1'], 'Only the view preference is stored');
+  firstVisit.dispose();
+
+  const reopened = browserMap({ initialLocationPending: true });
+  await reopened.settle();
+  assert.equal(reopened.camera(), undefined, 'Wait for the browser to supply a position');
+  const movedPosition = { ...position, longitude: trafficLng + 0.001 };
+  reopened.change({ ...grantedLocation, userCoordinates: movedPosition, initialLocationPending: false });
+  await reopened.settle();
+  assert.equal(reopened.camera().props.locationFocus.zoom, 16, 'Reopening restores street scale');
+  assert.deepEqual([...reopened.camera().props.locationFocus.center], [movedPosition.longitude, movedPosition.latitude]);
+  reopened.camera().props.onIdle(streetView);
+  await reopened.settle();
+  assert.equal(reopened.camera().props.showsTraffic, true, 'Restoring My location also restores street traffic');
+  reopened.change(grantedLocation);
+  await reopened.settle();
+  assert.equal(reopened.camera().props.locationFocus.zoom, 16, 'A refreshed fix keeps street scale');
+  assert.deepEqual([...reopened.camera().props.locationFocus.center], [position.longitude, position.latitude]);
+  reopened.dispose();
+
+  const denied = browserMap({ locationPermission: 'blocked' });
+  await denied.settle();
+  assert.equal(denied.camera().props.locationFocus, null, 'Blocked access falls back without showing a position');
+  assert.equal(denied.camera().props.userPoint, undefined);
+  denied.change({ locationPermission: 'prompt', onRequestLocation: onLocated => {
+    onLocated();
+    denied.change(grantedLocation);
+  } });
+  await denied.settle();
+  pressMapButton(denied, 'Allow location');
+  await denied.settle();
+  assert.equal(denied.camera().props.locationFocus.zoom, 16, 'Granting access again restores My location');
+  denied.camera().props.onIdle(streetView);
+  await denied.settle();
+  pressMapButton(denied, 'Show cities');
+  await denied.settle();
+  assert(denied.camera().props.zoomFocus, 'Choosing a geographic level still moves the camera');
+  assert.equal(browserValues.size, 0, 'Choosing a geographic level clears the saved preference');
+  pressMapButton(denied, 'My location');
+  await denied.settle();
+  pressMapButton(denied, 'My city');
+  await denied.settle();
+  denied.dispose();
+
+  const afterCity = browserMap(grantedLocation);
+  await afterCity.settle();
+  assert.equal(afterCity.camera().props.locationFocus.zoom, 12, 'Reopening after My city retains the city scale');
+  afterCity.dispose();
+  console.log('PASS browser reopening and updated fixes restore My location until geographic navigation');
 
   const routeRequests = [];
   const routeHarness = harness({ globals: {
@@ -677,6 +744,24 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     'Show the native edge indicator pointing up toward the offscreen Imus anchor');
   const imusPrices = imusSnapshot.prices.get(imus.id);
   const [compact] = placeLabels(imusSnapshot, null);
+  const neighboringCard = { ...compact, id: 'neighbor', labelPoint: [121, 14.43] };
+  for (const [width, height, compactLayout] of [[360, 520, true], [1200, 700, false]]) {
+    const fittedZoom = geometry.fitZoom(imus.bbox, width, height, geometry.AREA_FIT_PADDING);
+    const positionsAt = (zoom, selected = imus.id) => {
+      const viewport = { ...clipped, width, height, zoom };
+      return placeFuelMapLabels({ labels: [compact, neighboringCard], viewport, selected, compact: compactLayout,
+        level: h.load('hierarchy').mapLevel(index, viewport), sizes: new Map([[imus.id, compact], [neighboringCard.id, neighboringCard]]),
+        projectPoint: ([lng]) => [lng === 121 ? width * 0.75 : width * 0.25, height / 2],
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+    };
+    assert.equal(positionsAt(fittedZoom).has(imus.id), false, 'Hide the selected card at the fitted zoom');
+    assert.equal(positionsAt(fittedZoom + 0.25).has(imus.id), false, 'Keep the selected card hidden when zooming in');
+    assert(positionsAt(fittedZoom - 0.25).has(imus.id), 'Restore the selected card when zooming out within Cities');
+    assert.equal(positionsAt(h.load('hierarchy').zoomForLevel(index, { width, height }, 'province')).has(imus.id), false,
+      'Hide the selected city card at the Provinces level');
+    assert(positionsAt(fittedZoom).has(neighboringCard.id), 'Keep neighboring cards visible at the fitted zoom');
+    assert(positionsAt(fittedZoom, null).has(imus.id), 'Show the same card when the city is unselected');
+  }
   const displayRows = label => Array.from(label.priceRows, ({ fuel, text }) => [fuel, text]);
   assert.deepEqual(displayRows(compact), [
     ['gasoline', `₱${imusPrices.gasoline.minPrice.toFixed(2)}`],

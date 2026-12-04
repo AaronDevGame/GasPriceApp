@@ -23,7 +23,7 @@ import { StationPriceDetails, type StationDirectionsState } from './station-pric
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
-import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
@@ -36,6 +36,24 @@ const showMapCredits = false;
 const sparkle: number = require('@/assets/images/branding/ai-sparkle.svg');
 const trafficStreetZoom = 14;
 type TrafficMode = 'off' | 'waiting-for-street-zoom' | 'on';
+const positionViewKey = 'gaspriceapp.map-my-location';
+
+function initialTrafficMode(): TrafficMode {
+  if (Platform.OS === 'web') {
+    try {
+      if (localStorage.getItem(positionViewKey) === '1') return 'waiting-for-street-zoom';
+    } catch { /* The map can still use the location for this visit. */ }
+  }
+  return 'off';
+}
+
+function rememberPositionView(enabled: boolean) {
+  if (Platform.OS !== 'web') return;
+  try {
+    if (enabled) localStorage.setItem(positionViewKey, '1');
+    else localStorage.removeItem(positionViewKey);
+  } catch { /* The map can still use the location for this visit. */ }
+}
 type CheapestSearch = { scope: string; loading?: boolean; message?: string; result?: Awaited<ReturnType<typeof findCheapestNearby>> };
 const locationIconColors = { selected: colors.accent, idle: colors.muted };
 export type FuelMapHandle = {
@@ -53,7 +71,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   onMapLayout?(event: LayoutChangeEvent): void;
   onNearbyStationFocus?(): void;
   onReturnToLocation?(): void;
-  onRequestLocation?(): void;
+  onRequestLocation?(onLocated: () => void): void;
   locationPermission?: LocationPermission;
   locationNote?: string;
   locationBusy?: boolean;
@@ -76,14 +94,14 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const updateActivity = useRef<((visible: boolean) => void) | null>(null);
   const [showCredits, setShowCredits] = useState(false);
   const [showStationCredit, setShowStationCredit] = useState(true);
-  const [trafficMode, setTrafficMode] = useState<TrafficMode>('off');
+  const [trafficMode, setTrafficMode] = useState<TrafficMode>(initialTrafficMode);
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
   const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
   const [zoomCommand, setZoomCommand] = useState<{
     focus: ZoomFocus; location: LocationFocus | null; areaId?: string; expansion?: StationExpansion;
   } | null>(null);
-  const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position' } | null>(null);
+  const [locationRequest, setLocationRequest] = useState<{ point: Point; mode: 'city' | 'position'; animate: boolean } | null>(null);
   const [locationHelp, setLocationHelp] = useState<'request' | 'blocked' | null>(null);
   const [stationDetails, setStationDetails] = useState<StationMarker | null>(null);
   const [nearbyStationPrice, setNearbyStationPrice] = useState<{ source: StationPriceSource; playerId: string }>();
@@ -128,12 +146,19 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     refreshRequest.current = request;
     return request;
   }, [onForegroundRefreshChange]);
-  const clearSelection = useCallback(() => {
-    setTrafficMode('off');
+  const resetSelection = useCallback(() => {
     setMapSelection(null);
     setZoomCommand(null);
     openStation(null);
   }, [openStation]);
+  const leavePositionView = useCallback(() => {
+    setTrafficMode('off');
+    rememberPositionView(false);
+  }, []);
+  const clearSelection = useCallback(() => {
+    leavePositionView();
+    resetSelection();
+  }, [leavePositionView, resetSelection]);
   useEffect(() => {
     mapCache.setSession(authenticated ? String(session?.playerId ?? 'authenticated') : null);
     controller.current?.resetPriceRequests();
@@ -286,6 +311,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     }
   };
   const route: DrivingRoute | undefined = blocked ? undefined : directions?.route;
+  // A browser reload or foreground refresh can provide a new fix while My location is selected.
+  if (userPoint && locationRequest?.point !== userPoint && trafficMode !== 'off' && !manualLocation) {
+    setLocationRequest({ point: userPoint, mode: 'position', animate: false });
+  }
   const requestedLocation = locationRequest?.point === userPoint ? locationRequest : null;
   const positionView = requestedLocation?.mode === 'position';
   const cityBounds = positionView ? undefined : userArea?.bbox;
@@ -293,7 +322,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     center: cityBounds ? boundsCenter(cityBounds) : userPoint,
     zoom: positionView ? 16 : 12,
     areaBounds: cityBounds,
-    animate: !!requestedLocation,
+    animate: requestedLocation?.animate ?? false,
   }), [userPoint, requestedLocation, positionView, cityBounds]);
   const viewport = snapshot.viewport;
   const hasViewport = !!viewport;
@@ -309,15 +338,18 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const focusLocation = useCallback((mode: 'city' | 'position') => {
     if (!userPoint) return false;
     setLocationHelp(null);
-    clearSelection();
+    resetSelection();
     if (mode === 'position') {
       // Low-zoom animation frames should not cancel the request before it reaches street scale.
       setTrafficMode((lastViewport.current?.zoom ?? 0) > trafficStreetZoom ? 'on' : 'waiting-for-street-zoom');
+      rememberPositionView(true);
+    } else {
+      leavePositionView();
     }
-    setLocationRequest({ point: userPoint, mode });
+    setLocationRequest({ point: userPoint, mode, animate: true });
     onReturnToLocation?.();
     return true;
-  }, [userPoint, clearSelection, onReturnToLocation]);
+  }, [userPoint, resetSelection, leavePositionView, onReturnToLocation]);
   const returnToLocation = useCallback(() => focusLocation('city'), [focusLocation]);
   const zoomFocus = zoomCommand?.location === locationFocus ? zoomCommand.focus : null;
   const stationExpansion = zoomFocus ? zoomCommand?.expansion : undefined;
@@ -339,18 +371,21 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
   const defaultCityView = !canLocate && !manualArea && !!defaultCityId && selected === defaultCityId;
-  const cityBoundsForControl = manualArea?.bbox ?? metroBounds;
-  const cityCenter = canLocate ? locationFocus?.center : cityBoundsForControl && boundsCenter(cityBoundsForControl);
+  const defaultCity = useMemo(() => snapshot.index?.cities.find(city => city.id === defaultCityId), [snapshot.index, defaultCityId]);
+  const fallbackCity = manualArea ?? defaultCity;
+  const cityCenter = canLocate ? locationFocus?.center : fallbackCity && boundsCenter(fallbackCity.bbox);
   const viewportCenter = viewport && boundsCenter(viewport.bounds);
-  const centeredOnCity = !!(cityCenter && viewport && viewportCenter &&
-    Math.abs(cityCenter[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
-    Math.abs(cityCenter[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
-  const cityViewActive = defaultCityView ? !viewport || centeredOnCity : !positionView && centeredOnCity &&
+  const isCenteredOn = (point?: Point) => !!(point && viewport && viewportCenter &&
+    Math.abs(point[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
+    Math.abs(point[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
+  const centeredOnCity = isCenteredOn(cityCenter);
+  const centeredOnMetro = isCenteredOn(metroBounds && boundsCenter(metroBounds));
+  const cityViewActive = defaultCityView ? !viewport || centeredOnCity || centeredOnMetro : !positionView && centeredOnCity &&
     (canLocate ? !browsingOtherArea : selected === manualArea?.id);
   const cityViewDisabled = !canLocate && (manualArea ? !viewport : !defaultCityId);
   const centerOnMetroManila = () => {
     if (!snapshot.index || !viewport || !metroBounds) return;
-    setTrafficMode('off');
+    leavePositionView();
     openStation(null);
     setMapSelection({ id: null, targetId });
     setZoomCommand({ location: locationFocus, focus: defaultMapCamera(snapshot.index, viewport, metroBounds) });
@@ -411,17 +446,17 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     controller.current?.select(selected);
   }, [selected]);
   const onSelect = useCallback((id: string, zoomToArea = false) => {
-    setTrafficMode('off');
+    leavePositionView();
     setZoomCommand(null);
     openStation(null);
     setMapSelection({ id, targetId });
     if (!snapshot.index || !snapshot.viewport) return;
     const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
     if (!area) return;
-    if (zoomToArea) {
+    if (zoomToArea || !area.id.includes(':')) {
       const { width, height } = snapshot.viewport;
       setZoomCommand({ location: locationFocus, areaId: id, focus: {
-        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, 36), animate: true,
+        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, AREA_FIT_PADDING), animate: true,
       } });
     }
     if (!authenticated) return;
@@ -432,10 +467,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     } else if (area.id.startsWith('province:')) {
       onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
     }
-  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus]);
+  }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
-  const metroButtonActive = defaultCityView && centeredOnCity && level === 'city';
+  const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
@@ -481,7 +516,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               disabled={!snapshot.index || !snapshot.viewport}
               onPress={() => {
                 if (!snapshot.index || !snapshot.viewport) return;
-                setTrafficMode('off');
+                leavePositionView();
                 openStation(null);
                 setZoomCommand({ location: locationFocus, focus: {
                   zoom: zoomForLevel(snapshot.index, snapshot.viewport, item.level),
@@ -559,16 +594,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
           accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
-            : 'Return to the default Manila view.'}
+            : 'Fit the map to the City of Manila.'}
           accessibilityState={{ selected: cityViewActive, disabled: cityViewDisabled }}
           disabled={cityViewDisabled}
           onPress={() => {
             if (returnToLocation()) return;
-            if (manualArea && viewport) {
+            if (fallbackCity && viewport) {
               clearSelection();
-              setMapSelection({ id: manualArea.id, targetId });
-              setZoomCommand({ location: locationFocus, focus: { center: boundsCenter(manualArea.bbox),
-                zoom: fitZoom(manualArea.bbox, viewport.width, viewport.height, 36), animate: true } });
+              setMapSelection({ id: fallbackCity.id, targetId });
+              setZoomCommand({ location: locationFocus, areaId: fallbackCity.id, focus: { center: boundsCenter(fallbackCity.bbox),
+                zoom: fitZoom(fallbackCity.bbox, viewport.width, viewport.height, AREA_FIT_PADDING), animate: true } });
               return;
             }
             if (!manualArea) centerOnMetroManila();
@@ -595,7 +630,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
               return;
             }
             setLocationHelp('request');
-            onRequestLocation?.();
+            onRequestLocation?.(resetSelection);
           }}
           style={({ pressed }) => [styles.locationButton, compactLevelButtons && styles.compactLocationButton, myLocationActive && styles.locationButtonActive,
             myLocationDisabled && styles.locationButtonDisabled, pressed && styles.locationButtonPressed]}>

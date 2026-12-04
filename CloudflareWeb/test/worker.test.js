@@ -118,6 +118,8 @@ test("forwards all web API route methods and query strings", async () => {
       ["/auth/browser/csrf", "GET"], ["/auth/browser/status", "GET"], ["/auth/browser/logout", "POST"],
       ["/player/profile", "PATCH"], ["/ai/chat", "POST"], ["/ai/fuel-prices", "POST"],
       ["/fuel-prices?province=Cebu", "GET"], ["/fuel-prices/featured", "GET"],
+      ["/fuel-prices/reports", "POST"], ["/fuel-prices/reports/ocr", "POST"],
+      ["/fuel-prices/reports/current?stationId=traffic%2F25653776", "GET"],
       ["/fuel-prices/history", "GET"], ["/fuel-prices/adjustments", "GET"], ["/fuel-prices/doe", "GET"],
       ["/fuel-news?limit=20", "GET"], ["/fuel-news/latest", "GET"],
       ["/fuel-advice?fuelType=diesel&oilCompany=Fixture", "GET"],

@@ -1,4 +1,4 @@
-import { boundsCenter, project } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, fitZoom, project } from './geometry';
 import { areaPrices, fuelCardAreas, fuelCardEdgeIndicatorsEnabled, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
 import { cityCardInset, cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
@@ -304,7 +304,7 @@ function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, p
 
 export function placeFuelMapLabels({ labels, viewport, projectPoint, level, compact = false, selected, sizes,
   locationControlWidth, hasZoomControl, collisionHidden }: {
-  labels: readonly MapLabel[]; viewport: LabelSize; projectPoint: (point: Point) => Point | null;
+  labels: readonly MapLabel[]; viewport: LabelSize & Pick<Viewport, 'zoom'>; projectPoint: (point: Point) => Point | null;
   level: ReturnType<typeof mapLevel>; compact?: boolean; selected: string | null;
   sizes: ReadonlyMap<string, LabelSize>; locationControlWidth: number; hasZoomControl: boolean;
   collisionHidden: Set<string>;
@@ -317,7 +317,12 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, comp
       if (!currentIds.has(id)) collisionHidden.delete(id);
     }
   }
-  const measured = labels.map(label => ({ ...label, ...sizes.get(label.id) }));
+  const measured = labels.filter(label => {
+    if (label.id !== selected || label.id.includes(':')) return true;
+    const fittedZoom = fitZoom(label.bounds, viewport.width, viewport.height, AREA_FIT_PADDING);
+    // Treat small camera rounding differences as the fitted zoom.
+    return level === 'city' && viewport.zoom < fittedZoom - 0.01;
+  }).map(label => ({ ...label, ...sizes.get(label.id) }));
   const controls = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
   if (level === 'city') {
     if (!compact) {

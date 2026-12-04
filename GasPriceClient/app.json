@@ -35,6 +35,14 @@
       "expo-secure-store",
       "expo-notifications",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow GasUp to choose a photo to support your station price report.",
+          "cameraPermission": "Allow GasUp to take a photo of a station price board or receipt.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow GasUp to use your location to show fuel prices near you."

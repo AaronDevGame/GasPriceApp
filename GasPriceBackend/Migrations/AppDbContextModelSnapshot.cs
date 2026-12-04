@@ -833,6 +833,108 @@ namespace BackendServer.Migrations
                     b.ToTable("player_data", (string)null);
                 });
 
+            modelBuilder.Entity("StationPriceEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("content_type");
+
+                    b.Property<long?>("ReporterPlayerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reporter_player_id");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("station_price_evidence", (string)null);
+                });
+
+            modelBuilder.Entity("StationPriceReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("EvidenceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evidence_id");
+
+                    b.Property<DateTime>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<long?>("ReporterPlayerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reporter_player_id");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("StationId")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<bool>("SubmittedByAdmin")
+                        .HasColumnType("boolean")
+                        .HasColumnName("submitted_by_admin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EvidenceId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.HasIndex("StationId", "Status", "ObservedAt");
+
+                    b.ToTable("station_price_reports", (string)null);
+                });
+
+            modelBuilder.Entity("StationReportedPrice", b =>
+                {
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("report_id");
+
+                    b.Property<string>("FuelGrade")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("fuel_grade");
+
+                    b.Property<decimal>("PricePerLiter")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)")
+                        .HasColumnName("price_per_liter");
+
+                    b.HasKey("ReportId", "FuelGrade");
+
+                    b.ToTable("station_reported_prices", (string)null);
+                });
+
             modelBuilder.Entity("DoeFuelPrice", b =>
                 {
                     b.HasOne("DoePumpPriceReport", null)
@@ -889,6 +991,27 @@ namespace BackendServer.Migrations
                         .HasForeignKey("PlayerData", "AppInstanceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("StationPriceReport", b =>
+                {
+                    b.HasOne("StationPriceEvidence", null)
+                        .WithMany()
+                        .HasForeignKey("EvidenceId");
+                });
+
+            modelBuilder.Entity("StationReportedPrice", b =>
+                {
+                    b.HasOne("StationPriceReport", null)
+                        .WithMany("Prices")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StationPriceReport", b =>
+                {
+                    b.Navigation("Prices");
                 });
 #pragma warning restore 612, 618
         }

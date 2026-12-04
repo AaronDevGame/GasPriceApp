@@ -36,7 +36,7 @@ export async function send<T>(path: string, init: RequestInit = {}): Promise<T> 
     const controller = new AbortController();
     // The first status request can be slow while the hosted API starts up.
     const timeoutMs = ['/ai/fuel-prices', '/fuel-prices/doe'].includes(pathname) ? 120000
-      : (['/auth/status', '/auth/browser/status'].includes(pathname) ||
+      : (['/auth/status', '/auth/browser/status', '/fuel-prices/reports/ocr'].includes(pathname) ||
           pathname === '/fuel-advice' || pathname === '/fuel-news' || /^\/fuel-news\/(latest|[\da-f-]{36})$/i.test(pathname)) ? 60000 : 15000;
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {

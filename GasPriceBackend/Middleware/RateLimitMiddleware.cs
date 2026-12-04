@@ -20,6 +20,9 @@ public class RateLimitMiddleware
         [ApiRoutes.AiChat] = TimeSpan.FromSeconds(5),
         [ApiRoutes.AiFuelPrices] = TimeSpan.FromSeconds(5),
         [ApiRoutes.FuelPrices] = TimeSpan.FromSeconds(1),
+        [ApiRoutes.StationPriceReports] = TimeSpan.FromSeconds(2),
+        [ApiRoutes.StationPriceReportOcr] = TimeSpan.FromSeconds(5),
+        [ApiRoutes.CurrentStationPrices] = TimeSpan.FromMilliseconds(500),
         [ApiRoutes.FuelNews] = TimeSpan.FromSeconds(1),
         [ApiRoutes.FuelAdvice] = TimeSpan.FromSeconds(1),
         // MCP initialization and OAuth discovery arrive in bursts; use separate bounded minute windows below.
