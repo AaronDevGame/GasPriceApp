@@ -8,15 +8,15 @@ import { WebHeaderMutedText } from '@/constants/theme';
 
 const wordmark: number = require('@/assets/images/branding/gasup-wordmark-light.svg');
 
-export function GasUpBrand() {
+export function GasUpBrand({ showTagline = true }: { showTagline?: boolean } = {}) {
   const compact = useCompactGasUpBrand();
-  return <Link href="/" style={styles.brandLink} accessibilityLabel={gasUpHomeLabel}>
+  return <Link href="/" style={styles.brandLink} accessibilityLabel={showTagline ? gasUpHomeLabel : 'GasUp Beta home'}>
     <View style={styles.brand}>
       <View style={styles.wordmarkRow}>
         <Image source={wordmark} style={[styles.wordmark, compact && styles.compactWordmark]} contentFit="contain" />
         <GasUpBetaBadge />
       </View>
-      <GasUpTagline color={WebHeaderMutedText} compact={compact} />
+      {showTagline && <GasUpTagline color={WebHeaderMutedText} compact={compact} />}
     </View>
   </Link>;
 }

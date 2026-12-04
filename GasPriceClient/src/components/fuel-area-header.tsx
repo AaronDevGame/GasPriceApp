@@ -8,16 +8,18 @@ import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent, WebHeaderBackground, WebHeaderText } from '@/constants/theme';
+import { WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { keepSearchOpen, useFuelArea } from '@/fuel/fuel-area';
 
-export function FuelAreaHeader({ brand, summary, desktop = false, active = true }: {
+export function FuelAreaHeader({ brand, summary, desktop = false, compact = false, active = true, onShowMap }: {
   brand?: ReactNode;
   summary?: ReactNode;
   desktop?: boolean;
+  compact?: boolean;
   active?: boolean;
+  onShowMap?: () => void;
 }) {
-  const { authenticated, areaTitle, shortAreaTitle, showCities, citySearchInput, citySearchResults,
+  const { authenticated, areaTitle, shortAreaTitle, visibleSelection, showCities, citySearchInput, citySearchResults,
     closeCitySearch, openCitySearch } = useFuelArea();
   const header = useRef<View>(null);
   const mobileSearch = useRef<View>(null);
@@ -26,6 +28,7 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
   const expanded = active && showCities;
   const mobileExpanded = expanded && !desktop;
   const web = Platform.OS === 'web';
+  const province = compact && visibleSelection?.city ? visibleSelection.province : undefined;
   const dismissSearch = useCallback(() => {
     restoreFocus.current = true;
     closeCitySearch();
@@ -58,19 +61,22 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
   const searchRow = expanded && <View {...keepSearchOpen} style={[styles.searchRow, desktop && styles.desktopSearchRow]}>
     {citySearchInput}
     <Pressable accessibilityRole="button" accessibilityLabel="Close location search" onPress={dismissSearch}
-      style={({ pressed, hovered }) => [styles.button, styles.close, hovered && styles.hovered, pressed && styles.pressed]}>
+      style={({ pressed, hovered }) => [styles.button, styles.iconButton, hovered && styles.hovered, pressed && styles.pressed]}>
       <ThemedText accessible={false} aria-hidden style={styles.closeLabel}>×</ThemedText>
     </Pressable>
     {desktop && <View style={styles.desktopResults}>{citySearchResults}</View>}
   </View>;
-  const selector = <View style={[styles.details, desktop && styles.desktopDetails]}>
+  const selector = <View style={[styles.details, (desktop || compact) && styles.inlineDetails]}>
     {expanded && desktop ? searchRow : <Pressable ref={trigger} {...keepSearchOpen} accessibilityRole="button"
       accessibilityLabel={`Change fuel price location. ${areaTitle}`}
       accessibilityState={{ expanded: mobileExpanded, disabled: !authenticated || mobileExpanded }}
       disabled={!authenticated || mobileExpanded} onPress={openCitySearch}
       style={({ pressed, hovered }) => [styles.button, hovered && styles.hovered, pressed && styles.pressed]}>
       <AppIcon name="location-pin" color={WebHeaderAccent} />
-      <ThemedText numberOfLines={1} type="smallBold" style={styles.name}>{shortAreaTitle}</ThemedText>
+      <View style={styles.locationText}>
+        <ThemedText numberOfLines={1} type="smallBold" style={styles.name}>{shortAreaTitle}</ThemedText>
+        {!!province && <ThemedText numberOfLines={1} style={styles.province}>{province}</ThemedText>}
+      </View>
       <ThemedText accessible={false} aria-hidden style={styles.arrow}>▾</ThemedText>
     </Pressable>}
     {summary}
@@ -82,7 +88,14 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
   </View>;
   return <View ref={header} style={styles.header}>
     {brand ? <View aria-hidden={mobileExpanded || undefined}
-      style={[dashboard.mobileBrandBar, mobileExpanded && styles.hiddenHeader]}>{brand}{selector}</View> : selector}
+      style={[dashboard.mobileBrandBar, compact && styles.compactBrandBar, mobileExpanded && styles.hiddenHeader]}>
+      {brand}{selector}
+      {onShowMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+        disabled={mobileExpanded} onPress={onShowMap}
+        style={({ pressed, hovered }) => [styles.button, styles.iconButton, hovered && styles.hovered, pressed && styles.pressed]}>
+        <AppIcon name="map" color={WebHeaderAccent} />
+      </Pressable>}
+    </View> : selector}
     {mobileExpanded && (web ? <View pointerEvents="box-none" style={styles.webSearchOverlay}>{mobilePanel}</View> :
       <Modal transparent onRequestClose={dismissSearch}>
         <SafeAreaView style={styles.nativeSearchOverlay}>
@@ -93,23 +106,27 @@ export function FuelAreaHeader({ brand, summary, desktop = false, active = true 
   </View>;
 }
 
-export function MobileWebFuelAreaHeader({ summary }: { summary?: ReactNode }) {
+export function MobileWebFuelAreaHeader({ onShowMap }: { onShowMap?: () => void }) {
   const focused = useIsFocused();
-  return <View style={dashboard.mobileBrandArea}>
-    <FuelAreaHeader brand={<GasUpBrand />} summary={summary} active={focused} />
+  return <View style={[dashboard.mobileBrandArea, styles.compactBrandArea]}>
+    <FuelAreaHeader brand={<GasUpBrand showTagline={false} />} compact active={focused} onShowMap={onShowMap} />
   </View>;
 }
 
 const styles = StyleSheet.create({
   header: { minWidth: 0 },
   details: { flexShrink: 1, minWidth: 0, alignItems: 'flex-end', gap: 4, paddingTop: 8 },
-  desktopDetails: { paddingTop: 0 },
+  inlineDetails: { paddingTop: 0 },
+  compactBrandArea: { paddingTop: 8, paddingBottom: 8 },
+  compactBrandBar: { alignItems: 'center', gap: 8 },
   button: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
     gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
     borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
   hovered: { borderColor: WebHeaderAccent },
   pressed: { opacity: 0.65 },
-  name: { flexShrink: 1, color: WebHeaderText },
+  locationText: { flexShrink: 1, minWidth: 0 },
+  name: { color: WebHeaderText },
+  province: { color: WebHeaderMutedText, fontSize: 11, lineHeight: 14 },
   arrow: { color: WebHeaderText },
   searchRow: { minHeight: 44, flexDirection: 'row', gap: 6 },
   desktopSearchRow: { width: 300, zIndex: 1 },
@@ -119,6 +136,6 @@ const styles = StyleSheet.create({
   mobileSearch: { width: '100%', maxWidth: 408, flexShrink: 1, gap: 6, padding: 8, borderRadius: 24,
     backgroundColor: WebHeaderBackground, boxShadow: '0px 8px 24px rgba(19, 29, 43, 0.24)' },
   desktopResults: { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6 },
-  close: { width: 44, flexShrink: 0, justifyContent: 'center' },
+  iconButton: { width: 44, flexShrink: 0, justifyContent: 'center' },
   closeLabel: { color: WebHeaderText, fontSize: 24 },
 });

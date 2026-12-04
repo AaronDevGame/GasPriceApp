@@ -7,17 +7,17 @@ import { gasUpHomeLabel, GasUpTagline, useCompactGasUpBrand } from '@/components
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-export function GasUpBrand() {
+export function GasUpBrand({ showTagline = true }: { showTagline?: boolean } = {}) {
   const theme = useTheme();
   const compact = useCompactGasUpBrand();
-  return <Link href="/" style={styles.brandLink} accessibilityLabel={gasUpHomeLabel}>
+  return <Link href="/" style={styles.brandLink} accessibilityLabel={showTagline ? gasUpHomeLabel : 'GasUp Beta home'}>
     <View>
       <View style={styles.wordmarkRow}>
         <View style={styles.brandIcon}><AppIcon name="fuel" color="#76B4FF" /></View>
         <ThemedText style={styles.brandName}>GasUp</ThemedText>
         <GasUpBetaBadge />
       </View>
-      <GasUpTagline color={theme.textSecondary} compact={compact} />
+      {showTagline && <GasUpTagline color={theme.textSecondary} compact={compact} />}
     </View>
   </Link>;
 }
