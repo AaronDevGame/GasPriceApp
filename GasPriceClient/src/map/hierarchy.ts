@@ -2,7 +2,7 @@ import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midp
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
-export type MapDrillDown = { parentId: string; parentLevel: MapLevel; level: MapLevel; zoom: number; cityFocused?: boolean };
+export type MapDrillDown = { parentId: string; parentLevel: MapLevel; parentZoom: number; level: MapLevel; zoom: number; cityFocused?: boolean };
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
 export const levelNames: Record<MapLevel, string> = {
   country: 'Nationwide', island: 'Island groups', region: 'Regions', province: 'Provinces / independent cities', city: 'Cities / municipalities',
@@ -45,6 +45,11 @@ export function mapLevel(index: GeographicIndex, viewport: Viewport, drillDown?:
   const delta = drillDown
     ? viewport.zoom - drillDown.zoom + zoomForLevel(index, viewport, drillDown.level) - overview
     : viewport.zoom - overview;
+  if (drillDown?.parentLevel === 'country' && delta < 2) {
+    // The small zoom into Islands must leave room to return to Nationwide at the starting zoom.
+    const returnZoom = Math.min(overview + 0.75, (drillDown.parentZoom + drillDown.zoom) / 2);
+    return viewport.zoom < returnZoom ? 'country' : 'island';
+  }
   return delta < 0.75 ? 'country' : delta < 2 ? 'island' : delta < 3.5 ? 'region' : delta < CITY_LEVEL_OFFSET ? 'province' : 'city';
 }
 export function showMapStations(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {

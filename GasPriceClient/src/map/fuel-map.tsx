@@ -500,7 +500,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         center: boundsCenter(area.bbox),
         zoom: parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, currentZoom + nationwideDrillZoomStep)) : fittedZoom,
       };
-      const drillDown = level ? { parentId: id, parentLevel, level, zoom,
+      const drillDown = level ? { parentId: id, parentLevel, parentZoom: currentZoom, level, zoom,
         cityFocused: level === 'city' && area.id === area.members[0].id }
         : snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused
           ? { ...snapshot.drillDown, cityFocused: true } : undefined;

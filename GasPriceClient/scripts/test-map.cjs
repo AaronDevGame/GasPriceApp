@@ -1344,10 +1344,24 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       if (level === 'country' || level === 'island') assert.notEqual(renderer().selected, areaId);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
-    renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'country') });
+    const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
+    const manualZoom = async zoom => {
+      renderer().onCameraGesture();
+      renderer().onMove({ ...viewport, zoom });
+      await ui.settle();
+      renderer().onIdle({ ...viewport, zoom });
+      await ui.settle();
+    };
+    const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
+    renderer().onIdle({ ...viewport, zoom: countryZoom });
     await ui.settle();
     renderer().onSelect(country.id, true);
     await ui.settle();
+    await manualZoom(hierarchy.zoomForLevel(index, viewport, 'island'));
+    assert(!cardIds().includes(country.id));
+    await manualZoom(countryZoom);
+    assert.deepEqual(cardIds(), [country.id], 'Manual zoom returns to the Philippines card after a single tap');
+    assert.equal(renderer().selected, country.id);
     renderer().onSelect(country.id, true);
     await ui.settle();
     renderer().onCameraGesture();
@@ -1355,6 +1369,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await ui.settle();
     assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
     assert.equal(renderer().selected, country.id, 'An interrupted zoom keeps the country selected');
+    await tapArea('country', country.id, 'Show island groups');
+    await manualZoom(countryZoom);
+    assert.deepEqual(cardIds(), [country.id], 'Zooming out from a two-tap drill-down restores the Philippines card');
+    assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show nationwide').props['aria-pressed']);
     for (const sample of [cebu, davao, imus]) {
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
