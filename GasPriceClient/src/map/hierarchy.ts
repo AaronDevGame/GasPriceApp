@@ -2,7 +2,7 @@ import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midp
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
-export type MapDrillDown = { parentId: string; parentLevel: MapLevel; parentZoom: number; level: MapLevel; zoom: number; cityFocused?: boolean };
+export type MapDrillDown = { parentId?: string; parentLevel: MapLevel; parentZoom: number; level: MapLevel; zoom: number; cityFocused?: boolean };
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
 export const levelNames: Record<MapLevel, string> = {
   country: 'Nationwide', island: 'Island groups', region: 'Regions', province: 'Provinces / independent cities', city: 'Cities / municipalities',
@@ -100,7 +100,7 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
 }
 export function viewportAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   const level = mapLevel(index, viewport, drillDown);
-  if (!drillDown || mapLevelButtons.findIndex(item => item.level === level) <=
+  if (!drillDown?.parentId || mapLevelButtons.findIndex(item => item.level === level) <=
     mapLevelButtons.findIndex(item => item.level === drillDown.parentLevel)) return mapAreas(index, level);
   return mapAreas(index, level).filter(area => areaIdentity(area.members[0], drillDown.parentLevel)[0] === drillDown.parentId);
 }

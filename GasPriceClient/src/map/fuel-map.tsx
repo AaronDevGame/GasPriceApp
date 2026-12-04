@@ -239,7 +239,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       // An interrupted camera move keeps the previous drill-down path.
       const { drillDown } = transition;
       if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
-        if (drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
+        if (drillDown.parentId && drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
         if (drillDown.parentLevel === 'country' || drillDown.parentLevel === 'island') setMapSelection(null);
         controller.current?.setDrillDown(drillDown, viewport);
         return;
@@ -519,17 +519,23 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, selected, openStation, locationFocus, leavePositionView, cancelAreaZoom, beginAreaZoom, setZoomCommand]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : metroBounds ? 'city' : 'country';
   const navigateToLevel = (nextLevel: MapLevel) => {
-    const { index, viewport, drillDown } = snapshot;
+    const { index, viewport } = snapshot;
     if (!index || !viewport) return;
     leavePositionView();
     openStation(null);
+    setMapSelection(null);
+    const openLevelView = ({ focus, drillDown }: AreaView) => {
+      // Keep the zoom band for the card's framing while allowing areas across the country.
+      beginAreaZoom({ location: locationFocus, areaId: drillDown.parentId, focus: { ...focus } },
+        { ...drillDown, parentId: undefined });
+    };
     const parentLevel = mapLevelButtons[mapLevelButtons.findIndex(item => item.level === nextLevel) - 1]?.level;
     if (parentLevel && nextLevel !== 'city') {
-      const parents = level === parentLevel ? viewportAreas(index, viewport, drillDown) : mapAreas(index, parentLevel);
+      const parents = mapAreas(index, parentLevel);
       const selectedParent = parents.find(area => area.id === selected);
       const saved = lastAreaViews.current[nextLevel];
       if (saved && parents.some(area => area.id === saved.drillDown.parentId) && (!selectedParent || selectedParent.id === saved.drillDown.parentId)) {
-        beginAreaZoom({ location: locationFocus, areaId: saved.drillDown.parentId, focus: { ...saved.focus } }, saved.drillDown);
+        openLevelView(saved);
         return;
       }
       const city = target?.members[0] ?? userArea?.members[0] ?? index.cities.find(city => city.id === index.defaultCityId);
@@ -538,8 +544,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       if (parent) {
         const parentZoom = level === parentLevel ? viewport.zoom : zoomForLevel(index, viewport, parentLevel);
         const focus = { ...areaCamera(parent, { ...viewport, zoom: parentZoom }, parentLevel), animate: true };
-        beginAreaZoom({ location: locationFocus, areaId: parent.id, focus },
-          { parentId: parent.id, parentLevel, parentZoom, level: nextLevel, zoom: focus.zoom });
+        openLevelView({ focus, drillDown: { parentId: parent.id, parentLevel, parentZoom, level: nextLevel, zoom: focus.zoom } });
         return;
       }
     }
