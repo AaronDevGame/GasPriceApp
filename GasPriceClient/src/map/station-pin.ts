@@ -76,11 +76,15 @@ export function stationPinLayout(station: StationMarker): PinLayout {
     if (brand?.logo && !brands.has(brand.logo)) brands.set(brand.logo, { name: brand.name, logo: brand.logo });
     if (brands.size === fanPositions.length) break;
   }
-  const bounds = fanBounds[brands.size - 1] ?? stationPin;
-  const positions = brands.size === fanPositions.length ? fanPositions : twoBrandPositions;
-  const pins = Array.from(brands.values(), (brand, i) => {
-    const { x, y, angle } = positions[i];
-    return { id: brand.logo, x: x + bounds.anchor.x - stationPin.anchor.x, y: y + bounds.anchor.y - stationPin.anchor.y, angle, brand };
+  // A three-station group keeps all three fan slots even if a logo is unavailable.
+  const layerCount = station.count === fanPositions.length ? fanPositions.length : brands.size;
+  const bounds = fanBounds[layerCount - 1] ?? stationPin;
+  const positions = layerCount === fanPositions.length ? fanPositions : twoBrandPositions;
+  const logos = Array.from(brands.values());
+  const pins = positions.slice(0, layerCount).map(({ x, y, angle }, i): PinLayer => {
+    const brand = logos.at(i);
+    return { id: brand?.logo ?? `generic-${i}`, x: x + bounds.anchor.x - stationPin.anchor.x,
+      y: y + bounds.anchor.y - stationPin.anchor.y, angle, brand };
   }).reverse();
   const front = pins.at(-1);
   const badge = front ? { x: bounds.anchor.x + 10, y: front.y + 20 } : { x: bounds.anchor.x, y: stationPinLabel.y - 7 };

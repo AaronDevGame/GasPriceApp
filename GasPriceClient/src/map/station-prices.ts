@@ -49,7 +49,8 @@ export function hasStationPrices(station: StationMarker, pricing: StationPricing
 }
 
 export function stationPinOpensDetails(station: StationMarker, pricing?: StationPricing) {
-  return !!pricing && (station.count === 1 || !!(station.street && station.members?.length) || stationPinLayout(station).pins.length > 0 ||
+  return !!pricing && (station.count === 1 || !!(station.street && station.members?.length) ||
+    stationPinLayout(station).pins.some(pin => station.count === 2 || !!pin.brand) ||
     (stationHasCard(station) && hasStationPrices(station, pricing)));
 }
 

@@ -1279,12 +1279,21 @@ const group = (...names) => ({
 });
 const fourStations = group('Petron Makati', 'Caltex', 'Shell C5 North', 'Seaoil');
 const fiveStations = group('Petron Makati', 'Petron Corporation', 'Caltex', 'Shell C5 North', 'Seaoil');
+const mixedFan = group('Petron Gasul', 'Unioil', 'Gasso');
 const fanBrands = station => Array.from(stationPinLayout(station).pins, ({ brand }) => brand?.logo).filter(Boolean).reverse();
 assert.deepEqual(fanBrands(fourStations), ['petron', 'caltex', 'shell'], 'Four distinct companies still show only three logos');
 assert.deepEqual(fanBrands(fiveStations), ['petron', 'caltex', 'shell'],
   'Large fans show the first distinct brands in station details order');
 assert.deepEqual(fanBrands(group('Independent fuel depot', 'Petron Gasul')), []);
 assert.deepEqual(fanBrands(group('Petron', 'Petron Corporation', 'Petron Makati')), ['petron']);
+assert.deepEqual(fanBrands(mixedFan), ['unioil', 'gasso']);
+assert.equal(stationPinLayout(mixedFan).pins.length, 3, 'A missing logo fills a slot with a generic pin');
+assert.equal(stationPinLayout(group('Petron', 'Petron Corporation', 'Petron Makati')).pins.length, 3,
+  'Three stations with the same brand still fill the fan');
+const unbrandedFan = group('Independent fuel depot', 'Petron Gasul', 'Unbranded station');
+assert.equal(stationPinLayout(unbrandedFan).pins.length, 3, 'A three-station group can display three generic pins');
+assert.equal(stationPinOpensDetails(unbrandedFan, { lookup }), false,
+  'Generic pins preserve the zoom action for an unpriced city group');
 assert.equal(stationPinOpensDetails(fiveStations, { lookup }), true, 'Branded fans open every station even before prices load');
 const compactFan = stationPinLayout(fiveStations);
 const [rightPin, leftPin, centerPin] = compactFan.pins;
@@ -1351,6 +1360,10 @@ assert.equal(webFan.tag, 'button');
 assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
 assert.equal(webFan.children.at(-1).textContent, '5', 'The badge shows every station in the group');
 assert.match(webFan.children.at(-2).children[1].children[0].children[0].src, /petron\.png$/, 'The first brand is in front');
+const webMixedFan = createStationPin(mixedFan, true);
+assert.equal(webMixedFan.children.length, 4, 'The selected fan renders three pin layers and its badge');
+assert.equal(webMixedFan.children[0].children.length, 1, 'The generic layer renders without a logo');
+assert.equal(webMixedFan.children.at(-1).textContent, '3');
 const webPair = createStationPin(comparisonPair, false, stationPairFrontId(comparisonPair, comparisonPricing));
 const logoSource = layer => layer.children[1].children[0].children[0].src;
 assert.equal(webPair.children.length, 3, 'A pair displays two pins and its count');
