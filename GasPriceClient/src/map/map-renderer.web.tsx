@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
-import { stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
+import { stationOverlayCandidates, stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
 import { createStationPin, renderStationPin } from './station-marker.web';
-import { isSelectedStation, stationClusterZoom, stationOverlayCandidates, type StationMarker } from './stations';
+import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
@@ -434,10 +434,10 @@ export default function MapRenderer(props: MapRendererProps) {
           width: host.current.clientWidth, height: host.current.clientHeight };
       };
       const updateStations = (viewport: Viewport, pinRoot: HTMLElement) => {
-        const { active, showsTraffic, stationPricing } = latest.current;
+        const { active, stationPricing } = latest.current;
         const wanted = cameraFrame.current !== null ? [...markers.values()].map(({ station }) => station)
           : active !== false && mapLevel(index, viewport) === 'city'
-          ? stationOverlayCandidates(viewport, showsTraffic)
+          ? stationOverlayCandidates(viewport)
           : [];
         const remaining = new Set(markers.keys());
         for (const station of wanted) {
@@ -606,7 +606,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
-  }, [ready, props.active, props.stationPricing, showsTraffic]);
+  }, [ready, props.active, props.stationPricing]);
   useEffect(() => {
     if (!overlay.current || !ready) return;
     overlay.current.setLabels(mapLabels(props.snapshot, props.selected),

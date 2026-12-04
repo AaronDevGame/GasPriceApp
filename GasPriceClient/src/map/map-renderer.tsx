@@ -8,8 +8,8 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { fuelNozzles } from '@/fuel/nozzles';
 import { StationLogo } from '@/components/station-brand';
 
-import { stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayers, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
-import { isSelectedStation, stationClusterZoom, stationOverlayCandidates, type StationMarker } from './stations';
+import { stationOverlayCandidates, stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayers, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
+import { isSelectedStation, stationClusterZoom, type StationMarker } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPairFrontId, stationPinOpensDetails, stationPinTitle } from './station-prices';
 import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
@@ -195,8 +195,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
   const stations = useMemo(() => active !== false && stationView && mapLevel(index, stationView) === 'city'
-    ? stationOverlayCandidates(stationView, showsTraffic)
-    : [], [active, index, showsTraffic, stationView]);
+    ? stationOverlayCandidates(stationView)
+    : [], [active, index, stationView]);
   const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
     stationOverlayVisibility(stationPinRectangle(project([station.lng, station.lat], stationView),
