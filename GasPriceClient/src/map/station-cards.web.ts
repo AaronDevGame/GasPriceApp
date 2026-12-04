@@ -1,14 +1,12 @@
-import { Asset } from 'expo-asset';
-
-import { stationLogoAssets, stationLogoCrops, stationMapBrand } from '@/fuel/station-brands';
+import { stationMapBrand } from '@/fuel/station-brands';
 
 import { mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
+import { createMapStationLogo } from './station-logo.web';
 import { stationCard, stationCardContentKey, stationHasCard, type StationCard, type StationPricing } from './station-prices';
 import { isSelectedStation, type StationMarker } from './stations';
 import type { Point, Viewport } from './types';
-import classes from './map-renderer.module.css';
 
 export type StationCardFrame = {
   root: HTMLElement;
@@ -20,50 +18,40 @@ export type StationCardFrame = {
 
 function createCard(card: StationCard, open: StationPricing['open']) {
   const element = document.createElement('button');
-  element.className = classes.stationCard;
+  element.style.cssText = 'appearance:none;width:max-content;position:absolute;top:0;left:0;box-sizing:border-box;' +
+    'padding:4px 6px;border:1px solid #65778e;border-radius:9px;background:#101419;color:#f0f4fa;' +
+    'font:11px/14px system-ui,sans-serif;text-align:left;pointer-events:auto;cursor:pointer;';
   element.title = card.names.join(' · ');
   element.type = 'button';
   element.addEventListener('click', () => open(card.station));
   google.maps.OverlayView.preventMapHitsFrom(element);
   for (const { id, name } of card.station.members ?? [card.station]) {
     const heading = document.createElement('span');
-    heading.className = classes.stationHeading;
+    heading.style.cssText = 'display:flex;align-items:center;gap:5px;';
     const logo = stationMapBrand(name, id)?.logo;
-    if (logo) {
-      const mark = document.createElement('span');
-      mark.className = classes.stationLogo;
-      const image = document.createElement('img');
-      image.src = Asset.fromModule(stationLogoAssets[logo]).uri;
-      image.alt = '';
-      if (logo === 'cleanfuel' || logo === 'ecooil') {
-        const crop = stationLogoCrops[logo];
-        image.style.width = `${crop.width * 14 / 44}px`;
-        image.style.left = `${crop.left * 14 / 44}px`;
-        image.style.objectFit = 'fill';
-      }
-      mark.appendChild(image);
-      heading.appendChild(mark);
-    }
+    if (logo) heading.appendChild(createMapStationLogo(logo, 14));
     const label = document.createElement('span');
-    label.className = classes.stationName;
+    label.style.cssText = 'display:block;overflow-wrap:anywhere;min-width:0;font-weight:500;';
     label.textContent = name;
     heading.appendChild(label);
     element.appendChild(heading);
   }
   if (card.status) {
     const status = document.createElement('span');
-    status.className = classes.stationStatus;
+    status.style.cssText = 'display:block;overflow-wrap:anywhere;color:#b3c0d0;font-size:10px;';
     status.textContent = card.status;
     element.appendChild(status);
   }
   for (const { label, price, fuel } of card.rows) {
     const row = document.createElement('span');
-    row.className = classes.stationPriceRow;
+    row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums;';
     const grade = document.createElement('span');
     grade.textContent = label;
     grade.style.color = mapLabelFuelColors[fuel];
+    grade.style.whiteSpace = 'nowrap';
     const value = document.createElement('strong');
     value.textContent = price;
+    value.style.whiteSpace = 'nowrap';
     row.append(grade, value);
     element.appendChild(row);
   }
@@ -125,7 +113,8 @@ export function createStationCards() {
       const position = positions.get(id);
       element.hidden = !position?.visible;
       const selected = isSelectedStation(card.station, pricing.selection);
-      element.classList.toggle(classes.stationCardSelected, selected);
+      element.style.zIndex = selected ? '1' : '';
+      element.style.borderColor = selected ? '#ff8a3d' : '#65778e';
       element.setAttribute('aria-pressed', String(selected));
       if (!position?.visible) continue;
       visible = true;

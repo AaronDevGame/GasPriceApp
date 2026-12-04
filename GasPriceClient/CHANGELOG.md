@@ -25,6 +25,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Keep web station pins, logos, and price cards at their intended size if the map stylesheet fails to load.
 - Highlight the Philippines boundary before zooming.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.

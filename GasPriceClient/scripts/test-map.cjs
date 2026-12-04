@@ -1542,9 +1542,6 @@ class Element {
     this.children = [];
     this.style = {};
     this.attributes = {};
-    const classes = new Set();
-    this.classList = { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
-      contains: name => classes.has(name) };
   }
   getBoundingClientRect() {
     assert.equal(this.hidden, false, 'Measure cards even when a previous draw hid them');
@@ -1569,9 +1566,13 @@ const webCards = webHarness.load('station-cards.web');
 const { createStationPin, renderStationPin } = webHarness.load('station-marker.web');
 const webFan = createStationPin(fiveStations, true);
 assert.equal(webFan.tag, 'button');
+assert.match(webFan.style.cssText, /position:absolute/, 'Station pins remain positioned without the stylesheet');
 assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
 assert.equal(webFan.children.at(-1).textContent, '5', 'The badge shows every station in the group');
 assert.match(webFan.children.at(-2).children[1].children[0].children[0].src, /petron\.png$/, 'The first brand is in front');
+const pinLogoFrame = webFan.children.at(-2).children[1].children[0];
+assert.match(pinLogoFrame.style.cssText, /overflow:hidden/);
+assert.equal(pinLogoFrame.children[0].width, 16, 'A station pin logo has an explicit size');
 const webMixedFan = createStationPin(mixedFan, true);
 assert.equal(webMixedFan.children.length, 4, 'The selected fan renders three pin layers and its badge');
 assert.equal(webMixedFan.children[0].children.length, 1, 'The generic layer renders without a logo');
@@ -1600,8 +1601,10 @@ assert.equal(opened, namedStation, 'An unpriced station card still opens station
 assert.equal(unpricedElement.children[0].children[0].textContent, namedStation.name);
 assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
+assert.match(pricedElement.style.cssText, /width:max-content;position:absolute/, 'Station cards remain positioned without the stylesheet');
 const [logoFrame, branchName] = pricedElement.children[0].children;
 assert.match(logoFrame.children[0].src, /flyingv\.png$/, 'Unselected station cards resolve logos from branch names');
+assert.equal(logoFrame.children[0].width, 14, 'A station price card logo has an explicit size');
 assert.equal(branchName.textContent, pricedStation.name);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false');
 assert.deepEqual(pricedElement.children.slice(1).map(row => row.children.map(child => child.textContent)),
@@ -1672,7 +1675,7 @@ assert.deepEqual(fanBrands({ ...namedStation, id: 'group:traffic_a/13704802', na
 draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } });
 assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
 assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
-assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
+assert.equal(unpricedElement.style.borderColor, '#65778e');
 draw(frame, [namedStation, pricedStation], webPricing);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
 draw({ ...frame, viewport: { ...frame.viewport, width: 580 } }, [namedStation, pricedStation], webPricing);
