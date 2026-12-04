@@ -245,6 +245,13 @@ test("forwards map batch reads and preserves only public geography caching and 3
       }
     }
     upstreamStatus = 200;
+    for (const [path, method] of [
+      ["/fuel-prices/reports", "POST"], ["/fuel-prices/reports/ocr", "POST"],
+      ["/fuel-prices/reports/current?stationId=traffic%2F25653776", "GET"],
+    ]) {
+      assert.equal((await worker.fetch(make(path, method), env)).status, 200, path);
+      assert.equal((await worker.fetch(make(path, method === "POST" ? "GET" : "POST"), env)).status, 405, path);
+    }
     const prices = await worker.fetch(make("/fuel-prices/map/prices", "POST"), env);
     assert.equal(prices.status, 200);
     assert.equal(prices.headers.get("Cache-Control"), "no-store, private, max-age=0");
