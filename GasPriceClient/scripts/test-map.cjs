@@ -1271,7 +1271,7 @@ const comparisonPricing = { ...pricing, priceFor: member => member === petron ? 
 assert.equal(stationCard(comparisonPair, comparisonPricing).rows.length, 0, 'Even fully priced groups use the compact card');
 assert.equal(stationCard({ ...comparisonPair, count: 3 }, comparisonPricing).status, 'View prices');
 
-const { stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle } = stationHarness.load('station-pin');
+const { stationOverlayVisibility, stationPinLayers, stationPinLayout, stationPinOverlaps, stationPinRectangle, stationPinsOverlap } = stationHarness.load('station-pin');
 const { stationPairFrontId, stationPinOpensDetails } = stationHarness.load('station-prices');
 const group = (...names) => ({
   ...namedStation, count: names.length, members: names.map((name, i) => ({ ...namedStation, id: String(i), name })),
@@ -1345,6 +1345,10 @@ const webHarness = harness({ globals: {
 } });
 const webCards = webHarness.load('station-cards.web');
 const { createStationPin, renderStationPin } = webHarness.load('station-marker.web');
+const webSingle = createStationPin(pricedStation, false);
+assert.equal(webSingle.style.width, '24px', 'The station button excludes the transparent side margins');
+assert.equal(webSingle.children[0].children[0].width, 40, 'The pin is drawn at its original size');
+assert.match(webSingle.children[0].style.cssText, /left:-8px/, 'The pin remains centered on its anchor');
 const webFan = createStationPin(fiveStations, true);
 assert.equal(webFan.tag, 'button');
 assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
@@ -1505,13 +1509,12 @@ for (const [dx, dy] of [[15, 12], [80, 55], [180, 120], [80, 55], [0, 0]]) {
 }
 
 for (const [zoom, markers] of [[stationView.zoom, cityMarkers], [16, streetMarkers], [MAX_ZOOM, closestMarkers]]) {
-  const rectangles = markers.map(marker => stationPinRectangle(
-    world([marker.lng, marker.lat]).map(value => value * 256 * 2 ** zoom), stationPinLayout(marker)));
+  const rectangles = markers.map(marker => ({ count: marker.count, rectangle: stationPinRectangle(
+    world([marker.lng, marker.lat]).map(value => value * 256 * 2 ** zoom), stationPinLayout(marker)) }));
   for (const [i, pin] of rectangles.entries()) {
     for (const other of rectangles.slice(i + 1)) {
-      assert(Math.abs(pin.x - other.x) >= (pin.width + other.width) / 2 + 3 ||
-        Math.abs(pin.y - other.y) >= (pin.height + other.height) / 2 + 3,
-      'Standalone and grouped pins have room for their full tap areas');
+      assert(!stationPinsOverlap(pin.rectangle, other.rectangle, pin.count === 1 && other.count === 1),
+        'Standalone and grouped pins have room on the map');
     }
   }
 }
@@ -1525,8 +1528,9 @@ function markersAtOffsets(offsets, zoom) {
   }));
   return harness({ stationData }).load('stations').stationMarkers({ ...stationView, bounds: [120, 13, 122, 15], zoom });
 }
-const spaced = markersAtOffsets([[0, 0], [46, 0], [0, 40]], 12);
+const spaced = markersAtOffsets([[0, 0], [28, 0], [-13, 33]], 12);
 assert.equal(spaced.length, 3, 'Keep close stations separate when their pins fit at city zoom');
+assert.equal(markersAtOffsets([[0, 0], [20, 8]], 12).length, 1, 'Group pins when their heads would overlap');
 const coincident = markersAtOffsets([[0, 0], [0, 0], [10, 0], [65, 0]], MAX_ZOOM);
 assert.equal(coincident.length, 2, 'Group overlapping pins even at the closest zoom');
 const overlapping = coincident.find(marker => marker.count === 3);
@@ -1559,6 +1563,15 @@ for (const [partlyVisible, fullyOutside] of [
 ]) {
   assert.equal(stationOverlayVisibility(stationPinRectangle(partlyVisible, layout), pinViewport), 'partial');
   assert.equal(stationOverlayVisibility(stationPinRectangle(fullyOutside, layout), pinViewport), 'outside');
+}
+
+for (const { names, ids, zoom } of [
+  { names: 'Flying V and Seaoil on Buhay na Tubig Road', ids: ['traffic_a/16123260', 'traffic_a/15352282'], zoom: 16.5 },
+  { names: 'PTT and Gasso in Bayan Luma', ids: ['traffic/1439194313', 'traffic_a/16272709'], zoom: 14.5 },
+]) {
+  const markers = stationMarkers({ ...stationView, zoom });
+  assert(ids.every(id => markers.some(marker => marker.id === id && marker.count === 1)),
+    `${names} appear individually when their visible pins fit`);
 }
 
 console.log('PASS station markers cross city boundaries, stay spaced, and follow the map viewport');

@@ -1,6 +1,6 @@
 import data from './data/fuel-stations.json';
 import { containsFeature, MAX_ZOOM, world } from './geometry';
-import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinRectanglesOverlap } from './station-pin';
+import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinsOverlap } from './station-pin';
 import type { Bounds, City, Feature, Point, Viewport } from './types';
 
 export type Station = { id: string; name: string; lat: number; lng: number };
@@ -45,7 +45,8 @@ function clustersAtZoom(pins: ProjectedPin[], zoom: number): StationMarker[] {
         const neighbors = grid.get(key(group.column + dx, group.row + dy));
         if (!neighbors) continue;
         for (const candidate of neighbors) {
-          if (candidate === group || !stationPinRectanglesOverlap(group.rectangle, candidate.rectangle)) continue;
+          if (candidate === group || !stationPinsOverlap(group.rectangle, candidate.rectangle,
+            group.marker.count === 1 && candidate.marker.count === 1)) continue;
           const distance = Math.hypot(group.point[0] - candidate.point[0], group.point[1] - candidate.point[1]);
           if (distance < nearestDistance) {
             nearest = candidate;
