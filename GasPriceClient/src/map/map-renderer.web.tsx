@@ -10,7 +10,7 @@ import { createStationPin, renderStationPin } from './station-marker.web';
 import { isSelectedStation, stationOverlayCandidates, stationPinPoint, type StationMarker } from './stations';
 import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinTitle } from './station-prices';
-import { cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
+import { AREA_FIT_PADDING, cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
@@ -519,7 +519,7 @@ export default function MapRenderer(props: MapRendererProps) {
     if (!props.focusBounds) { focusedBounds.current = null; return; }
     if (!ready || !map.current || props.active === false || !host.current?.clientWidth || focusedBounds.current === props.focusBounds) return;
     cancelCameraAnimation();
-    map.current.fitBounds(literalBounds(props.focusBounds), 36);
+    map.current.fitBounds(literalBounds(props.focusBounds), AREA_FIT_PADDING);
     focusedBounds.current = props.focusBounds;
   }, [ready, props.focusBounds, props.active, cancelCameraAnimation]);
   useEffect(() => {
@@ -532,11 +532,11 @@ export default function MapRenderer(props: MapRendererProps) {
     focusedLocation.current = point;
 
     if (!point.animate && point.areaBounds && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      instance.fitBounds(literalBounds(point.areaBounds), 36);
+      instance.fitBounds(literalBounds(point.areaBounds), AREA_FIT_PADDING);
       return;
     }
     const [lng, lat] = point.center;
-    const zoom = point.areaBounds ? fitZoom(point.areaBounds, width, height, 36) : point.zoom;
+    const zoom = point.areaBounds ? fitZoom(point.areaBounds, width, height, AREA_FIT_PADDING) : point.zoom;
     moveCamera(instance, { lat, lng }, zoom, !!point.animate);
   }, [ready, props.locationFocus, props.active, cancelCameraAnimation, moveCamera]);
   useEffect(() => {

@@ -677,6 +677,24 @@ function lifecycle(h, initial = {}, requestLocation = async () => null) {
     'Show the native edge indicator pointing up toward the offscreen Imus anchor');
   const imusPrices = imusSnapshot.prices.get(imus.id);
   const [compact] = placeLabels(imusSnapshot, null);
+  const neighboringCard = { ...compact, id: 'neighbor', labelPoint: [121, 14.43] };
+  for (const [width, height, compactLayout] of [[360, 520, true], [1200, 700, false]]) {
+    const fittedZoom = geometry.fitZoom(imus.bbox, width, height, geometry.AREA_FIT_PADDING);
+    const positionsAt = (zoom, selected = imus.id) => {
+      const viewport = { ...clipped, width, height, zoom };
+      return placeFuelMapLabels({ labels: [compact, neighboringCard], viewport, selected, compact: compactLayout,
+        level: h.load('hierarchy').mapLevel(index, viewport), sizes: new Map([[imus.id, compact], [neighboringCard.id, neighboringCard]]),
+        projectPoint: ([lng]) => [lng === 121 ? width * 0.75 : width * 0.25, height / 2],
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+    };
+    assert.equal(positionsAt(fittedZoom).has(imus.id), false, 'Hide the selected card at the fitted zoom');
+    assert.equal(positionsAt(fittedZoom + 0.25).has(imus.id), false, 'Keep the selected card hidden when zooming in');
+    assert(positionsAt(fittedZoom - 0.25).has(imus.id), 'Restore the selected card when zooming out within Cities');
+    assert.equal(positionsAt(h.load('hierarchy').zoomForLevel(index, { width, height }, 'province')).has(imus.id), false,
+      'Hide the selected city card at the Provinces level');
+    assert(positionsAt(fittedZoom).has(neighboringCard.id), 'Keep neighboring cards visible at the fitted zoom');
+    assert(positionsAt(fittedZoom, null).has(imus.id), 'Show the same card when the city is unselected');
+  }
   const displayRows = label => Array.from(label.priceRows, ({ fuel, text }) => [fuel, text]);
   assert.deepEqual(displayRows(compact), [
     ['gasoline', `₱${imusPrices.gasoline.minPrice.toFixed(2)}`],

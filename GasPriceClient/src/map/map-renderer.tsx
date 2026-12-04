@@ -12,7 +12,7 @@ import { stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinL
 import { isSelectedStation, stationOverlayCandidates, stationPinPoint } from './stations';
 import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-prices';
-import { boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
@@ -138,7 +138,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     if (!ready || !size.width || active === false || focusedBounds.current === focusBounds) return;
     const frame = requestAnimationFrame(() => {
       const [longitude, latitude] = boundsCenter(focusBounds);
-      map.current?.setCamera({ center: { latitude, longitude }, zoom: Math.min(MAX_ZOOM, fitZoom(focusBounds, size.width, size.height, 36)), pitch: 0, heading: 0 });
+      map.current?.setCamera({ center: { latitude, longitude }, zoom: Math.min(MAX_ZOOM, fitZoom(focusBounds, size.width, size.height, AREA_FIT_PADDING)), pitch: 0, heading: 0 });
       focusedBounds.current = focusBounds;
     });
     return () => cancelAnimationFrame(frame);
@@ -149,7 +149,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const frame = requestAnimationFrame(() => {
       const { center, zoom, areaBounds } = locationFocus;
       const camera = { center: coordinate(center),
-        zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, 36) : zoom, pitch: 0, heading: 0 };
+        zoom: areaBounds ? fitZoom(areaBounds, size.width, size.height, AREA_FIT_PADDING) : zoom, pitch: 0, heading: 0 };
       if (locationFocus.animate && !reduceMotion) map.current?.animateCamera(camera, { duration: MAP_CAMERA_DURATION_MS });
       else map.current?.setCamera(camera);
       focusedLocation.current = locationFocus;
@@ -213,7 +213,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   }), [shapes, visibleBounds, selected, hideAreaBoundaries, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
-    ? { ...snapshot.viewport, ...size, bounds: liveBounds ?? snapshot.viewport.bounds } : null;
+    ? (liveBounds && stationView) || { ...snapshot.viewport, ...size } : null;
   const userPosition = userPoint && labelViewport && inBox(userPoint, labelViewport.bounds)
     ? project(userPoint, labelViewport) : null;
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());

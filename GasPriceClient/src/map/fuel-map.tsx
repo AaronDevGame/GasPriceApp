@@ -23,7 +23,7 @@ import { StationPriceDetails, type StationDirectionsState } from './station-pric
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
 import { defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, zoomForLevel } from './hierarchy';
-import { boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
 import { requestLocation } from '@/fuel/location';
@@ -339,13 +339,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
   const defaultCityView = !canLocate && !manualArea && !!defaultCityId && selected === defaultCityId;
-  const cityBoundsForControl = manualArea?.bbox ?? metroBounds;
-  const cityCenter = canLocate ? locationFocus?.center : cityBoundsForControl && boundsCenter(cityBoundsForControl);
+  const defaultCity = useMemo(() => snapshot.index?.cities.find(city => city.id === defaultCityId), [snapshot.index, defaultCityId]);
+  const fallbackCity = manualArea ?? defaultCity;
+  const cityCenter = canLocate ? locationFocus?.center : fallbackCity && boundsCenter(fallbackCity.bbox);
   const viewportCenter = viewport && boundsCenter(viewport.bounds);
-  const centeredOnCity = !!(cityCenter && viewport && viewportCenter &&
-    Math.abs(cityCenter[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
-    Math.abs(cityCenter[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
-  const cityViewActive = defaultCityView ? !viewport || centeredOnCity : !positionView && centeredOnCity &&
+  const isCenteredOn = (point?: Point) => !!(point && viewport && viewportCenter &&
+    Math.abs(point[0] - viewportCenter[0]) <= (viewport.bounds[2] - viewport.bounds[0]) / 8 &&
+    Math.abs(point[1] - viewportCenter[1]) <= (viewport.bounds[3] - viewport.bounds[1]) / 8);
+  const centeredOnCity = isCenteredOn(cityCenter);
+  const centeredOnMetro = isCenteredOn(metroBounds && boundsCenter(metroBounds));
+  const cityViewActive = defaultCityView ? !viewport || centeredOnCity || centeredOnMetro : !positionView && centeredOnCity &&
     (canLocate ? !browsingOtherArea : selected === manualArea?.id);
   const cityViewDisabled = !canLocate && (manualArea ? !viewport : !defaultCityId);
   const centerOnMetroManila = () => {
@@ -418,10 +421,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!snapshot.index || !snapshot.viewport) return;
     const area = mapAreas(snapshot.index, mapLevel(snapshot.index, snapshot.viewport)).find(value => value.id === id);
     if (!area) return;
-    if (zoomToArea) {
+    if (zoomToArea || !area.id.includes(':')) {
       const { width, height } = snapshot.viewport;
       setZoomCommand({ location: locationFocus, areaId: id, focus: {
-        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, 36), animate: true,
+        center: boundsCenter(area.bbox), zoom: fitZoom(area.bbox, width, height, AREA_FIT_PADDING), animate: true,
       } });
     }
     if (!authenticated) return;
@@ -435,7 +438,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   }, [authenticated, snapshot.index, snapshot.viewport, locations, onLocationChange, targetId, openStation, locationFocus]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport) : metroBounds ? 'city' : 'country';
   const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
-  const metroButtonActive = defaultCityView && centeredOnCity && level === 'city';
+  const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
@@ -559,16 +562,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         onLayout={event => setLocationControlWidth(event.nativeEvent.layout.width)}>
         <Pressable accessibilityRole="button" accessibilityLabel="My city"
           accessibilityHint={canLocate || manualArea ? 'Fit the map to your city.'
-            : 'Return to the default Manila view.'}
+            : 'Fit the map to the City of Manila.'}
           accessibilityState={{ selected: cityViewActive, disabled: cityViewDisabled }}
           disabled={cityViewDisabled}
           onPress={() => {
             if (returnToLocation()) return;
-            if (manualArea && viewport) {
+            if (fallbackCity && viewport) {
               clearSelection();
-              setMapSelection({ id: manualArea.id, targetId });
-              setZoomCommand({ location: locationFocus, focus: { center: boundsCenter(manualArea.bbox),
-                zoom: fitZoom(manualArea.bbox, viewport.width, viewport.height, 36), animate: true } });
+              setMapSelection({ id: fallbackCity.id, targetId });
+              setZoomCommand({ location: locationFocus, areaId: fallbackCity.id, focus: { center: boundsCenter(fallbackCity.bbox),
+                zoom: fitZoom(fallbackCity.bbox, viewport.width, viewport.height, AREA_FIT_PADDING), animate: true } });
               return;
             }
             if (!manualArea) centerOnMetroManila();
