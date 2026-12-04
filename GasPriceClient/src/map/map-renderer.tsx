@@ -304,7 +304,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     shimmerOffset.set(withRepeat(withTiming(100, { duration: mapLabelShimmer.durationMs, easing: Easing.linear }), -1));
     return () => cancelAnimation(shimmerOffset);
   }, [showShimmer, shimmerOffset]);
-  const renderContents = (label: MapLabel, edge: boolean, nameOnly = false) => {
+  const renderContents = (label: MapLabel, edge: boolean) => {
     const highlighted = label.id === selected;
     const hasPrices = label.priceRows.length > 0;
     const pending = label.pending;
@@ -313,9 +313,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
       : { fontSize: label.fontSize, lineHeight: mapLabelCard.lineHeight }];
     return <>
-      <Text numberOfLines={edge || nameOnly ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
+      <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
         muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
-      {!pending && !nameOnly && <>
+      {!pending && <>
         {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
           {label.priceRows.map(({ fuel, text, edgeText, fuelLabel }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
@@ -397,7 +397,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
           </View>}
           {pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
-            : renderContents(label, edge, position.nameOnly)}
+            : renderContents(label, edge)}
         </>;
         return <Fragment key={label.id}>
           {leader && <View pointerEvents="none" style={[styles.cityLeader, {

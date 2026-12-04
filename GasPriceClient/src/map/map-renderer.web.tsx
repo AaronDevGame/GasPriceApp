@@ -63,7 +63,6 @@ type LabelCard = {
   button: HTMLButtonElement;
   name: HTMLSpanElement;
   tail?: HTMLSpanElement;
-  leader?: HTMLSpanElement;
   regular: HTMLSpanElement;
   compact?: HTMLSpanElement;
   edge: boolean;
@@ -160,7 +159,6 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const regular = document.createElement('span');
             const compact = fuelCardEdgeIndicatorsEnabled ? document.createElement('span') : undefined;
             regular.style.display = 'contents';
-            regular.className = classes.labelDetails;
             card.append(regular);
             if (compact) {
               compact.style.display = 'none';
@@ -293,25 +291,13 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const { label, positioner, priority } = card;
             const position = positions?.get(label.id);
             const edge = position?.tailAngle !== undefined;
-            positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position?.nameOnly ? classes.regionNameOnly : position ? classes.contentCard : '';
+            positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position ? classes.contentCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
-            if (card.leader) card.leader.hidden = !position?.leader;
             if (position) {
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);
               positioner.style.zIndex = String(mapLabelLayer(position) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               positioner.style.opacity = String(position.opacity ?? 1);
-              if (position.nameOnly) positioner.style.setProperty('--region-chip-width', `${position.width}px`);
-              if (position.leader) {
-                if (!card.leader) {
-                  card.leader = document.createElement('span');
-                  card.leader.className = classes.labelLeader;
-                  positioner.appendChild(card.leader);
-                }
-                card.leader.style.width = `${position.leader.length}px`;
-                card.leader.style.transform = `rotate(${position.leader.angle + Math.PI}rad)`;
-                card.leader.style.backgroundColor = card.button.style.borderColor;
-              }
               setEdgeAppearance(card, edge);
               if (edge && card.tail) {
                 const scale = position.scale ?? 1;

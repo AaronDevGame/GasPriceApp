@@ -58,7 +58,7 @@ export type LabelRectangle = { x: number; y: number; width: number; height: numb
 type LabelSize = Pick<Viewport, 'width' | 'height'>;
 type EdgeLabelPosition = LabelRectangle & { tailAngle: number; opacity: number; scale: number };
 type LabelPosition = LabelRectangle & { atEdge: boolean; tailAngle?: number; opacity?: number; scale?: number;
-  pin?: boolean; nameOnly?: boolean; leader?: CityLabelPosition['leader'] };
+  pin?: boolean; leader?: CityLabelPosition['leader'] };
 const cardInset = 8;
 const edgeMarkerInset = 4;
 const labelGap = 8;
@@ -304,59 +304,6 @@ function placeAnchoredLabels(labels: readonly MapLabel[], viewport: LabelSize, p
   return positions;
 }
 
-function placeRegionLabels(labels: readonly MapLabel[], viewport: LabelSize, projectPoint: (point: Point) => Point | null,
-  controls: readonly LabelRectangle[]) {
-  const anchored = labels.flatMap(label => {
-    const anchor = projectPoint(label.labelPoint);
-    return anchor && anchor[0] >= 0 && anchor[0] <= viewport.width && anchor[1] >= 0 && anchor[1] <= viewport.height
-      ? [{ label, anchor }] : [];
-  });
-  const layout = (compact: boolean, placed?: ReadonlyMap<string, LabelPosition>) => {
-    const positions = new Map(placed);
-    const occupied = [...controls, ...positions.values()];
-    for (const { label, anchor } of anchored) {
-      if (positions.has(label.id)) continue;
-      const width = compact ? Math.min(label.width, 160, (viewport.width - 2 * cardInset - labelGap) / 2) : label.width;
-      const height = compact ? 30 : label.height;
-      const minX = cardInset + width / 2, maxX = viewport.width - minX;
-      const minY = cardInset + height / 2, maxY = viewport.height - minY;
-      if (width <= 0 || minX > maxX || minY > maxY) continue;
-      // A nearest free position either preserves an anchor coordinate or touches a margin or obstacle.
-      const xs = [minX, Math.max(minX, Math.min(maxX, anchor[0])), maxX];
-      const ys = [minY, Math.max(minY, Math.min(maxY, anchor[1])), maxY];
-      for (const box of occupied) {
-        const dx = (width + box.width) / 2 + labelGap;
-        const dy = (height + box.height) / 2 + labelGap;
-        xs.push(box.x - dx, box.x + dx);
-        ys.push(box.y - dy, box.y + dy);
-      }
-      let best: LabelPosition | undefined;
-      let nearest = Infinity;
-      for (const x of xs) {
-        if (x < minX || x > maxX) continue;
-        for (const y of ys) {
-          if (y < minY || y > maxY) continue;
-          const dx = x - anchor[0], dy = y - anchor[1];
-          const distance = dx ** 2 + dy ** 2;
-          if (distance >= nearest || overlapsLabel(x, y, width, height, occupied)) continue;
-          nearest = distance;
-          const displaced = Math.abs(dx) > width / 2 || Math.abs(dy) > height / 2;
-          best = { x, y, width, height, atEdge: false, nameOnly: compact,
-            leader: displaced ? { anchor, length: Math.sqrt(distance), angle: Math.atan2(dy, dx) } : undefined };
-        }
-      }
-      if (!best) continue;
-      positions.set(label.id, best);
-      occupied.push(best);
-    }
-    return positions;
-  };
-  const fullCards = layout(false);
-  if (fullCards.size === anchored.length) return fullCards;
-  const mixed = layout(true, fullCards);
-  return mixed.size === anchored.length ? mixed : layout(true);
-}
-
 export function placeFuelMapLabels({ labels, viewport, projectPoint, level, compact = false, selected, sizes,
   locationControlWidth, hasZoomControl, collisionHidden }: {
   labels: readonly MapLabel[]; viewport: LabelSize & Pick<Viewport, 'zoom'>; projectPoint: (point: Point) => Point | null;
@@ -379,7 +326,6 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, comp
     return level === 'city' && viewport.zoom < fittedZoom - 0.01;
   }).map(label => ({ ...label, ...sizes.get(label.id) }));
   const controls = cityLabelControls(viewport, locationControlWidth, hasZoomControl);
-  if (level === 'region') return placeRegionLabels(measured, viewport, projectPoint, controls);
   if (level === 'city') {
     if (!compact) {
       // An estimate can hide neighboring cards and leave them hidden after measurement.
