@@ -768,7 +768,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     ['diesel', `₱${imusPrices.diesel.minPrice.toFixed(2)}`],
   ]);
   assert.equal(compact.coverage, '');
-  assert.equal(compact.height, 14 + 3 * 16);
+  assert.equal(compact.height, 12 + 3 * 16, 'Regular cards use a 1 px border');
   assert.match(compact.accessibilityLabel, /Gasoline lowest price .+ per liter, Diesel lowest price .+ per liter/);
   assert.deepEqual(Array.from(imusLabel.priceRows, row => row.text), [rangeText(imusPrices.gasoline), rangeText(imusPrices.diesel)]);
   assert.equal(imusLabel.coverage, h.load('labels').cityPriceLabel(imusPrices));
@@ -778,6 +778,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   assert.equal(withoutPrices.coverage, 'No recent report');
   assert.equal(withoutPrices.accessibilityLabel, `${withoutPrices.name}, No recent report`);
   assert.equal(withoutPrices.height, imusLabel.height - 30, 'Omitting both price rows shrinks the card');
+  const [unselectedWithoutPrices] = mapLabels({ ...imusSnapshot, prices: new Map() }, null);
+  assert.equal(withoutPrices.width, unselectedWithoutPrices.width + 2, 'Selection adds 1 px to each side');
+  assert.equal(withoutPrices.height, unselectedWithoutPrices.height + 2, 'Selection adds 1 px to the top and bottom');
   const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
   assert(pendingDuringPan.pending);
@@ -1236,7 +1239,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     };
     const [card] = labelsAtWidth(1200);
     assert.deepEqual(Array.from(card.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel'], level);
-    assert.equal(card.height, 14 + 3 * 16, level);
+    assert.equal(card.height, 12 + 3 * 16, level);
     const measured = { width: 185, height: 28 };
     const placed = placeFuelMapLabels({ labels: [card], viewport: overview.viewport, level, selected: null,
       projectPoint: () => [600, 280], sizes: new Map([[card.id, measured]]), locationControlWidth: 0,

@@ -15,7 +15,7 @@ import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-p
 import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel } from './hierarchy';
-import { edgeMarker, type MapLabel, mapLabelCard, mapLabelColors, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
@@ -218,13 +218,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     ? project(userPoint, labelViewport) : null;
   const [measurements, setMeasurements] = useState<ReadonlyMap<string, { key: string; width: number; height: number }>>(new Map());
   const measuredSizes = new Map<string, { width: number; height: number }>();
-  const toMeasure: { label: MapLabel; key: string }[] = [];
+  const toMeasure: { label: MapLabel; key: string; borderWidth: number }[] = [];
   if (labelViewport) {
     for (const label of candidates) {
-      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.pending]);
+      const { borderWidth } = label.id === selected ? mapLabelAppearance.selected : mapLabelAppearance.neutral;
+      const key = JSON.stringify([size.width, label.name, label.priceRows, label.coverage, label.pending, borderWidth]);
       const measured = measurements.get(label.id);
       if (measured?.key === key) measuredSizes.set(label.id, { width: measured.width, height: measured.height });
-      else toMeasure.push({ label, key });
+      else toMeasure.push({ label, key, borderWidth });
     }
   }
   const collisionHidden = new Set(hiddenCityCards);
@@ -353,8 +354,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       stations={stations} cardStations={cardStations} userPoint={userPoint} pricing={stationPricing} />}
     {!!toMeasure.length && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.measurements]}>
-      {toMeasure.map(({ label, key }) => <View key={key + label.id}
-        style={[styles.label, styles.contentCard, styles.measureCard, { maxWidth: Math.max(0, size.width - 2 * cityCardInset) },
+      {toMeasure.map(({ label, key, borderWidth }) => <View key={key + label.id}
+        style={[styles.label, styles.contentCard, styles.measureCard, { borderWidth, maxWidth: Math.max(0, size.width - 2 * cityCardInset) },
           label.pending && styles.loadingCard]}
         onLayout={({ nativeEvent: { layout: { width, height } } }) => {
           setMeasurements(old => new Map(old).set(label.id, { key, width, height }));
@@ -371,14 +372,18 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
         const left = position.x - width / 2, top = position.y - height / 2;
         const highlighted = label.id === selected;
         const pending = label.pending;
-        const colors = highlighted ? mapLabelColors.selected : mapLabelColors.neutral;
+        const colors = highlighted ? mapLabelAppearance.selected : mapLabelAppearance.neutral;
         const { leader, pin } = position;
         const surfaceStyle = [styles.label, edge ? styles.edgeLabel : styles.contentCard,
           !edge && pending && styles.loadingCard, { width, height,
-            backgroundColor: colors.background, borderColor: colors.border }, pin && styles.cityPin];
+            backgroundColor: colors.background, borderColor: colors.border, borderWidth: colors.borderWidth }, pin && styles.cityPin];
         const contents = <>
           {edge && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${position.tailAngle}rad` }] }]}>
-            <View style={[styles.edgeTail, { borderLeftColor: colors.border }]} />
+            <View style={[styles.edgeTail, {
+              left: edgeMarker.diameter - edgeMarker.tailOverlap - colors.borderWidth,
+              top: edgeMarker.diameter / 2 - edgeMarker.tailHalfWidth - colors.borderWidth,
+              borderLeftColor: colors.border,
+            }]} />
           </View>}
           {pending && showShimmer && !pin && <View pointerEvents="none"
             style={[styles.loadingSurface, edge && styles.edgeLabel]}>
@@ -433,7 +438,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 }, unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   notice: { color: '#E8EDF5', textAlign: 'center' }, warning: { position: 'absolute', top: 10, left: 12, right: 12, padding: 10, backgroundColor: '#243142' },
   label: { padding: mapLabelCard.padding, borderRadius: mapLabelCard.borderRadius, alignItems: 'center',
-    justifyContent: 'center', borderWidth: mapLabelCard.borderWidth },
+    justifyContent: 'center' },
   contentCard: { paddingHorizontal: mapLabelCard.contentPaddingX, paddingVertical: mapLabelCard.contentPaddingY },
   measurements: { opacity: 0 },
   measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
@@ -448,14 +453,13 @@ const styles = StyleSheet.create({
   edgeLabel: { borderRadius: edgeMarker.diameter / 2, padding: edgeMarker.padding },
   edgeName: { fontSize: edgeMarker.nameFontSize },
   edgeTail: {
-    position: 'absolute', width: 0, height: 0, left: edgeMarker.diameter - edgeMarker.tailOverlap - mapLabelCard.borderWidth,
-    top: edgeMarker.diameter / 2 - edgeMarker.tailHalfWidth - mapLabelCard.borderWidth, borderLeftWidth: edgeMarker.tailLength,
+    position: 'absolute', width: 0, height: 0, borderLeftWidth: edgeMarker.tailLength,
     borderTopWidth: edgeMarker.tailHalfWidth, borderBottomWidth: edgeMarker.tailHalfWidth,
     borderTopColor: 'transparent', borderBottomColor: 'transparent',
   },
   loadingSurface: { ...StyleSheet.absoluteFill, borderRadius: mapLabelCard.borderRadius, overflow: 'hidden' },
   skeletonHighlight: { ...StyleSheet.absoluteFill, experimental_backgroundImage: mapLabelShimmer.gradient },
-  unavailableText: { color: mapLabelColors.unavailableText },
+  unavailableText: { color: mapLabelAppearance.unavailableText },
   noReport: { fontStyle: 'italic' },
   retry: { padding: 10, marginTop: 6, borderRadius: 8, backgroundColor: '#354B64' },
   priceRows: { alignSelf: 'stretch' },

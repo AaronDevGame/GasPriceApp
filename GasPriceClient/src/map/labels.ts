@@ -3,12 +3,12 @@ import { areaPrices, fuelCardAreas, fuelCardEdgeIndicatorsEnabled, fuelCardPoint
 import { cityCardInset, cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
-export const mapLabelColors = {
-  selected: { background: '#2C211B', border: '#FF8A3D' },
-  neutral: { background: '#101419', border: '#65778E' },
+export const mapLabelAppearance = {
+  selected: { background: '#2C211B', border: '#FF8A3D', borderWidth: 2 },
+  neutral: { background: '#101419', border: '#65778E', borderWidth: 1 },
   unavailableText: '#E7EBF0',
 };
-export const mapLabelCard = { borderWidth: 2, borderRadius: 7, fontWeight: '600' as const, lineHeight: 16,
+export const mapLabelCard = { borderRadius: 7, fontWeight: '600' as const, lineHeight: 16,
   padding: 4, contentPaddingX: 8, contentPaddingY: 5, loadingPaddingY: 3 };
 export const mapLabelShimmer = {
   durationMs: 1100,
@@ -267,11 +267,13 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null, cardVi
     const coverageLines = coverage ? coverage.split('\n') : [];
     const textWidth = (line: string, size = fontSize) => line.length * size * 0.64;
     const priceWidths = priceRows.map(({ fuelLabel, text }) => textWidth(fuelLabel + text) + mapLabelPriceGap);
-    const horizontalPadding = 2 * (mapLabelCard.contentPaddingX + mapLabelCard.borderWidth);
+    const { borderWidth } = isSelected ? mapLabelAppearance.selected : mapLabelAppearance.neutral;
+    const horizontalPadding = 2 * (mapLabelCard.contentPaddingX + borderWidth);
+    const verticalPadding = 2 * (mapLabelCard.contentPaddingY + borderWidth);
     const maxWidth = Math.max(0, (cardViewportWidth || viewport.width) - 2 * cityCardInset);
     const coverageFontSize = priceRows.length ? mapLabelCoverage.fontSize : fontSize;
     const coverageLineHeight = priceRows.length ? mapLabelCoverage.lineHeight : mapLabelCard.lineHeight;
-    const height = pending ? 24 : 14 + (1 + priceRows.length) * mapLabelCard.lineHeight + coverageLines.length * coverageLineHeight;
+    const height = pending ? 24 : verticalPadding + (1 + priceRows.length) * mapLabelCard.lineHeight + coverageLines.length * coverageLineHeight;
     const contentWidth = Math.max(textWidth(name), ...coverageLines.map(line => textWidth(line, coverageFontSize)), ...priceWidths);
     const width = Math.min(maxWidth, contentWidth + horizontalPadding);
     const pointOverride = fuelCardPointOverride(area);
