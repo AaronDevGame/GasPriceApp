@@ -1271,13 +1271,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const tuba = index.cities.find(city => city.name === 'Tuba' && city.groupName === 'Benguet');
   const cebu = index.cities.find(city => city.groupName === 'Cebu' && city.name === 'City of Naga');
   const davao = index.cities.find(city => city.name === 'City of Davao');
-  for (const width of [390, 1200]) {
+  for (const width of [320, 390, 1200]) {
     const drill = harness();
     const locationChanges = [];
     const ui = lifecycle(drill, { onLocationChange: (location, cityId) => locationChanges.push([location, cityId]) });
     await ui.settle();
     const renderer = () => ui.camera().props;
-    const viewport = { ...overview.viewport, width };
+    const viewport = { ...overview.viewport, width, height: width < 900 ? 500 : 550 };
     const resetTo = async (level, button) => {
       pressMapButton(ui, button);
       await ui.settle();
@@ -1293,8 +1293,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
       assert.equal(renderer().zoomFocus, null);
+      if (level !== 'city') assert(renderer().snapshot.features.some(feature => feature.id === areaId),
+        'The selected area has a boundary to highlight before the camera moves');
       assert.equal(hierarchy.mapLevel(index, renderer().snapshot.viewport, renderer().snapshot.drillDown), level);
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 280));
       await ui.settle();
       const focus = renderer().zoomFocus;
       const { zoom, center, animate } = focus;
@@ -1317,7 +1319,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     renderer().onSelect(country.id, true);
     await ui.settle();
     renderer().onCameraGesture();
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await new Promise(resolve => setTimeout(resolve, 280));
     await ui.settle();
     assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
     for (const sample of [cebu, davao, imus]) {
@@ -1327,6 +1329,24 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await tapArea('island', islandId, 'Show regions');
       const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), new Set(regions.map(area => area.id)));
+      const priced = drill.feed(regions.flatMap(area => area.members.map(city => city.id))).items;
+      const labels = drill.load('labels').mapLabels({ ...renderer().snapshot, prices: new Map(priced.map(price => [price.cityId, price])) }, null);
+      assert(labels.every(label => label.priceRows.length === 2));
+      const { center, zoom } = renderer().zoomFocus;
+      const [cx, cy] = geometry.world(center);
+      const scale = 256 * 2 ** zoom;
+      const projectPoint = point => {
+        const [x, y] = geometry.world(point);
+        return [(x - cx) * scale + viewport.width / 2, (y - cy) * scale + viewport.height / 2];
+      };
+      const placed = placeFuelMapLabels({ labels, viewport: { ...viewport, zoom }, projectPoint, level: 'region',
+        selected: null, sizes: new Map(), locationControlWidth: 196, hasZoomControl: true, collisionHidden: new Set() });
+      assert.deepEqual(new Set(placed.keys()), new Set(regions.map(area => area.id)), `All ${islandId} regions are visible at ${width}px`);
+      for (const [id, card] of placed) for (const [otherId, other] of placed) {
+        if (id === otherId) continue;
+        assert(Math.abs(card.x - other.x) >= (card.width + other.width) / 2 ||
+          Math.abs(card.y - other.y) >= (card.height + other.height) / 2, 'Region cards must remain individually tappable');
+      }
       await resetTo('country', 'Show nationwide');
     }
     await tapArea('country', country.id, 'Show island groups');

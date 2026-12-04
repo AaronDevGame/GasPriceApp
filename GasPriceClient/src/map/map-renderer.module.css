@@ -17,6 +17,25 @@
   padding-block: var(--loading-card-padding-y) !important;
 }
 
+.regionNameOnly button {
+  width: var(--region-chip-width) !important;
+  height: 30px !important;
+}
+
+.regionNameOnly .labelDetails {
+  display: none !important;
+}
+
+.labelLeader {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1px;
+  transform-origin: left center;
+  pointer-events: none;
+  z-index: -1;
+}
+
 .cityPin button {
   width: var(--city-pin-size) !important;
   height: var(--city-pin-size) !important;

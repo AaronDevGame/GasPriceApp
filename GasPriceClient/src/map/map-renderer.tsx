@@ -212,12 +212,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const visibleBounds = snapshot.viewport?.bounds;
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
     const highlighted = shape.areaId === selected;
-    const area = highlighted ? fuelMapAreas.selected : fuelMapAreas.neutral;
+    const area = highlighted ? (areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
       tappable onPress={() => onSelect(shape.areaId, true)} strokeWidth={!hideAreaBoundaries && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={hideAreaBoundaries ? 'transparent' : area.fill + alpha} />;
-  }), [shapes, visibleBounds, selected, hideAreaBoundaries, onSelect]);
+  }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? (liveBounds && stationView) || { ...snapshot.viewport, ...size } : null;
@@ -304,7 +304,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     shimmerOffset.set(withRepeat(withTiming(100, { duration: mapLabelShimmer.durationMs, easing: Easing.linear }), -1));
     return () => cancelAnimation(shimmerOffset);
   }, [showShimmer, shimmerOffset]);
-  const renderContents = (label: MapLabel, edge: boolean) => {
+  const renderContents = (label: MapLabel, edge: boolean, nameOnly = false) => {
     const highlighted = label.id === selected;
     const hasPrices = label.priceRows.length > 0;
     const pending = label.pending;
@@ -313,9 +313,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
       : { fontSize: label.fontSize, lineHeight: mapLabelCard.lineHeight }];
     return <>
-      <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
+      <Text numberOfLines={edge || nameOnly ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
         muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
-      {!pending && <>
+      {!pending && !nameOnly && <>
         {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
           {label.priceRows.map(({ fuel, text, edgeText, fuelLabel }) => (
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
@@ -397,7 +397,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
           </View>}
           {pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
-            : renderContents(label, edge)}
+            : renderContents(label, edge, position.nameOnly)}
         </>;
         return <Fragment key={label.id}>
           {leader && <View pointerEvents="none" style={[styles.cityLeader, {

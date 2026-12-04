@@ -778,7 +778,7 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   assert.equal(locationButton().props.accessibilityState.selected, true);
   renderer().onSelect(bacoor, true); await mapHarness.settle();
-  await new Promise(resolve => setTimeout(resolve, 200)); await mapHarness.settle();
+  await new Promise(resolve => setTimeout(resolve, 280)); await mapHarness.settle();
   assert.equal(renderer().zoomFocus?.animate, true, 'Tapping a price label animates the camera to its area');
   assert.deepEqual([...renderer().zoomFocus.center], [...compile('map/geometry').boundsCenter(index.cities.find(city => city.id === bacoor).bbox)]);
   assert.equal(renderer().selected, bacoor, 'Selecting another city overrides the detected city highlight');
@@ -878,7 +878,7 @@ function harness(options = {}) {
   mapHarness.render(); await mapHarness.settle();
   const selectedLevels = () => levelButtons().filter(n => n.props.accessibilityState.selected);
   renderer().onSelect(imus.id); await mapHarness.settle();
-  await new Promise(resolve => setTimeout(resolve, 200)); await mapHarness.settle();
+  await new Promise(resolve => setTimeout(resolve, 280)); await mapHarness.settle();
   assert.equal(renderer().selected, imus.id, 'Tapping a city overrides the default selection');
   const geometry = compile('map/geometry');
   assert.equal(renderer().zoomFocus?.zoom, geometry.fitZoom(imus.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING),

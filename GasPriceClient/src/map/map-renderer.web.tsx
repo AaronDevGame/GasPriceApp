@@ -63,6 +63,7 @@ type LabelCard = {
   button: HTMLButtonElement;
   name: HTMLSpanElement;
   tail?: HTMLSpanElement;
+  leader?: HTMLSpanElement;
   regular: HTMLSpanElement;
   compact?: HTMLSpanElement;
   edge: boolean;
@@ -159,6 +160,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const regular = document.createElement('span');
             const compact = fuelCardEdgeIndicatorsEnabled ? document.createElement('span') : undefined;
             regular.style.display = 'contents';
+            regular.className = classes.labelDetails;
             card.append(regular);
             if (compact) {
               compact.style.display = 'none';
@@ -291,13 +293,25 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const { label, positioner, priority } = card;
             const position = positions?.get(label.id);
             const edge = position?.tailAngle !== undefined;
-            positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position ? classes.contentCard : '';
+            positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position?.nameOnly ? classes.regionNameOnly : position ? classes.contentCard : '';
             positioner.style.visibility = position ? 'visible' : 'hidden';
+            if (card.leader) card.leader.hidden = !position?.leader;
             if (position) {
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);
               positioner.style.zIndex = String(mapLabelLayer(position) * this.cards.size - priority);
               positioner.style.transform = `translate(${position.x + left}px, ${position.y + top}px)`;
               positioner.style.opacity = String(position.opacity ?? 1);
+              if (position.nameOnly) positioner.style.setProperty('--region-chip-width', `${position.width}px`);
+              if (position.leader) {
+                if (!card.leader) {
+                  card.leader = document.createElement('span');
+                  card.leader.className = classes.labelLeader;
+                  positioner.appendChild(card.leader);
+                }
+                card.leader.style.width = `${position.leader.length}px`;
+                card.leader.style.transform = `rotate(${position.leader.angle + Math.PI}rad)`;
+                card.leader.style.backgroundColor = card.button.style.borderColor;
+              }
               setEdgeAppearance(card, edge);
               if (edge && card.tail) {
                 const scale = position.scale ?? 1;
@@ -603,14 +617,14 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     for (const { shape, areaId, hasOutline } of shapes.current) {
       const selected = areaId === props.selected;
-      const area = selected ? fuelMapAreas.selected : fuelMapAreas.neutral;
+      const area = selected ? (props.areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
       shape.setOptions({
         strokeColor: area.stroke, strokeWeight: !props.hideAreaBoundaries && hasOutline ? (selected ? 2.5 : 1) : 0,
         fillColor: area.fill, fillOpacity: props.hideAreaBoundaries ? 0 : area.opacity,
         zIndex: selected ? 1 : 0,
       });
     }
-  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
+  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);

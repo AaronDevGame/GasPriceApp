@@ -1,5 +1,5 @@
 import { MapDataCache, MapRequestFailure, mapCache, priceRequestInterval } from './cache';
-import { areaBoundaries } from './area-boundaries';
+import { areaBoundaries, countryBoundary } from './area-boundaries';
 import { intersects, MAX_DETAIL_CITIES } from './geometry';
 import { fuelCardAreas, mapLevel, visibleAreas, type MapDrillDown } from './hierarchy';
 import type { CityPrices, MapSnapshot, Viewport } from './types';
@@ -148,6 +148,10 @@ export class MapController {
     if (this.selected === id) return;
     this.selected = id;
     const { index, viewport } = this.snapshot;
+    if (index && viewport && mapLevel(index, viewport, this.drillDown) === 'country' && countryBoundary(index.version)) {
+      this.publish();
+      return;
+    }
     // Both polygon and card taps can highlight an already drawn area immediately.
     if (index && viewport && areaBoundaries(mapLevel(index, viewport, this.drillDown), index.version)) return;
     this.publish();
@@ -167,7 +171,8 @@ export class MapController {
       const members = areas.flatMap(area => area.members);
       const detail = level === 'city' && members.length <= MAX_DETAIL_CITIES;
       const selected = areas.find(area => area.id === this.selected);
-      const outlines = areaBoundaries(level, this.cache.index!.version);
+      const version = this.cache.index!.version;
+      const outlines = areaBoundaries(level, version) ?? (level === 'country' && selected ? countryBoundary(version) : undefined);
       // A boundary failure must not prevent the independent batch price read (and vice versa).
       const results = await Promise.allSettled([
         outlines ? Promise.resolve() : this.cache.loadBoundaries(detail ? members : selected?.members ?? []),
@@ -233,8 +238,9 @@ export class MapController {
     const detail = level === 'city' && areas.length <= MAX_DETAIL_CITIES;
     const selected = areas.find(area => area.id === this.selected);
     const outlines = this.cache.index && areaBoundaries(level, this.cache.index.version);
+    const country = level === 'country' && selected && this.cache.index && countryBoundary(this.cache.index.version);
     const cityAreaIds = detail ? new Set(areas.map(area => area.id)) : undefined;
-    const features = outlines
+    const features = country ? [country] : outlines
       ? areas.flatMap(area => outlines.get(area.id) ?? [])
       : (cityAreaIds ? cities.filter(city => cityAreaIds.has(city.id)) : selected?.members ?? [])
         .flatMap(city => this.cache.feature(city.id) ?? []);

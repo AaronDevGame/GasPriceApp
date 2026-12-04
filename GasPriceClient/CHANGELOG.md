@@ -25,6 +25,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Highlight the Philippines boundary before zooming and keep every region in the chosen island group selectable when price cards would overlap.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.
