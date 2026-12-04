@@ -19,8 +19,12 @@ public class AppDbContext : DbContext
     public DbSet<FuelNewsSubscription> FuelNewsSubscriptions => Set<FuelNewsSubscription>();
     public DbSet<FuelNewsDelivery> FuelNewsDeliveries => Set<FuelNewsDelivery>();
 
+    public DbSet<StationPriceReport> StationPriceReports => Set<StationPriceReport>();
+    public DbSet<StationPriceEvidence> StationPriceEvidence => Set<StationPriceEvidence>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        StationPriceReportModel.Configure(modelBuilder);
         modelBuilder.Entity<FuelNews>(e =>
         {
             e.ToTable("fuel_news");

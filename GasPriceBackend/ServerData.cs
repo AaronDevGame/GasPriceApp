@@ -113,6 +113,13 @@ public static class ApiRoutes
     public const string AiChat = "/ai/chat";
     public const string AiFuelPrices = "/ai/fuel-prices";
     public const string FuelPrices = "/fuel-prices";
+    public const string StationPriceReports = FuelPrices + "/reports";
+    public const string StationPriceReportOcr = StationPriceReports + "/ocr";
+    public const string CurrentStationPrices = StationPriceReports + "/current";
+    public const string AdminStationPriceReports = "/admin" + StationPriceReports;
+    public const string AdminStationPriceReportOcr = AdminStationPriceReports + "/ocr";
+    public const string AdminStationPriceReport = AdminStationPriceReports + "/{reportId:guid}";
+    public const string AdminStationPriceEvidence = AdminStationPriceReports + "/evidence/{evidenceId:guid}";
     public const string FuelNews = "/fuel-news";
     public const string FuelAdvice = "/fuel-advice";
     public const string Mcp = "/mcp";
@@ -177,6 +184,9 @@ public static class RouteRegistry
         new(ApiRoutes.AiChat, "POST"),
         new(ApiRoutes.AiFuelPrices, "POST"),
         new(ApiRoutes.FuelPrices, "GET"),
+        new(ApiRoutes.StationPriceReports, "POST"),
+        new(ApiRoutes.StationPriceReportOcr, "POST"),
+        new(ApiRoutes.CurrentStationPrices, "GET"),
         new(ApiRoutes.FuelNews, "GET"),
         new(ApiRoutes.FuelAdvice, "GET"),
         new(ApiRoutes.Mcp, "POST"),
@@ -205,6 +215,11 @@ public static class RouteRegistry
         new(ApiRoutes.AdminFuelPriceAdjustmentsImport, "POST"),
         new(ApiRoutes.AdminFuelPriceAdjustmentsImportExtracted, "POST"),
         new(ApiRoutes.AdminFuelPriceAdjustmentsImportJob, "GET"),
+        new(ApiRoutes.AdminStationPriceReports, "POST"),
+        new(ApiRoutes.AdminStationPriceReports, "GET"),
+        new(ApiRoutes.AdminStationPriceReportOcr, "POST"),
+        new(ApiRoutes.AdminStationPriceReport, "PATCH"),
+        new(ApiRoutes.AdminStationPriceEvidence, "GET"),
         new(ApiRoutes.AdminDoeFuelPricesBenchmark, "POST"),
         new(ApiRoutes.AdminDoeFuelPricesBenchmarkJob, "GET"),
         new(ApiRoutes.AdminDoeFuelPricesImport, "POST"),
