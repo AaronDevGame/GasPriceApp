@@ -24,7 +24,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, NativeHeaderShadow, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -404,7 +404,7 @@ export default function FuelPricesScreen() {
             </Animated.View>
           </View>}
         </View>
-        {!mobileWeb && <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
+        {!mobileWeb && <View style={[styles.dashboardWidth, styles.stickyBar, gutters, areaAnchored && styles.anchoredAreaShadow,
           { backgroundColor: web ? WebHeaderBackground : areaAnchored ? theme.background : undefined }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
@@ -569,6 +569,7 @@ const styles = StyleSheet.create({
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
   stickyBar: { paddingBottom: 10 },
+  anchoredAreaShadow: { boxShadow: Platform.OS === 'web' ? WebHeaderShadow : NativeHeaderShadow },
   areaShadow: {
     boxShadow: Platform.OS === 'web'
       ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'

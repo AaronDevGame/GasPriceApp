@@ -147,7 +147,7 @@ function harness(options = {}) {
   };
   for (const name of ['themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
-  overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} } };
+  overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} }, WebHeaderShadow: '0px 6px 14px -6px #1234' };
   overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
@@ -447,7 +447,18 @@ function harness(options = {}) {
   map(h).onAreaSelectionChange('Visayas');
   await h.settle();
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
-  assert.deepEqual(Array.from(desktop.nodes().find(n => n.type === 'RefreshableScrollView').props.stickyHeaderIndices), [1]);
+  const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
+  const areaBackgroundShadow = () => desktopScroll().children[1].props.style.find(style => style?.boxShadow)?.boxShadow;
+  assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
+  desktopScroll().children[0].props.onLayout({ nativeEvent: { layout: { height: 100 } } });
+  await desktop.settle();
+  assert.equal(areaBackgroundShadow(), undefined, 'The background has no shadow before the Fuel area pins');
+  desktopScroll().onScroll({ nativeEvent: { contentOffset: { y: 100 } } });
+  await desktop.settle();
+  assert.ok(areaBackgroundShadow(), 'The pinned Fuel area background casts a shadow above the map');
+  desktopScroll().onScroll({ nativeEvent: { contentOffset: { y: 99 } } });
+  await desktop.settle();
+  assert.equal(areaBackgroundShadow(), undefined, 'The background shadow clears when the Fuel area unpins');
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
