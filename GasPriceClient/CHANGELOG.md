@@ -34,6 +34,7 @@
 - Show city and municipality names when opening the Fuel Map from the **Cities** pill, including from the nationwide view.
 - Restore the Philippines price card when zooming back out after opening Island groups from the map.
 - Keep web station pins, logos, and price cards at their intended size if the map stylesheet fails to load.
+- Explain when a station price photo is attached but OCR cannot match any prices to a fuel grade.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.
