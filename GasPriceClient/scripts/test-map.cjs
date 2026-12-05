@@ -1577,6 +1577,37 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
+const { guardMapClicks } = stationHarness.load('map-drag.web');
+const dragDocument = new EventTarget();
+const dragHost = Object.assign(new EventTarget(), { ownerDocument: dragDocument });
+const clickGuard = guardMapClicks(dragHost);
+const pointer = (target, type, x, y, detail = 0) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
+  pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, detail,
+}));
+const pressCard = () => pointer(dragHost, 'pointerdown', 100, 100);
+const releaseCard = (x, y) => pointer(dragDocument, 'pointerup', x, y);
+const clickCard = () => pointer(dragHost, 'click', 100, 100, 1);
+pressCard();
+assert(pointer(dragDocument, 'pointermove', 100, 64), 'Movement is still available to pan the map');
+pointer(dragDocument, 'pointermove', 100, 100);
+releaseCard(100, 100);
+assert(dragHost.dispatchEvent(new Event('click', { cancelable: true })), 'Keyboard activation still works after dragging');
+assert(!clickCard(), 'Releasing back on the original card after dragging does not activate it');
+pressCard();
+releaseCard(102, 102);
+assert(clickCard(), 'A fresh click with slight movement activates the card');
+pressCard();
+releaseCard(100, 84);
+assert(!clickCard(), 'Release coordinates also detect a drag when the browser coalesces movement');
+pressCard();
+clickGuard.dragStarted();
+releaseCard(100, 100);
+assert(!clickCard(), 'A map-reported drag suppresses the release click');
+pressCard();
+pointer(dragDocument, 'pointercancel', 100, 100);
+assert(!clickCard(), 'Cancelling a pointer gesture prevents activation');
+clickGuard.dispose();
+
 const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers, stationOverlayCandidates } = stationHarness.load('stations');
 const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>

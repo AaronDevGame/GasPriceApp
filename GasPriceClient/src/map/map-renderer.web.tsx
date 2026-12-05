@@ -14,6 +14,7 @@ import { AREA_FIT_PADDING, cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZO
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStationCards, showMapStations, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
+import { guardMapClicks } from './map-drag.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
@@ -384,6 +385,7 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     if (!key || !host.current) return;
     const element = host.current;
+    const clicks = guardMapClicks(element);
     const interruptCamera = () => {
       const wasMoving = cameraFrame.current !== null;
       cancelCameraAnimation();
@@ -499,7 +501,10 @@ export default function MapRenderer(props: MapRendererProps) {
           latest.current.onIdle(viewport, focusedZoom.current);
         }
       }));
-      listeners.push(instance.addListener('dragstart', interruptCamera));
+      listeners.push(instance.addListener('dragstart', () => {
+        clicks.dragStarted();
+        interruptCamera();
+      }));
       const updateSize = () => {
         const width = host.current?.clientWidth, height = host.current?.clientHeight;
         if (!width || !height) return;
@@ -516,6 +521,7 @@ export default function MapRenderer(props: MapRendererProps) {
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
     }).catch(() => { if (active) setError(true); });
     return () => {
+      clicks.dispose();
       element.removeEventListener('wheel', interruptCamera);
       element.removeEventListener('pointerdown', interruptCamera, true);
       cancelCameraAnimation();

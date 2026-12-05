@@ -27,6 +27,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Keep web map cards from opening when you start a drag on a card and release the pointer.
 - Show city and municipality price cards when the map switches to Cities. Show station price cards at street zoom.
 - Keep province cards visible until the map reaches city scale, and zoom in far enough when opening Cities from a province.
 - Show city and municipality names when opening the Fuel Map from the **Cities** pill, including from the nationwide view.
