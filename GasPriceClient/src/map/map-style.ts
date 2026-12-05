@@ -3,6 +3,7 @@ const areaAccent = '#FF8A3D';
 
 export const fuelMapAreas = {
   selected: { stroke: areaAccent, fill: areaAccent, opacity: 0.12 },
+  outline: { stroke: areaAccent, fill: areaAccent, opacity: 0 },
   drilling: { stroke: areaAccent, fill: areaAccent, opacity: 0.28 },
   neutral: { stroke: '#65778E', fill: '#526176', opacity: 0.06 },
 };

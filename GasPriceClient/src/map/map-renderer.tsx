@@ -40,7 +40,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
-function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, areaZooming, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onAreaPress, onSelect, onCameraGesture, onRetry }: MapRendererProps & { onRetry(): void }) {
+function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, areaZooming, outlineOnlySelection, selectionOutline, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onAreaPress, onSelect, onCameraGesture, onRetry }: MapRendererProps & { onRetry(): void }) {
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -190,13 +190,17 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   }, [ready]);
   const level = snapshot.viewport ? mapLevel(index, snapshot.viewport, snapshot.drillDown) : 'country';
   const ids = useMemo(() => new Map(index.cities.map(city => [city.id, areaIdentity(city, level)[0]])), [index, level]);
-  const shapes = useMemo(() => snapshot.features.flatMap(feature => {
-    const areaId = ids.get(feature.id) ?? feature.id;
-    return polygons(feature.geometry).map((rings, part) => ({
-      key: `${feature.id}:${part}`, areaId, hasOutline: areaId === feature.id, bbox: ringBounds(rings[0]),
-      outer: rings[0].map(coordinate), holes: rings.slice(1).map(ring => ring.map(coordinate)),
-    }));
-  }), [snapshot.features, ids]);
+  const shapes = useMemo(() => {
+    const features = selectionOutline ? [...snapshot.features, selectionOutline] : snapshot.features;
+    return features.flatMap(feature => {
+      const tappable = feature !== selectionOutline;
+      const areaId = tappable ? ids.get(feature.id) ?? feature.id : feature.id;
+      return polygons(feature.geometry).map((rings, part) => ({
+        key: `${feature.id}:${part}`, areaId, tappable, hasOutline: areaId === feature.id, bbox: ringBounds(rings[0]),
+        outer: rings[0].map(coordinate), holes: rings.slice(1).map(ring => ring.map(coordinate)),
+      }));
+    });
+  }, [snapshot.features, selectionOutline, ids]);
   const stationView = useMemo(() => liveBounds && size.width && size.height
     ? { ...size, bounds: liveBounds, zoom: fitZoom(liveBounds, size.width, size.height, 0) }
     : stationViewport, [liveBounds, size, stationViewport]);
@@ -214,12 +218,14 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const polygonOverlays = useMemo(() => shapes.filter(shape => visibleBounds && intersects(shape.bbox, visibleBounds)).map(shape => {
     const highlighted = shape.areaId === selected;
     const showBoundary = !hideAreaBoundaries && (shape.areaId !== 'country:PH' || highlighted);
-    const area = highlighted ? (areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
+    const area = highlighted ? (areaZooming ? fuelMapAreas.drilling :
+      outlineOnlySelection ? fuelMapAreas.outline : fuelMapAreas.selected) : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
-      tappable onPress={() => onAreaPress(shape.areaId)} strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      tappable={shape.tappable} onPress={shape.tappable ? () => onAreaPress(shape.areaId) : undefined}
+      strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={showBoundary ? area.fill + alpha : 'transparent'} />;
-  }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, onAreaPress]);
+  }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, outlineOnlySelection, onAreaPress]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
   const labelViewport = snapshot.viewport && size.width && size.height
     ? (liveBounds && stationView) || { ...snapshot.viewport, ...size } : null;

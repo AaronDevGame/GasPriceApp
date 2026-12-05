@@ -57,6 +57,8 @@ export type MapRendererProps = {
   showsTraffic: boolean;
   hideAreaBoundaries?: boolean;
   areaZooming?: boolean;
+  outlineOnlySelection?: boolean;
+  selectionOutline?: Feature;
   zoomFocus?: ZoomFocus | null;
   locationFocus?: LocationFocus | null;
   userPoint?: Point | null;

@@ -10,6 +10,7 @@ import { navigationPillStyles as pill } from '@/components/navigation-pill.style
 import { ThemedText } from '@/components/themed-text';
 import { WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
+import { areaBoundaries } from './area-boundaries';
 import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routeRanks, routingConfigured, type DrivingRoute } from './driving-route';
@@ -101,7 +102,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const [trafficMode, setTrafficMode] = useState<TrafficMode>(initialTrafficMode);
   const [snapshot, setSnapshot] = useState(empty);
   const [locationControlWidth, setLocationControlWidth] = useState(0);
-  const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined } | null>(null);
+  const [mapSelection, setMapSelection] = useState<{ id: string | null; targetId: string | undefined; cardLevel?: MapLevel } | null>(null);
   const [zoomCommand, setCameraCommand] = useState<MapZoomCommand | null>(null);
   const [areaZoomId, setAreaZoomId] = useState<string>();
   const areaZoom = useRef<{ command: MapZoomCommand; drillDown?: MapDrillDown; timer?: ReturnType<typeof setTimeout> } | null>(null);
@@ -242,7 +243,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const { drillDown } = transition;
       if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
         if (drillDown.parentId && drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
-        if (drillDown.level !== 'city' || drillDown.parentLevel === 'region') setMapSelection(null);
+        if (drillDown.parentLevel === 'country') setMapSelection(null);
         controller.current?.setDrillDown(drillDown, viewport);
         return;
       }
@@ -410,8 +411,15 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const waitingForLocation = initialLocationPending && !canLocate && !target;
   const defaultCityId = !waitingForLocation && !canLocate && metroBounds ? snapshot.index?.defaultCityId : undefined;
   const showLocationControl = !!snapshot.index && !waitingForLocation;
-  const selectionOverride = mapSelection && mapSelection.targetId === targetId ? mapSelection : null;
+  const selectionOverride = mapSelection && (mapSelection.targetId === targetId ||
+    (mapSelection.cardLevel && mapSelection.id === targetId)) ? mapSelection : null;
   const selected = selectionOverride?.id ?? (selectionOverride?.id === null && defaultCityId ? defaultCityId : targetId) ?? defaultCityId ?? null;
+  const cardLevel = selectionOverride?.cardLevel;
+  const version = snapshot.index?.version;
+  // The current level's polygons can exclude the selected area once its card opens the next level.
+  const selectionOutline = cardLevel && selected && version && !snapshot.features.some(feature => feature.id === selected)
+    ? cardLevel === 'city' ? mapCache.feature(selected, version) : areaBoundaries(cardLevel, version)?.get(selected)
+    : undefined;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
   const defaultCityView = !canLocate && !manualArea && !!defaultCityId && selected === defaultCityId;
@@ -502,7 +510,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!area) return;
     leavePositionView();
     openStation(null);
-    setMapSelection({ id, targetId });
+    setMapSelection({ id, targetId, cardLevel: parentLevel === 'country' ? undefined : parentLevel });
     onAreaSelectionChange?.(area.name);
     const regionWithoutProvinces = parentLevel === 'region' && area.members.every(city => !city.provinceId);
     const level = regionWithoutProvinces ? 'city' : nextMapLevel(parentLevel);
@@ -699,6 +707,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         stationPricing={stationPricing} stationExpansion={stationExpansion} onStationPinPress={onStationPinPress}
         hideAreaBoundaries={hideAreaBoundaries} showsTraffic={trafficMode === 'on' && positionView && hasViewport && mapActive && !manualArea}
         areaZooming={!!areaZoomId}
+        outlineOnlySelection={!!cardLevel && !areaZoomId} selectionOutline={selectionOutline}
         focusBounds={(target && (target.id === areaZoomId || (zoomFocus && target.id === zoomCommand?.areaId))) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} locationControlWidth={locationControlWidth}

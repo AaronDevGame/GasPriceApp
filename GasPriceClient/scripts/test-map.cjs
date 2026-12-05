@@ -1385,10 +1385,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
+      if (level === 'city') await drill.cache.loadBoundaries(area.members);
       const startingZoom = renderer().snapshot.viewport.zoom;
       renderer().onSelect(areaId);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
+      assert.equal(renderer().outlineOnlySelection, false, 'The card tap keeps the filled highlight before the zoom');
       assert.equal(areaSelections.at(-1), area.name, 'The first tap updates the Fuel area');
       assert.equal(renderer().zoomFocus, null);
       if (level !== 'city') assert(renderer().snapshot.features.some(feature => feature.id === areaId),
@@ -1435,7 +1437,15 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
           locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
         assert([...positions.values()].some(position => !position.pin), `${area.name} shows a city card to tap`);
       }
-      if (['country', 'island', 'region'].includes(level)) assert.notEqual(renderer().selected, areaId);
+      if (level === 'country') {
+        assert.notEqual(renderer().selected, areaId);
+      } else {
+        assert.equal(renderer().selected, areaId, 'The card area stays selected after the zoom');
+        assert.equal(renderer().outlineOnlySelection, true, 'The settled highlight uses only the outline');
+        const { selectionOutline, snapshot } = renderer();
+        assert(selectionOutline?.id === areaId || snapshot.features.some(feature => feature.id === areaId),
+          'The selected boundary remains available after the zoom');
+      }
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
@@ -1591,7 +1601,11 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     ui.change({ locationPermission: 'granted', userLocation: imusLocation,
       userCoordinates: { longitude: imus.labelPoint[0], latitude: imus.labelPoint[1] } });
     await ui.settle();
-    await openFromPill('Show provinces', hierarchy.areaCamera(cavite, viewport, 'region'));
+    const nearbyRegion = hierarchy.mapAreas(index, 'region').find(area => area.id === regionId);
+    await openFromPill('Show provinces', {
+      center: geometry.boundsCenter(cavite.bbox),
+      zoom: Math.min(initialProvinceFocus.zoom, hierarchy.areaCamera(nearbyRegion, viewport, 'region').zoom),
+    });
     const localCityFocus = await openCities();
     assert.deepEqual([...localCityFocus.center], [...geometry.boundsCenter(imus.bbox)], 'Cities centers on the device city');
 

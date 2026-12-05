@@ -590,11 +590,13 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, route, rankedRoutes, active, cancelCameraAnimation]);
   useEffect(() => {
     if (!ready || !map.current) return;
-    shapes.current = props.snapshot.features.map(feature => {
-      const areaId = areaIds.get(feature.id) ?? feature.id;
+    const features = props.selectionOutline ? [...props.snapshot.features, props.selectionOutline] : props.snapshot.features;
+    shapes.current = features.map(feature => {
+      const outlineOnly = feature === props.selectionOutline;
+      const areaId = outlineOnly ? feature.id : areaIds.get(feature.id) ?? feature.id;
       // A Maps polygon accepts disjoint outer rings and oppositely wound holes.
       const shape = new google.maps.Polygon({
-        map: map.current, clickable: true,
+        map: map.current, clickable: !outlineOnly,
         paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
       });
       shape.addListener('click', () => latest.current.onAreaPress(areaId));
@@ -607,19 +609,21 @@ export default function MapRenderer(props: MapRendererProps) {
       }
       shapes.current = [];
     };
-  }, [ready, props.snapshot.features, areaIds]);
+  }, [ready, props.snapshot.features, props.selectionOutline, areaIds]);
   useEffect(() => {
     for (const { shape, areaId, hasOutline } of shapes.current) {
       const selected = areaId === props.selected;
       const showBoundary = !props.hideAreaBoundaries && (areaId !== 'country:PH' || selected);
-      const area = selected ? (props.areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
+      const area = selected ? (props.areaZooming ? fuelMapAreas.drilling :
+        props.outlineOnlySelection ? fuelMapAreas.outline : fuelMapAreas.selected) : fuelMapAreas.neutral;
       shape.setOptions({
         strokeColor: area.stroke, strokeWeight: showBoundary && hasOutline ? (selected ? 2.5 : 1) : 0,
         fillColor: area.fill, fillOpacity: showBoundary ? area.opacity : 0,
         zIndex: selected ? 1 : 0,
       });
     }
-  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
+  }, [ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries,
+    props.areaZooming, props.outlineOnlySelection]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);
