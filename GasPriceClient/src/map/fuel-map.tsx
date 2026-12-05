@@ -23,7 +23,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { areaCamera, areaIdentity, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, provinceBrowseBounds, provinceBrowseId, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
+import { areaCamera, areaIdentity, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, provinceBrowseBounds, provinceBrowseId, viewportAreas, zoomForLevel, type MapArea, type MapDrillDown, type MapLevel } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -81,7 +81,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   locationBusy?: boolean;
   locations?: DoePriceLocation[];
   onLocationChange?(location: DoePriceLocation, cityId?: string): void;
-  onAreaSelectionChange?(name: string | null): void;
+  onAreaSelectionChange?(area: MapArea | null): void;
   active?: boolean;
   initialLocationPending?: boolean;
   ref?: Ref<FuelMapHandle>;
@@ -511,7 +511,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     leavePositionView();
     openStation(null);
     setMapSelection({ id, targetId, cardLevel: parentLevel });
-    onAreaSelectionChange?.(area.name);
+    onAreaSelectionChange?.(area);
     const regionWithoutProvinces = parentLevel === 'region' && area.members.every(city => !city.provinceId);
     const level = regionWithoutProvinces ? 'city' : nextMapLevel(parentLevel);
     const bbox = parentLevel === 'province' ? provinceBrowseBounds(snapshot.index, area) : area.bbox;

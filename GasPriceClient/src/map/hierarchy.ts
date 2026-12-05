@@ -158,15 +158,18 @@ export function fuelCardAreas(index: GeographicIndex, viewport: Viewport, drillD
       y >= -vertical && y <= viewport.height + vertical;
   });
 }
-export function areaPrices(area: MapArea, snapshot: Pick<MapSnapshot, 'prices'>) {
+export function areaPrices(area: MapArea, snapshot: { prices: Pick<MapSnapshot['prices'], 'get'> }) {
   const reports = area.members.map(city => snapshot.prices.get(city.id))
     .filter((price): price is CityPrices => !!price && Date.parse(price.expiresAtUtc) > Date.now());
-  const range = (grade: 'gasoline' | 'diesel'): PriceRange | null => {
-    const values = reports.flatMap(report => report[grade] ? [report[grade]!] : []);
+  const range = (grade: 'gasoline' | 'gasoline95' | 'diesel'): PriceRange | null => {
+    const values = reports.flatMap(report => {
+      const value = report[grade];
+      return value ? [value] : [];
+    });
     return values.length ? { minPrice: Math.min(...values.map(v => v.minPrice)), maxPrice: Math.max(...values.map(v => v.maxPrice)), currency: 'PHP', unit: 'liter' } : null;
   };
-  const values = reports.filter(p => p.gasoline || p.diesel);
-  return { gasoline: range('gasoline'), diesel: range('diesel'), reported: values.length,
+  const values = reports.filter(p => p.gasoline || p.gasoline95 || p.diesel);
+  return { gasoline: range('gasoline'), gasoline95: range('gasoline95'), diesel: range('diesel'), reported: values.length,
     estimated: values.filter(p => p.priceKind === 'estimated').length,
     outdated: values.filter(p => p.isOutdated).length,
     report: area.members.length === 1 ? reports[0] : undefined,
