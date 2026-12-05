@@ -1354,11 +1354,27 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       assert(ui.nodes().find(node => node.props.accessibilityLabel === button).props['aria-pressed']);
       assert.equal(renderer().snapshot.drillDown.parentId, undefined, 'Level pills clear the area filter');
     };
+    const tapMapArea = async areaId => {
+      const { snapshot, zoomFocus, focusBounds } = renderer();
+      const locationCount = locationChanges.length;
+      const areaCount = areaSelections.length;
+      renderer().onAreaPress(areaId);
+      await ui.settle();
+      assert.equal(renderer().selected, areaId, 'A map tap highlights the area immediately');
+      await new Promise(resolve => setTimeout(resolve, 280));
+      await ui.settle();
+      assert.equal(renderer().zoomFocus, zoomFocus, 'A map tap schedules no camera move');
+      assert.equal(renderer().focusBounds, focusBounds);
+      assert.equal(renderer().snapshot.viewport, snapshot.viewport);
+      assert.equal(renderer().snapshot.drillDown, snapshot.drillDown, 'A map tap stays at the current level and scope');
+      assert.equal(locationChanges.length, locationCount, 'A map tap keeps the fuel price location');
+      assert.equal(areaSelections.length, areaCount, 'A map tap keeps the Fuel area heading');
+    };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
       const startingZoom = renderer().snapshot.viewport.zoom;
-      renderer().onSelect(areaId, true);
+      renderer().onSelect(areaId);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
       assert.equal(areaSelections.at(-1), area.name, 'The first tap updates the Fuel area');
@@ -1504,12 +1520,14 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.deepEqual(new Set(cardIds()), new Set(hierarchy.mapAreas(index, 'province').map(area => area.id)),
       'The Provinces pill includes areas outside the last region even when pressed at the active level');
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
+    await tapMapArea(provinceId);
     await tapArea('province', provinceId, 'Show cities');
     assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The province tap updates the shared location');
     const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
     assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
     const cityView = renderer().snapshot;
     assert(!hierarchy.showMapStations(index, cityView.viewport, cityView.drillDown), 'City cards are visible at the province fit');
+    await tapMapArea(imus.id);
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
@@ -1518,7 +1536,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(locationChanges.at(-1)[1], baguio.id, 'Independent cities open directly from Provinces');
     ui.dispose();
   }
-  console.log('PASS fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
+  console.log('PASS map tap highlights, fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
   for (const [level, offset] of [['island', 1], ['region', 2.5], ['province', 4]]) {
     nc.idle({ ...overview.viewport, zoom: overview.viewport.zoom + offset }, true);
     const displayed = nc.snapshot.features;

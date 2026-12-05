@@ -491,6 +491,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   useEffect(() => {
     controller.current?.select(selected);
   }, [selected]);
+  const onAreaPress = useCallback((id: string) => {
+    cancelAreaZoom();
+    setMapSelection({ id, targetId });
+  }, [cancelAreaZoom, targetId]);
   const onSelect = useCallback((id: string) => {
     if (!snapshot.index || !snapshot.viewport) return;
     const parentLevel = mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown);
@@ -671,7 +675,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         focusBounds={(target && (target.id === areaZoomId || (zoomFocus && target.id === zoomCommand?.areaId))) ||
           (canLocate && target?.id === userArea?.id) ? undefined : target?.bbox}
         locationFocus={locationFocus} zoomFocus={zoomFocus} locationControlWidth={locationControlWidth}
-        active={mapActive} onMove={onMove} onIdle={onIdle} onSelect={onSelect} onCameraGesture={cancelAreaZoom} /> :
+        active={mapActive} onMove={onMove} onIdle={onIdle} onAreaPress={onAreaPress} onSelect={onSelect} onCameraGesture={cancelAreaZoom} /> :
         <View style={styles.initial} accessibilityLiveRegion="polite">
           <LocationSearchShimmer active={mapActive} viewportWidth={width} />
           <ThemedText>{waitingForLocation ? 'Finding your area…' : 'Loading map…'}</ThemedText>

@@ -66,6 +66,7 @@ export type MapRendererProps = {
   stationExpansion?: StationExpansion;
   onStationPinPress(station: StationMarker, viewport: Viewport): void;
   onCameraGesture?(): void;
+  onAreaPress(id: string): void;
   snapshot: MapSnapshot; selected: string | null; focusBounds?: Bounds | null; active?: boolean;
   onMove(viewport?: Viewport): void; onIdle(viewport: Viewport, focus?: ZoomFocus | null): void; onSelect(id: string): void;
 };

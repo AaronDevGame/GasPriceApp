@@ -591,7 +591,7 @@ export default function MapRenderer(props: MapRendererProps) {
         map: map.current, clickable: true,
         paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
       });
-      shape.addListener('click', () => latest.current.onSelect(areaId));
+      shape.addListener('click', () => latest.current.onAreaPress(areaId));
       return { shape, areaId, hasOutline: feature.id === areaId };
     });
     return () => {

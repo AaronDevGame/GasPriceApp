@@ -11,9 +11,10 @@
 ### Changed
 - Open Island groups, Regions, and Provinces from the navigation pills with the same map framing as the cards and with all areas available to browse.
 - Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
-- Open the next fuel map level with one tap. Highlight the area before zooming and show its name in the Fuel area. Keep the first zoom small from Nationwide to Island groups.
+- Tap a price card to open the next fuel map level. Highlight the area before zooming and show its name in the Fuel area. Keep the first zoom small from Nationwide to Island groups.
+- Tap an area directly on the map to highlight it at the current zoom.
 - Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.
-- Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
+- Fit the city when tapping its price card or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.
 - Keep street-level station pins separate when their visible shapes fit.
 - Add peso signs to station detail prices and match fuel labels to their nozzle colors.
