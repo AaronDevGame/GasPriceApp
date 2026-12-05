@@ -1,10 +1,27 @@
 import { Link } from 'expo-router';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
+import { SkeletonBlock } from '@/components/loading-skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { changeLabel, newsDate, newsStatusLabel, type NewsItem } from '@/news/api';
 import { useNewsClock } from '@/news/use-news-clock';
+
+export function FuelNewsCardSkeleton() {
+  const web = Platform.OS === 'web';
+  const { width } = useWindowDimensions();
+
+  return <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel, web && width >= 900 && dashboard.desktopPanel]}>
+    <View style={styles.metadata}>
+      <SkeletonBlock width={76} height={14} />
+      <SkeletonBlock width={112} height={14} />
+    </View>
+    <SkeletonBlock width="70%" height={24} />
+    <SkeletonBlock width="96%" height={16} />
+    <SkeletonBlock width="82%" height={16} />
+    <SkeletonBlock width={120} height={16} />
+  </ThemedView>;
+}
 
 export function FuelNewsCard({ item, compact = false, detail = false }: { item: NewsItem; compact?: boolean; detail?: boolean }) {
   const web = Platform.OS === 'web';

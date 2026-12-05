@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-provider';
 import { isAppForeground } from '@/auth/foreground';
@@ -9,8 +9,8 @@ import { StationLogo, stationBrand } from '@/components/station-brand';
 import { ThemedText } from '@/components/themed-text';
 import { DashboardPage } from '@/components/dashboard-page';
 import { dashboardStyles as dashboard, webChangeStyles } from '@/components/dashboard.styles';
+import { LoadingSkeleton, SkeletonBlock } from '@/components/loading-skeleton';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
-import { WebHeaderAccent } from '@/constants/theme';
 import { ThemedView } from '@/components/themed-view';
 import { getFuelAdjustments, type FuelAdjustment, type FuelAdjustmentFeed } from '@/fuel/api';
 import { estimatedAdjustmentWeek } from '@/fuel/weekly-adjustment-estimate';
@@ -58,6 +58,39 @@ const sortOptions = [
 ] as const;
 type SortBy = (typeof sortOptions)[number]['key'];
 const nationwideName = 'Nationwide adjustment';
+
+function WeeklyChangesSkeleton({ wide, web }: { wide: boolean; web: boolean }) {
+  return <LoadingSkeleton label="Loading weekly changes">
+    <View style={styles.week}>
+      <View style={[styles.weekTabs, styles.skeletonTabs]}>
+        {[152, 130, 130].map((width, index) =>
+          <SkeletonBlock key={index} width={width} height={web ? 44 : 48} radius={web ? 24 : 12} />)}
+      </View>
+      <View style={styles.sortOptions}>
+        <SkeletonBlock width={44} height={14} />
+        {[76, 64, 80, 106].map(width =>
+          <SkeletonBlock key={width} width={width} height={44} radius={22} />)}
+      </View>
+      <View style={[styles.week, wide && styles.adjustmentGrid]}>
+        {[0, 1].map(index => <View key={index} style={wide && styles.adjustmentColumn}>
+          <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel]}>
+            <View style={styles.cardHeader}>
+              <SkeletonBlock width="44%" height={24} />
+              <SkeletonBlock width={110} height={14} />
+            </View>
+            <View style={styles.changes}>
+              {[0, 1, 2].map(fuel => <View key={fuel} style={styles.change}>
+                <SkeletonBlock width={58} height={14} />
+                <SkeletonBlock width={86} height={16} />
+              </View>)}
+            </View>
+            <View style={styles.sourceLink}><SkeletonBlock width={112} height={16} /></View>
+          </ThemedView>
+        </View>)}
+      </View>
+    </View>
+  </LoadingSkeleton>;
+}
 
 function AdjustmentCard({ item }: { item: Adjustment }) {
   const web = Platform.OS === 'web';
@@ -238,7 +271,7 @@ export default function WeeklyChangesScreen() {
 
   return <DashboardPage title="Weekly Changes" description="Announced fuel price increases and decreases by oil company, in pesos per liter."
     refreshing={refreshing} onRefresh={refresh} refreshEnabled={authenticated && !loading}>
-    {authLoading || (authenticated && loading) ? <View style={styles.loading}><ActivityIndicator color={web ? WebHeaderAccent : undefined} /><ThemedText type="small" style={web && dashboard.webText}>Loading weekly changes…</ThemedText></View> : null}
+    {(authLoading || (authenticated && loading)) && !activeWeek && <WeeklyChangesSkeleton wide={width >= 1000} web={web} />}
     {!authenticated && !authLoading && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{authError ?? 'You are signed out. Open Fuel Prices and tap Reconnect.'}</ThemedText>}
     {error && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{error} {Platform.OS === 'web' ? 'Pull down on a touch screen or reload this page to try again.' : 'Pull down to try again.'}</ThemedText>}
     {authenticated && !loading && !error && feed && availableWeeks.length === 0 && <ThemedView type="backgroundElement" style={[styles.card, web && dashboard.webPanel]}>
@@ -302,7 +335,7 @@ export default function WeeklyChangesScreen() {
 
 const styles = StyleSheet.create({
   accent: { color: '#76B4FF' },
-  loading: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  skeletonTabs: { flexDirection: 'row', overflow: 'hidden' },
   week: { gap: 12 }, adjustmentGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' }, adjustmentColumn: { flexBasis: '48%', flexGrow: 1, minWidth: 0 },
   weekTabs: { gap: 8, paddingBottom: 8 },
   sortOptions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
