@@ -630,12 +630,13 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries,
     props.areaZooming, props.outlineOnlySelection]);
   useEffect(() => {
+    if (level !== 'province' && level !== 'city') return;
     if (!ready || !map.current || !props.selected || props.hideAreaBoundaries) return;
     const paths = shapes.current.flatMap(area => area.areaId === props.selected ? area.paths : []);
     if (!paths.length) return;
     const dots = createAreaDots(map.current, paths, !!props.areaZooming);
     return () => dots?.setMap(null);
-  }, [ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
+  }, [level, ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);

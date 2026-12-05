@@ -12,7 +12,7 @@
 
 ### Changed
 - Move **Find cheapest nearby** into the fuel map, below the location controls.
-- Show a closely spaced orange dot pattern inside selected areas at every level of the web fuel map.
+- Show animated orange dots inside selected areas on the web fuel map at the Provinces and Cities levels.
 - Show Fuel News in its own strip below the featured price adjustments, with orange reserved for the news label.
 - Show province-only cards with full names such as Quezon Province. Tap a province to browse its cities and municipalities, including geographically associated independent cities such as Lucena.
 - Open Island groups and Regions from the navigation pills with the same map framing as the cards and with all areas available to browse.
