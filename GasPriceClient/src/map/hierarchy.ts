@@ -1,4 +1,4 @@
-import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, DETAIL_ZOOM, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
@@ -15,6 +15,7 @@ export const nextMapLevel = (level: MapLevel) =>
   mapLevelButtons[mapLevelButtons.findIndex(item => item.level === level) + 1]?.level;
 const CITY_LEVEL_OFFSET = 5;
 const minimumCityZoom = 10;
+const maximumProvinceBrowseZoom = 11;
 const nationwideDrillZoomStep = 0.35;
 const luzonRegionCamera = { center: [121.68, 14.35] as Point, zoom: 6.2 };
 const overviewZoom = (index: GeographicIndex, width: number, height: number) => fitZoom(index.bbox, width, height, 35);
@@ -53,10 +54,13 @@ function cityBrowseCenter(cities: City[], center: Point, zoom: number, viewport:
 export function areaCamera(area: MapArea, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
   if (area.id === 'island:Luzon') return luzonRegionCamera;
   const center = boundsCenter(area.bbox);
-  if (parentLevel === 'province') {
-    return { center: cityBrowseCenter(area.members, center, minimumCityZoom, viewport), zoom: minimumCityZoom };
-  }
   const fittedZoom = fitZoom(area.bbox, viewport.width, viewport.height, AREA_FIT_PADDING);
+  if (parentLevel === 'province') {
+    // An independent city uses the same bounds at both levels, so leave room to zoom on its city card.
+    const browseZoom = area.id === area.members[0].id ? Math.max(0, fittedZoom - 0.5) : Math.max(DETAIL_ZOOM, fittedZoom);
+    const zoom = Math.min(maximumProvinceBrowseZoom, browseZoom);
+    return { center: cityBrowseCenter(area.members, center, zoom, viewport), zoom };
+  }
   // Move closer from Nationwide while keeping the island groups in view.
   const zoom = parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, viewport.zoom + nationwideDrillZoomStep)) : fittedZoom;
   return { center, zoom };
@@ -95,8 +99,9 @@ export function mapLevel(index: GeographicIndex, viewport: Viewport, drillDown?:
   if (delta < 0.75) return 'country';
   if (delta < 2) return 'island';
   if (delta < 3.5) return 'region';
-  // Keep province cards at broad basemap zooms, even when a fitted area shifts the relative bands.
-  return delta < CITY_LEVEL_OFFSET || viewport.zoom < minimumCityZoom ? 'province' : 'city';
+  // An explicit Cities view can start below the normal threshold on small maps.
+  const cityZoom = drillDown?.level === 'city' && drillDown.zoom < minimumCityZoom ? drillDown.zoom - 0.25 : minimumCityZoom;
+  return delta < CITY_LEVEL_OFFSET || viewport.zoom < cityZoom ? 'province' : 'city';
 }
 export function showMapStations(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   // Give users room to pick a city at the province browse zoom before adding station pins.

@@ -1228,7 +1228,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const palawanViewport = { width: 390, height: 560, zoom: 7 };
   assert(geometry.fitZoom(palawan.bbox, palawanViewport.width, palawanViewport.height, geometry.AREA_FIT_PADDING) < 10);
   const palawanCamera = hierarchy.areaCamera(palawan, palawanViewport, 'province');
-  assert.equal(palawanCamera.zoom, 10, 'Opening a large province zooms past the whole-province fit');
+  assert.equal(palawanCamera.zoom, geometry.DETAIL_ZOOM, 'Opening a large province zooms past the whole-province fit');
   const [palawanX, palawanY] = geometry.world(palawanCamera.center);
   const palawanScale = 256 * 2 ** palawanCamera.zoom;
   assert(palawan.members.some(city => {
@@ -1236,6 +1236,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     return Math.abs(x - palawanX) * palawanScale < palawanViewport.width / 2 &&
       Math.abs(y - palawanY) * palawanScale < palawanViewport.height / 2;
   }), 'The closer camera still frames a city or municipality in the selected province');
+  const caviteProvince = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Cavite');
+  const browseZoom = (width, height) => hierarchy.areaCamera(caviteProvince, { width, height, zoom: 7 }, 'province').zoom;
+  assert(browseZoom(320, 640) < browseZoom(1200, 560), 'A narrow map uses a wider view');
+  assert(browseZoom(1200, 260) < browseZoom(1200, 560), 'A short map uses a wider view');
   assert.equal(hierarchy.mapAreas(index, 'region').length, 18);
   const country = hierarchy.mapAreas(index, 'country')[0];
   const ranges = hierarchy.areaPrices(country, { prices: new Map([
@@ -1392,7 +1396,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       } else {
         if (level === 'country') assert(zoom > startingZoom && zoom <= startingZoom + 0.4, 'Nationwide zooms in only slightly');
         if (level === 'province') {
-          assert.equal(zoom, 10, `${area.name} opens Cities at the common browse zoom`);
+          assert(zoom <= 11, `${area.name} opens Cities within the browse zoom cap`);
           const view = cameraViewport(center, zoom);
           assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The browse view frames a member city');
         } else {
@@ -1546,8 +1550,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await openFromPill('Show provinces', provinceFocus);
     await tapArea('province', caloocan.id, 'Show cities');
     assert.equal(locationChanges.at(-1)[1], caloocan.id, 'Independent cities still update the shared location');
+    const caloocanBrowseZoom = renderer().snapshot.viewport.zoom;
     await tapArea('city', caloocan.id, 'Show cities');
-    assert(renderer().snapshot.viewport.zoom > 10, 'Caloocan zooms in when tapped from Cities');
+    assert(renderer().snapshot.viewport.zoom > caloocanBrowseZoom, 'Caloocan zooms in when tapped from Cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     ui.dispose();
   }
