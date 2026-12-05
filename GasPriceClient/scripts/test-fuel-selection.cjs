@@ -909,7 +909,7 @@ function harness(options = {}) {
     const button = levelButtons().find(n => n.props.accessibilityLabel === `Show ${label}`);
     button.props.onPress(); await mapHarness.settle();
     const command = mapHarness.nodes().find(n => n.type === 'MapRenderer').props.zoomFocus;
-    assert.equal(!!command.center, level !== 'city', 'Cities keeps the current center');
+    assert(command.center, 'Each pill supplies a center for its camera command');
     // The fitted camera establishes the zoom band when it settles.
     renderer().onIdle({ ...viewport, bounds: index.bbox, zoom: command.zoom }, command);
     assert.equal(hierarchy.mapLevel(index, mapSnapshot.viewport, mapSnapshot.drillDown), level);

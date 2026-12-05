@@ -16,9 +16,11 @@ cards, based on the selected parent or most recent card view at that level.
 Navigation pills clear area filters so you can browse the entire country at the
 chosen level. A card opens the next level within its own area. Nationwide
 recenters the Philippines overview.
-Cities changes zoom around the current center. Provinces includes independent
-cities, and Cities includes municipalities. Controls become available after the
-map reports its first viewport.
+Cities zooms around the current center when a city or municipality will be visible.
+If the view would be empty, the map centers on the nearest city or municipality.
+City and municipality cards appear first. Select a city or zoom in to see its
+nearby fuel stations. Provinces includes independent cities. Controls become
+available after the map reports its first viewport.
 
 ## Required backend deployment
 

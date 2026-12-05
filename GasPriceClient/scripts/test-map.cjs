@@ -1296,6 +1296,14 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await ui.settle();
     const renderer = () => ui.camera().props;
     const viewport = { ...overview.viewport, width };
+    const cameraViewport = (center, zoom) => {
+      const [x, y] = geometry.world(center);
+      const scale = 256 * 2 ** zoom;
+      const dx = viewport.width / (2 * scale), dy = viewport.height / (2 * scale);
+      const longitude = x => x * 360 - 180;
+      const latitude = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+      return { ...viewport, zoom, bounds: [longitude(x - dx), latitude(y + dy), longitude(x + dx), latitude(y - dy)] };
+    };
     const resetTo = async (level, button) => {
       pressMapButton(ui, button);
       await ui.settle();
@@ -1359,8 +1367,52 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
     };
     const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
+    const openCities = async () => {
+      pressMapButton(ui, 'Show cities');
+      await ui.settle();
+      const focus = renderer().zoomFocus;
+      const view = cameraViewport(focus.center, focus.zoom);
+      renderer().onIdle(view, focus);
+      await ui.settle();
+      const { snapshot, selected } = renderer();
+      assert.equal(hierarchy.mapLevel(index, view, snapshot.drillDown), 'city');
+      assert.equal(snapshot.drillDown.parentId, undefined);
+      assert.equal(hierarchy.showMapStations(index, view, snapshot.drillDown), false, 'The Cities pill gives city cards priority');
+      const labels = mapLabels(snapshot, selected);
+      const positions = placeFuelMapLabels({ labels, viewport: view, level: 'city', compact: width < 900, selected,
+        projectPoint: point => geometry.project(point, view), sizes: new Map(labels.map(label => [label.id, label])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert(labels.some(label => label.name && positions.has(label.id) && !positions.get(label.id).pin),
+        'The Cities pill displays a city or municipality name in the settled viewport');
+      assert(hierarchy.showMapStations(index, { ...view, zoom: view.zoom + 1 }, snapshot.drillDown), 'Zooming in reveals stations');
+      return focus;
+    };
+    const oceanCenter = [118.7, 16.5];
+    const emptyCityView = cameraViewport(oceanCenter, Math.round(hierarchy.zoomForLevel(index, viewport, 'city')));
+    assert.equal(hierarchy.visibleAreas(index, emptyCityView).length, 0, 'This view would zoom into water');
+    renderer().onIdle(cameraViewport(oceanCenter, countryZoom));
+    await ui.settle();
+    const oceanFocus = await openCities();
+    assert.notDeepEqual([...oceanFocus.center], oceanCenter, 'Cities moves from water to a nearby city or municipality');
+    const landView = cameraViewport(imus.labelPoint, emptyCityView.zoom + 1);
+    renderer().onIdle(landView);
+    await ui.settle();
+    const landFocus = await openCities();
+    assert.deepEqual([...landFocus.center], [...geometry.boundsCenter(landView.bounds)], 'Cities keeps the current center over land');
+    assert(cardIds().includes(imus.id));
+    const settledCityView = renderer().snapshot.viewport;
+    await resetTo('country', 'Show nationwide');
+    await manualZoom(settledCityView.zoom);
+    renderer().onIdle(settledCityView);
+    await ui.settle();
+    assert(hierarchy.showMapStations(index, settledCityView, renderer().snapshot.drillDown));
+    pressMapButton(ui, 'Show cities');
+    await ui.settle();
+    assert.equal(renderer().zoomFocus, null, 'An already-framed Cities view needs no camera movement');
+    assert(!hierarchy.showMapStations(index, settledCityView, renderer().snapshot.drillDown), 'Cities restores city cards at the same zoom');
     renderer().onIdle({ ...viewport, zoom: countryZoom });
     await ui.settle();
+    await resetTo('country', 'Show nationwide');
     const countryDrillCamera = hierarchy.areaCamera(country, { ...viewport, zoom: countryZoom }, 'country');
     await openFromPill('Show island groups', countryDrillCamera);
     await resetTo('country', 'Show nationwide');
@@ -1396,7 +1448,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
           return [(x - centerX) * scale + viewport.width / 2, (y - centerY) * scale + viewport.height / 2];
         }, sizes: new Map(), locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
       assert.deepEqual(new Set(positions.keys()), new Set(regions.map(area => area.id)), `${islandId} shows all region cards after fitting`);
-      await resetTo('city', 'Show cities');
+      await openCities();
       await openFromPill('Show regions', { center, zoom });
       const allRegionIds = new Set(hierarchy.mapAreas(index, 'region').map(area => area.id));
       assert.deepEqual(new Set(cardIds()), allRegionIds, 'Regions after Cities includes cards outside the last island group');

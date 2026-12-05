@@ -1,4 +1,4 @@
-import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, world } from './geometry';
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
@@ -21,6 +21,29 @@ const overviewZoom = (index: GeographicIndex, width: number, height: number) => 
 export function zoomForLevel(index: GeographicIndex, viewport: Pick<Viewport, 'width' | 'height'>, level: MapLevel) {
   const offsets: Record<MapLevel, number> = { country: 0.15, island: 1.375, region: 2.75, province: 4.25, city: 5.75 };
   return Math.min(MAX_ZOOM, overviewZoom(index, viewport.width, viewport.height) + offsets[level]);
+}
+export function cityBrowseCamera(index: GeographicIndex, viewport: Viewport) {
+  const center = boundsCenter(viewport.bounds);
+  // Match map providers that support only whole zoom levels.
+  const zoom = Math.round(zoomForLevel(index, viewport, 'city'));
+  const [centerX, centerY] = world(center);
+  const scale = 256 * 2 ** zoom;
+  let nearest = center;
+  let distance = Infinity;
+  for (const city of index.cities) {
+    const point = fuelCardPointOverride(city) ?? city.labelPoint;
+    const [x, y] = world(point);
+    const dx = Math.abs(x - centerX) * scale;
+    const dy = Math.abs(y - centerY) * scale;
+    // Leave room for a readable card around its anchor.
+    if (dx < viewport.width / 3 && dy < viewport.height / 3) return { center, zoom };
+    const candidateDistance = Math.hypot(dx, dy);
+    if (candidateDistance < distance) {
+      nearest = point;
+      distance = candidateDistance;
+    }
+  }
+  return { center: nearest, zoom };
 }
 export function areaCamera(area: MapArea, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
   if (area.id === 'island:Luzon') return luzonRegionCamera;
@@ -111,7 +134,7 @@ export const fuelCardEdgeIndicatorsEnabled = false;
 export const maxOffscreenCardDistance = 96;
 // Cavite City's packaged representative point is on Corregidor. Label its urban peninsula.
 const caviteCityLabelPoint: Point = [120.898, 14.481];
-export const fuelCardPointOverride = (area: MapArea) => area.id === '0402105000' ? caviteCityLabelPoint : undefined;
+export const fuelCardPointOverride = (area: Pick<MapArea, 'id'>) => area.id === '0402105000' ? caviteCityLabelPoint : undefined;
 export function fuelCardAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   // Keep partially visible cards, plus extra candidates when edge indicators are enabled.
   // The vertical allowance also covers wrapped text in short map layouts.
