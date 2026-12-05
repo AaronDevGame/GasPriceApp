@@ -4,7 +4,7 @@ import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
 import { MobileWebFuelAreaHeader } from '@/components/fuel-area-header';
 import { MobileHeader } from '@/components/mobile-header';
 import { useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,6 +40,8 @@ import { nearestStationsByCompany, type StationPriceSource } from '@/map/station
 import { dispenserColors, fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 const scrollPadding = 20;
+// Keep the scroll offset stable when the pinned headings collapse on web.
+const webScrollStyle = { backgroundColor: WebHeaderBackground, overflowAnchor: 'none' };
 const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
@@ -114,6 +116,7 @@ export default function FuelPricesScreen() {
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
+  const [fuelControlsPinned, setFuelControlsPinned] = useState(false);
   const [selectedMapArea, setSelectedMapArea] = useState<MapArea | null>(null);
   const [loadedMapArea, setLoadedMapArea] = useState<MapArea | null>(null);
   const [pastMap, setPastMap] = useState(false);
@@ -310,6 +313,7 @@ export default function FuelPricesScreen() {
   }, [selectedCity, cityBoundary, stationPrices, fuel.locationPermission, latitude, longitude]);
   const updateScrollPosition = useCallback(() => {
     const layout = mapLayout.current;
+    setFuelControlsPinned(topHeight > 0 && scrollOffset.current >= topHeight);
     setPastMap(!!layout && scrollOffset.current >= topHeight + layout.y + layout.height);
   }, [topHeight]);
   useEffect(updateScrollPosition, [updateScrollPosition]);
@@ -320,8 +324,7 @@ export default function FuelPricesScreen() {
   const scrollToMapDetails = () => {
     const layout = mapLayout.current;
     if (layout) {
-      const coveredHeight = mobileWeb ? 0 : stickyHeight.current;
-      const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + coveredHeight) : 0;
+      const hiddenHeight = scrollHeight.current ? Math.max(0, layout.height - scrollHeight.current + stickyHeight.current) : 0;
       scroll.current?.scrollTo({ y: topHeight + layout.y + hiddenHeight, animated: true });
     }
   };
@@ -370,8 +373,8 @@ export default function FuelPricesScreen() {
   const areaCardSize = { minHeight: 2 * (styles.areaPanel.padding + styles.areaPanel.borderWidth) +
     areaHeadingHeight + styles.areaPanel.gap + areaTileHeight };
   const fuelAreaCard = <>
-    <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
-      style={[dashboard.sectionLabel, styles.areaLabel, web && dashboard.webText]}>Fuel area</ThemedText>
+    {!fuelControlsPinned && <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
+      style={[dashboard.sectionLabel, styles.areaLabel, web && dashboard.webText]}>Fuel area</ThemedText>}
     <View style={[web ? dashboard.webPanel : areaPanelColors, styles.areaPanel, areaCardSize, styles.areaShadow]}>
       <View style={styles.areaHeading}>
         <View style={styles.areaName}>
@@ -405,11 +408,9 @@ export default function FuelPricesScreen() {
     </View>
   </>;
 
-  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
-    {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
-    <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
-      {mobileWeb && <MobileWebFuelAreaHeader onShowMap={pastMap ? scrollToMap : undefined} />}
-      <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? dashboard.webBackground : undefined}
+  const renderMapLayout = (toolbar: ReactNode, mapContent: ReactNode) => {
+    return (
+      <RefreshableScrollView ref={scroll} lightBackground={web} style={web ? webScrollStyle : undefined}
         contentContainerStyle={dashboard.scroll} keyboardShouldPersistTaps="handled"
         onLayout={event => { scrollHeight.current = event.nativeEvent.layout.height; }}
         onScroll={event => {
@@ -418,7 +419,7 @@ export default function FuelPricesScreen() {
         }}
         scrollEventThrottle={16}
         refreshing={refreshing || mapRefreshing} onRefresh={() => refresh('manual')}
-        refreshEnabled={!fuel.busy} stickyHeaderIndices={mobileWeb ? undefined : [1]}>
+        refreshEnabled={!fuel.busy} stickyHeaderIndices={[1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           {web ? <View style={dashboard.hero}>
             <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
@@ -449,12 +450,12 @@ export default function FuelPricesScreen() {
           {news.items.length > 0 && <View style={[styles.dashboardWidth, styles.newsSpacing, gutters]}>
             <FuelNewsHeadline items={news.items} compact={!desktop} />
           </View>}
-          {mobileWeb && <View style={[styles.dashboardWidth, gutters]}>{fuelAreaCard}</View>}
         </View>
-        {!mobileWeb && <View style={[styles.dashboardWidth, gutters, styles.stickyBar]}
+        <View style={[styles.dashboardWidth, gutters, styles.stickyBar]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
           {fuelAreaCard}
-        </View>}
+          {toolbar}
+        </View>
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
             <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{fuel.locationNote}</ThemedText>}
@@ -463,17 +464,7 @@ export default function FuelPricesScreen() {
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
-          <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
-            userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
-            onMapLayout={event => {
-              mapLayout.current = event.nativeEvent.layout;
-              updateScrollPosition();
-            }}
-            onRequestLocation={authenticated ? requestMapLocation : undefined}
-            locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
-            onReturnToLocation={returnToLocation}
-            locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
-            initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing} />
+          {mapContent}
           {mobileWeb && areaPriceSummary}
           <View style={[styles.panel, styles.comparison, web && dashboard.webPanel, web && desktop && dashboard.desktopPanel]}
             onLayout={event => setComparisonY(event.nativeEvent.layout.y)}>
@@ -577,6 +568,25 @@ export default function FuelPricesScreen() {
         </View>
         {(!web || desktop) && <AppFooter lightBackground={web} />}
       </RefreshableScrollView>
+    );
+  };
+
+  return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
+    {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
+    <SafeAreaView style={[dashboard.page, web && dashboard.webBackground]}>
+      {mobileWeb && <MobileWebFuelAreaHeader onShowMap={pastMap ? scrollToMap : undefined} />}
+      <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
+        userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
+        onMapLayout={event => {
+          mapLayout.current = event.nativeEvent.layout;
+          updateScrollPosition();
+        }}
+        onRequestLocation={authenticated ? requestMapLocation : undefined}
+        locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
+        onReturnToLocation={returnToLocation}
+        locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
+        initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing}
+        hideHeading={fuelControlsPinned} renderLayout={renderMapLayout} />
     </SafeAreaView>
   </ThemedView>;
 }
@@ -594,7 +604,7 @@ const styles = StyleSheet.create({
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   newsSpacing: { paddingTop: 10 },
-  stickyBar: { paddingBottom: 10 },
+  stickyBar: { gap: 8, paddingBottom: 8 },
   areaShadow: {
     boxShadow: Platform.OS === 'web'
       ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'

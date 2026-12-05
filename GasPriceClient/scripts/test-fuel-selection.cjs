@@ -197,6 +197,12 @@ function harness(options = {}) {
         });
       }
       visit(tree, node => {
+        if (node.type === 'FuelMap' && node.props.renderLayout) {
+          const toolbar = { type: 'MapToolbar', props: { children: node.props.hideHeading ? null : {
+            type: 'ThemedText', props: { children: 'Fuel map' },
+          } } };
+          node.props.children = node.props.renderLayout(toolbar, { type: 'MapContent', props: {} });
+        }
         if (node.type === headers.MobileWebFuelAreaHeader || node.type === nativeHeader.MobileHeader) {
           cursor = 300;
           Object.assign(node, node.type(node.props));
@@ -427,7 +433,7 @@ function harness(options = {}) {
   const scroll = comparison.nodes().find(n => n.type === 'RefreshableScrollView');
   let comparisonOffset;
   scroll.props.ref.current = { scrollTo: ({ y }) => { comparisonOffset = y; } };
-  assert.equal(scroll.props.stickyHeaderIndices, undefined, 'Mobile web has no sticky Fuel area card');
+  assert.deepEqual(Array.from(scroll.props.stickyHeaderIndices), [1], 'Mobile web pins the card and toolbar together');
   const header = scroll.props.children[0];
   const companySection = comparison.nodes().filter(n => n.type === 'View' && n.props?.onLayout).at(-1);
   header.props.onLayout({ nativeEvent: { layout: { height: 44 } } });
@@ -451,7 +457,7 @@ function harness(options = {}) {
   const mobileNodes = h.nodes();
   const mobileHeadlineIndex = mobileNodes.findIndex(node => node.type === 'FuelNewsHeadline');
   const mobileAreaIndex = mobileNodes.findIndex(node => node.type === 'ThemedText' && node.props.children === 'Fuel area');
-  const mobileMapIndex = mobileNodes.findIndex(node => node.type === 'FuelMap');
+  const mobileMapIndex = mobileNodes.findIndex(node => node.type === 'MapContent');
   assert(mobileHeadlineIndex >= 0 && mobileHeadlineIndex < mobileAreaIndex && mobileAreaIndex < mobileMapIndex,
     'Mobile web shows the Fuel area card between the news strip and the map on first load');
   const desktopNodes = desktop.nodes();
@@ -521,13 +527,15 @@ function harness(options = {}) {
   assert(!hasText(h, 'DOE reported · Nov 18 · Outdated'), 'Clearing the selection removes the selected area report');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
-  const areaPanelNode = () => stickyArea().children.props.children[1];
+  const areaCard = () => stickyArea().children[0].props.children;
+  const areaPanelNode = () => areaCard()[1];
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
   const cardContainerStyle = Object.assign({}, ...stickyArea().style);
   const mapContainerStyle = Object.assign({}, ...desktopScroll().children[2].props.style);
   assert.equal(cardContainerStyle.maxWidth, mapContainerStyle.maxWidth, 'The card follows the map width');
   assert.equal(cardContainerStyle.paddingHorizontal, mapContainerStyle.paddingHorizontal, 'The card follows the map gutters');
-  assert.equal(stickyArea().children.props.children[0].props.children, 'Fuel area', 'The section label sits outside the card');
+  assert.equal(areaCard()[0].props.children, 'Fuel area', 'The section label sits outside the card');
+  assert.equal(stickyArea().children[1].type, 'MapToolbar', 'The map toolbar shares the sticky container');
   const areaPanel = Object.assign({}, ...areaPanelNode().props.style);
   assert(areaPanel.marginTop > 0 && areaPanel.borderRadius > 0 && areaPanel.borderWidth > 0,
     'Fuel area has a gap and a full rounded border when the news strip is present');
@@ -536,6 +544,16 @@ function harness(options = {}) {
   assert.equal(cardContainerStyle.backgroundColor, undefined, 'The Fuel area container is transparent before it pins');
   desktopScroll().onScroll({ nativeEvent: { contentOffset: { y: 100 } } });
   await desktop.settle();
+  assert(!hasText(desktop, 'Fuel area') && !hasText(desktop, 'Fuel map'), 'Both headings hide at the top edge');
+  desktopScroll().onScroll({ nativeEvent: { contentOffset: { y: 99 } } });
+  await desktop.settle();
+  assert(hasText(desktop, 'Fuel area') && hasText(desktop, 'Fuel map'), 'Scrolling back above the pin point restores both headings');
+  const mobileScroll = h.nodes().find(node => node.type === 'RefreshableScrollView').props;
+  mobileScroll.children[0].props.onLayout({ nativeEvent: { layout: { height: 100 } } });
+  await h.settle();
+  h.nodes().find(node => node.type === 'RefreshableScrollView').props.onScroll({ nativeEvent: { contentOffset: { y: 100 } } });
+  await h.settle();
+  assert(!hasText(h, 'Fuel area') && !hasText(h, 'Fuel map'), 'Mobile hides both headings when the controls reach the top');
   const pinnedContainerStyle = Object.assign({}, ...stickyArea().style);
   assert.equal(pinnedContainerStyle.backgroundColor, undefined, 'The pinned Fuel area container is transparent');
   assert.equal(pinnedContainerStyle.boxShadow, undefined, 'Only the Fuel area card casts a shadow');
@@ -617,7 +635,7 @@ function harness(options = {}) {
   assert.equal(selectedArea(h), 'Cebu City');
   assert.equal(map(h).location, null, 'Tapping a city does not change the camera target');
   const nodes = h.nodes();
-  assert(nodes.findIndex(n => n.type === 'FuelMap') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
+  assert(nodes.findIndex(n => n.type === 'MapContent') < nodes.findIndex(n => n.props?.children === 'Loading company prices…'));
   assert(!hasText(h, 'Lowest reported price first'), 'The previous company table clears while loading');
 
   h.setResponse(async () => { throw new ApiError(404); });
@@ -768,7 +786,14 @@ function harness(options = {}) {
     const nationwide = screen.nodes().find(node => node.props?.accessibilityLabel === 'Show nationwide');
     const buttonStyle = Object.assign({}, ...nationwide.props.style({ hovered: false, pressed: false }));
     assert.equal(buttonStyle.minHeight, 38, 'The map level pill uses the shorter buttons at both widths');
+    const pill = screen.nodes().find(node => node.type === 'View' && node.props.children?.props?.id === 'map-level-tabs');
+    assert.match(Object.assign({}, ...pill.props.style).boxShadow, /0px 5px/, 'The level pill casts a bottom shadow');
   }
+  const pinnedMap = harness({ props: { ...mapProps, hideHeading: true }, snapshot: mapSnapshot });
+  await pinnedMap.settle();
+  assert(!hasText(pinnedMap, 'Fuel map'), 'The pinned map toolbar hides its heading');
+  assert(pinnedMap.nodes().some(node => node.props?.accessibilityLabel === 'Show nationwide'),
+    'The pinned map toolbar retains the navigation buttons');
   assert(!mapHarness.nodes().some(n => n.type === 'LocationSearchShimmer'));
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;

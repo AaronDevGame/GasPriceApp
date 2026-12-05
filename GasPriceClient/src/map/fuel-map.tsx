@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useIsFocused } from 'expo-router';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
@@ -67,7 +67,7 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, hideHeading = false, renderLayout }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
@@ -75,6 +75,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   stationPriceSource?: StationPriceSource;
   onMapLayout?(event: LayoutChangeEvent): void;
   onNearbyStationFocus?(): void;
+  hideHeading?: boolean;
+  renderLayout?(toolbar: ReactNode, content: ReactNode): ReactNode;
   onReturnToLocation?(): void;
   onRequestLocation?(onLocated: () => void): void;
   locationPermission?: LocationPermission;
@@ -615,14 +617,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const mapReady = !!snapshot.index && !snapshot.loading;
   // Keep room for scaled geographic labels.
   const levelButtonSize = { minHeight: Math.max(38, Math.ceil(20 * fontScale) + 10) };
-  return <>
-  <View style={styles.wrapper} onLayout={onMapLayout}>
-    <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
-        style={[dashboard.sectionLabel, wide && styles.wideSectionLabel, web && dashboard.webText]}>Fuel map</ThemedText>
+  const toolbar = (
+    <View style={[styles.toolbar, wide && styles.wideToolbar, wide && hideHeading && styles.pinnedWideToolbar]}>
+      {!hideHeading && <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
+        style={[dashboard.sectionLabel, wide && styles.wideSectionLabel, web && dashboard.webText]}>Fuel map</ThemedText>}
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
         <View
-          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
+          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill, styles.levelPillShadow]}>
           <ScrollView id="map-level-tabs" horizontal showsHorizontalScrollIndicator={!wide}
             style={wide ? styles.wideLevelScroller : styles.fillLevelScroller}
             contentContainerStyle={[pill.items, styles.levelButtons, compactLevelButtons && styles.compactLevelButtons]}
@@ -648,6 +649,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         </View>
       </View>
     </View>
+  );
+  const content = <>
+  <View style={styles.wrapper} onLayout={onMapLayout}>
     {showMapCredits && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCredits }}
       onPress={() => setShowCredits(value => !value)}>
       <ThemedText type="small" themeColor="textSecondary">Map credits {showCredits ? '↑' : '↓'}</ThemedText>
@@ -811,16 +815,19 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     key={`${session?.playerId}:${snapshot.index.version}:${!!userPoint}`} index={snapshot.index}
     userPoint={userPoint} getMapCenter={getMapCenter} currentSource={stationPriceSource} openStation={openNearbyStation} />}
   </>;
+  return renderLayout ? renderLayout(toolbar, content) : <>{toolbar}{content}</>;
 }
 const styles = StyleSheet.create({
   toolbar: { gap: 6 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  pinnedWideToolbar: { justifyContent: 'flex-end' },
   wideSectionLabel: { flexShrink: 1, alignSelf: 'center' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
   wideToolbarControls: { maxWidth: '76%' },
   levelPill: { flexShrink: 1, minWidth: 0, alignItems: 'center' },
+  levelPillShadow: { boxShadow: '0px 5px 9px -4px rgba(16, 24, 40, 0.32)' },
   fullWidthLevelPill: { width: '100%' },
   wideLevelScroller: { flexGrow: 0, flexShrink: 1 },
   fillLevelScroller: { flex: 1, minWidth: 0 },

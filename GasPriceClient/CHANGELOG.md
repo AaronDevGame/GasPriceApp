@@ -11,6 +11,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Pin the Fuel area card and map navigation together when scrolling, hide their headings while pinned, and add a bottom shadow to the navigation pill.
 - Keep the Fuel area card at a consistent height when prices are unavailable, strengthen the Fuel area and Fuel map headings, and reduce the map navigation height.
 - Compact the Fuel area card with a muted report label beside the area name and one color-coded row for fuel prices.
 - Make province and city map dots larger and easier to see, and keep them near their map labels when price cards overlap.
