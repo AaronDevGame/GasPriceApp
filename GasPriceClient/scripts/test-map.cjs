@@ -1312,20 +1312,25 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
-      const startingZoom = renderer().snapshot.viewport.zoom;
+      const beforeTap = renderer().snapshot.viewport;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
       if (level !== 'city' && renderer().selected !== areaId) {
-        const previousFocus = renderer().zoomFocus;
         const previousLocationChanges = locationChanges.length;
+        const previousDrillDown = renderer().snapshot.drillDown;
         renderer().onSelect(areaId, true);
-        await new Promise(resolve => setTimeout(resolve, 280));
         await ui.settle();
         assert.equal(renderer().selected, areaId);
-        assert.equal(renderer().zoomFocus, previousFocus, 'First tap selects the area without issuing a camera command');
-        assert.equal(renderer().areaZooming, false);
-        assert.equal(renderer().snapshot.viewport.zoom, startingZoom);
+        const focus = renderer().zoomFocus;
+        assert.deepEqual([...focus.center], [...hierarchy.areaCamera(area, beforeTap, level).center], 'First tap centers the selected area');
+        assert(focus.zoom > beforeTap.zoom && focus.zoom <= beforeTap.zoom + 0.25, 'First tap zooms in slightly');
+        renderer().onIdle({ ...viewport, zoom: focus.zoom }, focus);
+        await ui.settle();
+        assert.equal(renderer().snapshot.drillDown, previousDrillDown, 'First tap keeps the current scope');
+        assert.equal(hierarchy.mapLevel(index, renderer().snapshot.viewport, previousDrillDown), level, 'First tap keeps the current level');
+        assert.equal(renderer().selected, areaId, 'First tap keeps the area highlighted after the camera settles');
         assert.equal(locationChanges.length, previousLocationChanges, 'First tap does not recenter through the shared location');
       }
+      const startingZoom = renderer().snapshot.viewport.zoom;
       renderer().onSelect(areaId, true);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
@@ -1358,6 +1363,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
+    const nearIslandLevel = { ...viewport, zoom: countryZoom + 0.59 };
+    assert.equal(hierarchy.selectionZoom(index, nearIslandLevel, 'country'), nearIslandLevel.zoom,
+      'The first tap does not cross into Island groups when already near its zoom threshold');
     const manualZoom = async zoom => {
       renderer().onCameraGesture();
       renderer().onMove({ ...viewport, zoom });
@@ -1368,9 +1376,15 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
     renderer().onIdle({ ...viewport, zoom: countryZoom });
     await ui.settle();
-    await openFromPill('Show island groups', hierarchy.areaCamera(country, { ...viewport, zoom: countryZoom }, 'country'));
+    const countryPreviewZoom = hierarchy.selectionZoom(index, { ...viewport, zoom: countryZoom }, 'country');
+    const countryDrillCamera = hierarchy.areaCamera(country, { ...viewport, zoom: countryPreviewZoom }, 'country');
+    await openFromPill('Show island groups', countryDrillCamera);
     await resetTo('country', 'Show nationwide');
     renderer().onSelect(country.id, true);
+    await ui.settle();
+    const countryPreview = renderer().zoomFocus;
+    assert.equal(countryPreview.zoom, countryPreviewZoom);
+    renderer().onIdle({ ...viewport, zoom: countryPreview.zoom }, countryPreview);
     await ui.settle();
     await manualZoom(hierarchy.zoomForLevel(index, viewport, 'island'));
     assert(!cardIds().includes(country.id));
