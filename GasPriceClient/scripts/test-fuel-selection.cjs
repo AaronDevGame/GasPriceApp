@@ -132,7 +132,8 @@ function harness(options = {}) {
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
       TextInput: 'TextInput', ScrollView: 'ScrollView', Modal: 'Modal',
       useWindowDimensions: () => ({ fontScale: 1, width: options.width ?? 390, height: 800 }),
-      Platform: { OS: options.platform ?? 'web' }, StyleSheet: { create: v => v } },
+      Platform: { OS: options.platform ?? 'web', select: choices => choices[options.platform ?? 'web'] ?? choices.default },
+      StyleSheet: { create: v => v } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/auth/auth-provider': { useAuth: () => auth }, '@/auth/http': { ApiError, errorMessage: () => 'Offline' },
     '@/fuel/api': api, './api': api, '@/fuel/selection': selection, './use-fuel-prices': { useFuelPrices: () => fuel },
@@ -147,7 +148,7 @@ function harness(options = {}) {
   };
   for (const name of ['themed-text', 'refreshable-scroll-view', 'themed-view', 'dashboard-action',
     'fuel-news-headline', 'fuel-advice-notices', 'gasup-brand', 'app-icon', 'app-footer']) overrides['@/components/' + name] = components;
-  overrides['@/constants/theme'] = { Fonts: {}, Colors: { dark: {} }, WebHeaderBackground: '#EBEFF4' };
+  overrides['@/constants/theme'] = compile('constants/theme', { ...overrides, '@/global.css': {} });
   overrides['@/components/dashboard.styles'] = compile('components/dashboard.styles', overrides);
   overrides['@/components/navigation-pill.styles'] = compile('components/navigation-pill.styles', overrides);
   overrides['@/components/recent-price-updates'] = { RecentPriceUpdates: 'RecentPriceUpdates' };
@@ -448,6 +449,9 @@ function harness(options = {}) {
   map(h).onAreaSelectionChange('Visayas');
   await h.settle();
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
+  const mobileAreaText = text => h.nodes().find(n => n.type === 'ThemedText' && n.props.children === text);
+  assert.equal(Object.assign({}, ...mobileAreaText('Fuel area').props.style).color, '#526380', 'The mobile label uses the light web palette');
+  assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, '#1B345A', 'The mobile area name uses the light web palette');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
