@@ -91,6 +91,14 @@ DOE_TEST_PGPORT=55432 dotnet run --project GasPriceBackend/tests/DoeExtractedImp
 
 Offline checks run a local HTTP server with captured job writes, the real auth/rate-limit middleware and no network clients. Optional PostgreSQL checks use only database `gasprice_doe_submitted_test`, apply migrations, and clear its import/price/report/research-cache tables. Never point them at production.
 
+## Reading scanned PDF pages
+
+Image-only pages are valid DOE sources. For example, North Luzon's December 1–7, 2026 PDF has six pages without selectable text (pages 14–19). Check each such page in the rendered PDF, including its date and any table continued from the previous page.
+
+1. Render the original page at a resolution that makes the table readable. Inspect the full page for its headings, coverage dates and table layout, then zoom in or crop to read dense rows and columns.
+2. Use local OCR when available. Cross-check its output against the image. If OCR produces no text, misses a populated cell, or merges digits, read the image directly. Verify each cell's locality, named company, fuel grade, decimal marks and both printed endpoints. For continuing tables, confirm that the earlier headers and locality still apply before carrying them forward.
+3. Count a page as verified once its content is accounted for. Apply the same price plausibility and review rules to rows read from images. Omit an individual unreadable or invalid cell, retain its printed evidence and submit the verified rows with `complete: false`. If a whole page remains unreadable or its company or locality alignment cannot be established after image inspection, hold that report and identify the affected pages.
+
 ## Source cells that need review
 
 After inspecting **every page and eligible company cell**, omit individually invalid/unreadable source cells and unresolved price outliers, retain their exact printed evidence, and submit the whole PDF's verified valid rows with `complete: false`. Do not send zero, manufacture a second endpoint, or treat an invalid mixed range such as `81.00–0.00` as `81.00–81.00`. Blank/No LFRO/all-zero unavailable cells alone are not unresolved eligible prices. Unreadable whole pages or ambiguous locality/company alignment still block a verified submission.
