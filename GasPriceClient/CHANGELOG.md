@@ -9,6 +9,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Show province-only cards with full names such as Quezon Province. Tap a province to browse its cities and municipalities, including geographically associated independent cities such as Lucena.
 - Open Island groups, Regions, and Provinces from the navigation pills with the same map framing as the cards and with all areas available to browse.
 - Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
 - Tap a price card to open the next fuel map level. Highlight the area before zooming and show its name in the Fuel area. Keep the first zoom small from Nationwide to Island groups.

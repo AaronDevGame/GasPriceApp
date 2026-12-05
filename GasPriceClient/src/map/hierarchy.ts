@@ -1,11 +1,11 @@
-import { AREA_FIT_PADDING, boundsCenter, cameraCenter, DETAIL_ZOOM, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
 export type MapDrillDown = { parentId?: string; parentLevel: MapLevel; parentZoom: number; level: MapLevel; zoom: number; cityFocused?: boolean };
 export type MapArea = { id: string; name: string; bbox: Bounds; labelPoint: [number, number]; members: City[] };
 export const levelNames: Record<MapLevel, string> = {
-  country: 'Nationwide', island: 'Island groups', region: 'Regions', province: 'Provinces / independent cities', city: 'Cities / municipalities',
+  country: 'Nationwide', island: 'Island groups', region: 'Regions', province: 'Provinces', city: 'Cities / municipalities',
 };
 export const mapLevelButtons: { level: MapLevel; label: string }[] = [
   { level: 'country', label: 'Nationwide' }, { level: 'island', label: 'Island groups' },
@@ -51,15 +51,12 @@ function cityBrowseCenter(cities: City[], center: Point, zoom: number, viewport:
   }
   return nearest;
 }
-export function areaCamera(area: MapArea, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
+export function areaCamera(area: Pick<MapArea, 'id' | 'bbox'>, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
   if (area.id === 'island:Luzon') return luzonRegionCamera;
   const center = boundsCenter(area.bbox);
   const fittedZoom = fitZoom(area.bbox, viewport.width, viewport.height, AREA_FIT_PADDING);
   if (parentLevel === 'province') {
-    // An independent city uses the same bounds at both levels, so leave room to zoom on its city card.
-    const browseZoom = area.id === area.members[0].id ? Math.max(0, fittedZoom - 0.5) : Math.max(DETAIL_ZOOM, fittedZoom);
-    const zoom = Math.min(maximumProvinceBrowseZoom, browseZoom);
-    return { center: cityBrowseCenter(area.members, center, zoom, viewport), zoom };
+    return { center, zoom: Math.min(maximumProvinceBrowseZoom, fittedZoom) };
   }
   // Move closer from Nationwide while keeping the island groups in view.
   const zoom = parentLevel === 'country' ? Math.min(MAX_ZOOM, Math.max(fittedZoom, viewport.zoom + nationwideDrillZoomStep)) : fittedZoom;
@@ -120,13 +117,16 @@ export function areaIdentity(city: City, level: MapLevel): [string, string] {
     return [`island:${name}`, name];
   }
   if (level === 'region') return [`region:${city.regionId}`, city.regionName];
-  // Independent cities have no administrative province. Never assign their storage group as one.
-  if (level === 'province' && city.provinceId) return [`province:${city.provinceId}`, city.groupName];
+  if (level === 'province' && city.provinceId) {
+    const name = city.groupName.trim();
+    return [`province:${city.provinceId}`, /\bprovince\b/i.test(name) ? name : `${name} Province`];
+  }
   return [city.id, city.name.trim() || city.groupName];
 }
 export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
   const areas = new Map<string, MapArea>();
   for (const city of index.cities) {
+    if (level === 'province' && !city.provinceId) continue;
     const [id, name] = areaIdentity(city, level);
     let area = areas.get(id);
     if (!area) {
@@ -143,11 +143,25 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
   }
   return [...areas.values()];
 }
+const provinceBrowseId = (city: City) => `province:${city.provinceId ?? city.groupId}`;
+
+export function provinceBrowseBounds(index: GeographicIndex, province: MapArea): Bounds {
+  return index.cities.filter(city => provinceBrowseId(city) === province.id).reduce<Bounds>((bounds, city) => [
+    Math.min(bounds[0], city.bbox[0]), Math.min(bounds[1], city.bbox[1]),
+    Math.max(bounds[2], city.bbox[2]), Math.max(bounds[3], city.bbox[3]),
+  ], province.bbox);
+}
+
 export function viewportAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   const level = mapLevel(index, viewport, drillDown);
   if (!drillDown?.parentId || mapLevelButtons.findIndex(item => item.level === level) <=
     mapLevelButtons.findIndex(item => item.level === drillDown.parentLevel)) return mapAreas(index, level);
-  return mapAreas(index, level).filter(area => areaIdentity(area.members[0], drillDown.parentLevel)[0] === drillDown.parentId);
+  return mapAreas(index, level).filter(area => {
+    const city = area.members[0];
+    // Province browse includes geographically grouped cities, while province prices use administrative members.
+    if (drillDown.parentLevel === 'province') return provinceBrowseId(city) === drillDown.parentId;
+    return areaIdentity(city, drillDown.parentLevel)[0] === drillDown.parentId;
+  });
 }
 export function visibleAreas(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   return viewportAreas(index, viewport, drillDown).filter(area => intersects(area.bbox, viewport.bounds));
