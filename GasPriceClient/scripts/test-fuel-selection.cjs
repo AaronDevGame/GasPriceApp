@@ -438,7 +438,7 @@ function harness(options = {}) {
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
   assert(hasText(h, '· Gas 91 60–68'), 'Mobile web can show map estimates without company rows');
   assert(hasText(h, '· Diesel 52–58'));
-  const desktop = harness({ width: 1024 });
+  const desktop = harness({ width: 1440 });
   await desktop.settle();
   assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
   map(desktop).onAreaSelectionChange('Luzon');
@@ -448,8 +448,16 @@ function harness(options = {}) {
   await h.settle();
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
-  const areaBackgroundShadow = () => desktopScroll().children[1].props.style.find(style => style?.boxShadow)?.boxShadow;
+  const stickyArea = () => desktopScroll().children[1].props;
+  const areaBackgroundShadow = () => Object.assign({}, ...stickyArea().style).boxShadow;
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
+  const backgroundStyle = Object.assign({}, ...stickyArea().style);
+  const cardContainerStyle = Object.assign({}, ...stickyArea().children.props.style);
+  const mapContainerStyle = Object.assign({}, ...desktopScroll().children[2].props.style);
+  assert.equal(backgroundStyle.width, '100%', 'The sticky Fuel area background fills the viewport');
+  assert.equal(backgroundStyle.maxWidth, undefined, 'The map width does not limit the sticky background');
+  assert.equal(cardContainerStyle.maxWidth, mapContainerStyle.maxWidth, 'The card follows the map width');
+  assert.equal(cardContainerStyle.paddingHorizontal, mapContainerStyle.paddingHorizontal, 'The card follows the map gutters');
   desktopScroll().children[0].props.onLayout({ nativeEvent: { layout: { height: 100 } } });
   await desktop.settle();
   assert.equal(areaBackgroundShadow(), undefined, 'The background has no shadow before the Fuel area pins');

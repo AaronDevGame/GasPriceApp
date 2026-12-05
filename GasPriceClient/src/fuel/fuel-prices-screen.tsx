@@ -404,26 +404,28 @@ export default function FuelPricesScreen() {
             </Animated.View>
           </View>}
         </View>
-        {!mobileWeb && <View style={[styles.dashboardWidth, styles.stickyBar, gutters, areaAnchored && styles.anchoredAreaShadow,
+        {!mobileWeb && <View style={[styles.stickyBar, areaAnchored && styles.anchoredAreaShadow,
           { backgroundColor: web ? WebHeaderBackground : areaAnchored ? theme.background : undefined }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, styles.areaShadow, areaPanelStyle]}>
-            <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
-              <View style={styles.areaHeading}>
-                <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                  {selectedMapArea ?? areaTitle}
-                </ThemedText>
+          <View style={[styles.dashboardWidth, gutters]}>
+            <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
+              priceGroupColors, styles.areaShadow, areaPanelStyle]}>
+              <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
+                <View style={styles.areaHeading}>
+                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
+                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                    {selectedMapArea ?? areaTitle}
+                  </ThemedText>
+                </View>
+                {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+                  onPress={scrollToMap}
+                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+                  <AppIcon name="map" color={dispenserColors.plate} />
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+                </Pressable>}
               </View>
-              {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                onPress={scrollToMap}
-                style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-                <AppIcon name="map" color={dispenserColors.plate} />
-                {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-              </Pressable>}
-            </View>
-          </Animated.View>
+            </Animated.View>
+          </View>
         </View>}
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
@@ -568,7 +570,7 @@ const styles = StyleSheet.create({
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
-  stickyBar: { paddingBottom: 10 },
+  stickyBar: { width: '100%', paddingBottom: 10 },
   anchoredAreaShadow: { boxShadow: Platform.OS === 'web' ? WebHeaderShadow : NativeHeaderShadow },
   areaShadow: {
     boxShadow: Platform.OS === 'web'

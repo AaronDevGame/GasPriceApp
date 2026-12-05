@@ -38,7 +38,7 @@
 - Keep neighboring station cards from changing sides or covering pins as they pan across the map edge.
 - Keep partially visible station pins and fuel cards on the map until their last pixels leave the viewport.
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.
-- Show a bottom shadow beneath the header and Fuel area card, with a shadow along the pinned Fuel area background as the map scrolls beneath it.
+- Extend the Fuel area background and its pinned bottom shadow across the viewport while keeping the card aligned with the map.
 
 ### Removed
 - Remove the tagline and separate Fuel area card from the mobile web Fuel Prices screen.
