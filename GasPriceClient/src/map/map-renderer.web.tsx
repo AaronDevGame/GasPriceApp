@@ -419,7 +419,7 @@ export default function MapRenderer(props: MapRendererProps) {
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
       const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean; frontId?: string }>();
       const drawStationCards = createStationCards();
-      const labels = createLabels(instance, label => latest.current.onSelect(label.id, true), (frame, pinRoot) => {
+      const labels = createLabels(instance, label => latest.current.onSelect(label.id), (frame, pinRoot) => {
         const { stationPricing } = latest.current;
         const stations = updateStations(frame.viewport, pinRoot);
         return drawStationCards(frame, stations, stationPricing);
@@ -590,7 +590,7 @@ export default function MapRenderer(props: MapRendererProps) {
         map: map.current, clickable: true,
         paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
       });
-      shape.addListener('click', () => latest.current.onSelect(areaId, true));
+      shape.addListener('click', () => latest.current.onSelect(areaId));
       return { shape, areaId, hasOutline: feature.id === areaId };
     });
     return () => {

@@ -61,14 +61,6 @@ export function mapLevel(index: GeographicIndex, viewport: Viewport, drillDown?:
   }
   return delta < 0.75 ? 'country' : delta < 2 ? 'island' : delta < 3.5 ? 'region' : delta < CITY_LEVEL_OFFSET ? 'province' : 'city';
 }
-export function selectionZoom(index: GeographicIndex, viewport: Viewport, level: MapLevel, drillDown?: MapDrillDown) {
-  for (const step of [0.25, 0.1]) {
-    const zoom = viewport.zoom + step;
-    // Leave room for camera rounding near the boundary between levels.
-    if (zoom <= MAX_ZOOM && mapLevel(index, { ...viewport, zoom: zoom + 0.03 }, drillDown) === level) return zoom;
-  }
-  return viewport.zoom;
-}
 export function showMapStations(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
   // Let users pick a city at the fitted province zoom before station cards take over.
   const choosingCity = drillDown?.level === 'city' && !drillDown.cityFocused && viewport.zoom < drillDown.zoom + 0.5;

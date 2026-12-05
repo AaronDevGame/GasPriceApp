@@ -111,6 +111,7 @@ export default function FuelPricesScreen() {
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
+  const [selectedMapArea, setSelectedMapArea] = useState<string | null>(null);
   const [areaAnchored, setAreaAnchored] = useState(false);
   const panelSeparation = useSharedValue(0);
   const previousPanelSeparation = useRef(0);
@@ -412,7 +413,7 @@ export default function FuelPricesScreen() {
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
                 <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                  {areaTitle}
+                  {selectedMapArea ?? areaTitle}
                 </ThemedText>
               </View>
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
@@ -432,7 +433,11 @@ export default function FuelPricesScreen() {
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
-          <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
+          {mobileWeb && selectedMapArea && <View style={styles.areaHeading}>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
+            <ThemedText accessibilityRole="header" aria-level={2} style={styles.areaTitle}>{selectedMapArea}</ThemedText>
+          </View>}
+          <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
             onMapLayout={event => {
               mapLayout.current = event.nativeEvent.layout;

@@ -121,7 +121,12 @@ function harness(options = {}) {
     './controller': { MapController: class {
       snapshot = options.snapshot;
       subscribe() { return () => {}; } setActive() { return false; } setAuthenticated() {} resetPriceRequests() {} async start() {}
-      isActive() { return true; } dispose() {} select() {} setDrillDown() {}
+      isActive() { return true; } dispose() {} select() {}
+      idle(viewport) { this.snapshot.viewport = viewport; }
+      setDrillDown(drillDown, viewport = this.snapshot.viewport) {
+        this.snapshot.drillDown = drillDown;
+        this.snapshot.viewport = viewport;
+      }
     } }, './cache': { mapCache }, '@/map/cache': { mapCache }, './map-renderer': { __esModule: true, default: 'MapRenderer' }, '@/auth/foreground': { isAppForeground: () => true, subscribeToAppVisibility: () => () => {} },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
     'react-native': { ...components, View: 'View', Pressable: 'Pressable', ActivityIndicator: 'ActivityIndicator',
@@ -436,6 +441,12 @@ function harness(options = {}) {
   const desktop = harness({ width: 1024 });
   await desktop.settle();
   assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
+  map(desktop).onAreaSelectionChange('Luzon');
+  await desktop.settle();
+  assert(hasText(desktop, 'Luzon'), 'Desktop Fuel area shows the selected map card');
+  map(h).onAreaSelectionChange('Visayas');
+  await h.settle();
+  assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
   assert.deepEqual(Array.from(desktop.nodes().find(n => n.type === 'RefreshableScrollView').props.stickyHeaderIndices), [1]);
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
@@ -640,11 +651,12 @@ function harness(options = {}) {
   const myLocationIcon = (label = 'My location') => locationButton(label).props.children[0].props.children[1].props;
   const metroButton = () => mapHarness.button('Center on Metro Manila');
   const renderer = () => mapHarness.nodes().find(n => n.type === 'MapRenderer').props;
-  assert.equal(locationButton().props.accessibilityState.selected, true, 'My city is active on the default view');
-  assert.equal(myCityIcon().color, colors.accent);
+  assert.equal(locationButton().props.accessibilityState.selected, false, 'The Nationwide startup does not activate My city');
+  assert.equal(myCityIcon().color, colors.muted);
+  assert.equal(renderer().metroBounds, undefined, 'The default camera opens at Nationwide');
   assert.equal(locationButton('Allow location').props.disabled, true, 'Location needs a request handler');
   assert.equal(renderer().selected, index.defaultCityId, 'City of Manila is highlighted by default');
-  assert.equal(renderer().focusBounds, undefined, 'The highlight leaves the Metro Manila camera intact');
+  assert.equal(renderer().focusBounds, undefined, 'The fallback city does not move the Nationwide camera');
   assert.equal(renderer().hideAreaBoundaries, false, 'The default city view retains its highlight');
   let locationAttempts = 0;
   mapProps.onRequestLocation = () => { locationAttempts++; };
@@ -677,7 +689,7 @@ function harness(options = {}) {
   mapProps.locationNote = 'Enable location in settings.';
   mapHarness.render(); await mapHarness.settle();
   const blockedLocation = locationButton();
-  assert.equal(blockedLocation.props.accessibilityState.selected, true, 'Denied permission keeps Manila active');
+  assert.equal(blockedLocation.props.accessibilityState.selected, false, 'Denied permission leaves My city inactive at Nationwide');
   assert.equal(myCityIcon().name, 'map');
   assert.equal(locationButton('Allow location'), undefined, 'A browser denial hides the retry action');
   const settingsButton = () => locationButton('Location blocked').props;
@@ -707,7 +719,7 @@ function harness(options = {}) {
   mapProps.locationPermission = 'granted';
 
   const hierarchy = compile('map/hierarchy');
-  const metroBounds = renderer().metroBounds;
+  const metroBounds = hierarchy.metroManilaBounds(index);
   for (const city of index.cities.filter(city => city.regionId === '1300000000')) {
     assert(city.bbox[0] >= metroBounds[0] && city.bbox[2] <= metroBounds[2]);
     assert(city.bbox[1] >= metroBounds[1] && city.bbox[3] <= metroBounds[3]);
@@ -897,15 +909,15 @@ function harness(options = {}) {
     const button = levelButtons().find(n => n.props.accessibilityLabel === `Show ${label}`);
     button.props.onPress(); await mapHarness.settle();
     const command = mapHarness.nodes().find(n => n.type === 'MapRenderer').props.zoomFocus;
-    assert.equal(hierarchy.mapLevel(index, { ...viewport, zoom: command.zoom }), level);
-    assert.equal(!!command.center, level === 'country', 'Only Nationwide changes the map center');
-    // Model the camera's idle report: active states come from actual zoom, not the last tap.
-    viewport.zoom = command.zoom;
+    assert.equal(!!command.center, level !== 'city', 'Cities keeps the current center');
+    // The fitted camera establishes the zoom band when it settles.
+    renderer().onIdle({ ...viewport, bounds: index.bbox, zoom: command.zoom }, command);
+    assert.equal(hierarchy.mapLevel(index, mapSnapshot.viewport, mapSnapshot.drillDown), level);
     mapHarness.render(); await mapHarness.settle();
     assert.equal(selectedLevels().length, 1);
     assert.equal(selectedLevels()[0].props.accessibilityLabel, `Show ${label}`);
   }
-  viewport.zoom = hierarchy.zoomForLevel(index, viewport, 'province');
+  mapSnapshot.viewport = { ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'province') };
   mapHarness.render(); await mapHarness.settle();
   assert.equal(selectedLevels()[0].props.accessibilityLabel, 'Show provinces', 'Manual zoom-out clears Cities and activates Provinces');
   locationButton().props.onPress(); await mapHarness.settle();
@@ -916,7 +928,7 @@ function harness(options = {}) {
   assert.equal(locationAttempts, 1, 'Only Allow location requested permission');
   assert.equal(metroButton().props.disabled, false, 'Returning to Manila re-enables the Metro Manila button');
   metroButton().props.onPress(); await mapHarness.settle();
-  assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset uses the same camera as startup');
+  assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset fits the metro area');
   assert.equal(renderer().selected, index.defaultCityId, 'Metro Manila reset restores the Manila highlight');
   mapProps.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   mapHarness.render(); await mapHarness.settle();
@@ -926,6 +938,6 @@ function harness(options = {}) {
   locationButton().props.onPress(); await mapHarness.settle();
   assert.equal(mapHarness.nodes().find(n => n.type === 'MapRenderer').props.zoomFocus, null, 'Returning to location clears the old level command');
   console.log('PASS map levels: five controls, initial disabled state, city/province zoom synchronization, single active level and button camera commands');
-  console.log('PASS map location: Metro Manila city default and reset, Imus fix, stable panning, repeat recenter and out-of-coverage handling');
+  console.log('PASS map location: Nationwide startup and Metro Manila reset, Imus fix, stable panning, repeat recenter and out-of-coverage handling');
   console.log('PASS Prices screen: cached city ranges, lazy search and automatic company reports, race protection, comparison shortcut, location and refresh');
 })().catch(error => { console.error(error); process.exitCode = 1; });

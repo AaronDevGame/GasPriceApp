@@ -216,7 +216,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const area = highlighted ? (areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
-      tappable onPress={() => onSelect(shape.areaId, true)} strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      tappable onPress={() => onSelect(shape.areaId)} strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={showBoundary ? area.fill + alpha : 'transparent'} />;
   }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, onSelect]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
@@ -408,7 +408,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
           }]}><View style={[styles.cityAnchor, { backgroundColor: colors.border }]} /></View>}
           <Pressable accessibilityRole="button" accessibilityLabel={label.accessibilityLabel}
             accessibilityState={{ busy: pending, selected: highlighted }}
-            onPress={() => onSelect(label.id, true)}
+            onPress={() => onSelect(label.id)}
             style={[!edge && surfaceStyle, { position: 'absolute', left, top, width, height,
               zIndex: mapLabelLayer(position) * labels.length - priority,
               opacity: position.opacity ?? 1 }]}>

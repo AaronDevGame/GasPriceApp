@@ -1288,7 +1288,11 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   for (const width of [390, 1200]) {
     const drill = harness();
     const locationChanges = [];
-    const ui = lifecycle(drill, { onLocationChange: (location, cityId) => locationChanges.push([location, cityId]) });
+    const areaSelections = [];
+    const ui = lifecycle(drill, {
+      onLocationChange: (location, cityId) => locationChanges.push([location, cityId]),
+      onAreaSelectionChange: name => areaSelections.push(name),
+    });
     await ui.settle();
     const renderer = () => ui.camera().props;
     const viewport = { ...overview.viewport, width };
@@ -1312,28 +1316,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
-      const beforeTap = renderer().snapshot.viewport;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
-      if (level !== 'city' && renderer().selected !== areaId) {
-        const previousLocationChanges = locationChanges.length;
-        const previousDrillDown = renderer().snapshot.drillDown;
-        renderer().onSelect(areaId, true);
-        await ui.settle();
-        assert.equal(renderer().selected, areaId);
-        const focus = renderer().zoomFocus;
-        assert.deepEqual([...focus.center], [...hierarchy.areaCamera(area, beforeTap, level).center], 'First tap centers the selected area');
-        assert(focus.zoom > beforeTap.zoom && focus.zoom <= beforeTap.zoom + 0.25, 'First tap zooms in slightly');
-        renderer().onIdle({ ...viewport, zoom: focus.zoom }, focus);
-        await ui.settle();
-        assert.equal(renderer().snapshot.drillDown, previousDrillDown, 'First tap keeps the current scope');
-        assert.equal(hierarchy.mapLevel(index, renderer().snapshot.viewport, previousDrillDown), level, 'First tap keeps the current level');
-        assert.equal(renderer().selected, areaId, 'First tap keeps the area highlighted after the camera settles');
-        assert.equal(locationChanges.length, previousLocationChanges, 'First tap does not recenter through the shared location');
-      }
       const startingZoom = renderer().snapshot.viewport.zoom;
       renderer().onSelect(areaId, true);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
+      assert.equal(areaSelections.at(-1), area.name, 'The first tap updates the Fuel area');
       assert.equal(renderer().zoomFocus, null);
       if (level !== 'city') assert(renderer().snapshot.features.some(feature => feature.id === areaId),
         'The selected area has a boundary to highlight before the camera moves');
@@ -1346,7 +1334,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         assert.equal(zoom, 6.2, 'Luzon opens at the reference zoom');
         assert.deepEqual([...center], [121.68, 14.35]);
       } else {
-        if (level === 'country') assert(zoom > startingZoom, 'Tapping the selected Philippines zooms in from Nationwide');
+        if (level === 'country') assert(zoom > startingZoom && zoom <= startingZoom + 0.4, 'Nationwide zooms in only slightly');
         else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
         assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
       }
@@ -1363,9 +1351,6 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
-    const nearIslandLevel = { ...viewport, zoom: countryZoom + 0.59 };
-    assert.equal(hierarchy.selectionZoom(index, nearIslandLevel, 'country'), nearIslandLevel.zoom,
-      'The first tap does not cross into Island groups when already near its zoom threshold');
     const manualZoom = async zoom => {
       renderer().onCameraGesture();
       renderer().onMove({ ...viewport, zoom });
@@ -1376,22 +1361,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
     renderer().onIdle({ ...viewport, zoom: countryZoom });
     await ui.settle();
-    const countryPreviewZoom = hierarchy.selectionZoom(index, { ...viewport, zoom: countryZoom }, 'country');
-    const countryDrillCamera = hierarchy.areaCamera(country, { ...viewport, zoom: countryPreviewZoom }, 'country');
+    const countryDrillCamera = hierarchy.areaCamera(country, { ...viewport, zoom: countryZoom }, 'country');
     await openFromPill('Show island groups', countryDrillCamera);
     await resetTo('country', 'Show nationwide');
-    renderer().onSelect(country.id, true);
-    await ui.settle();
-    const countryPreview = renderer().zoomFocus;
-    assert.equal(countryPreview.zoom, countryPreviewZoom);
-    renderer().onIdle({ ...viewport, zoom: countryPreview.zoom }, countryPreview);
-    await ui.settle();
-    await manualZoom(hierarchy.zoomForLevel(index, viewport, 'island'));
-    assert(!cardIds().includes(country.id));
-    await manualZoom(countryZoom);
-    assert.deepEqual(cardIds(), [country.id], 'Manual zoom returns to the Philippines card after a single tap');
-    assert.equal(renderer().selected, country.id);
-    renderer().onSelect(country.id, true);
+    renderer().onSelect(country.id);
     await ui.settle();
     renderer().onCameraGesture();
     await new Promise(resolve => setTimeout(resolve, 280));
@@ -1401,7 +1374,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await tapArea('country', country.id, 'Show island groups');
     const islandFocus = renderer().zoomFocus;
     await manualZoom(countryZoom);
-    assert.deepEqual(cardIds(), [country.id], 'Zooming out from a two-tap drill-down restores the Philippines card');
+    assert.deepEqual(cardIds(), [country.id], 'Zooming out from a single-tap drill-down restores the Philippines card');
     assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show nationwide').props['aria-pressed']);
     await manualZoom(hierarchy.zoomForLevel(index, viewport, 'city'));
     await openFromPill('Show island groups', islandFocus);
@@ -1410,8 +1383,6 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
       const [islandId] = hierarchy.areaIdentity(sample, 'island');
-      renderer().onSelect(islandId === 'island:Luzon' ? 'island:Visayas' : 'island:Luzon', true);
-      await ui.settle();
       await tapArea('island', islandId, 'Show regions');
       const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
       const labels = mapLabels(renderer().snapshot, null);
@@ -1443,7 +1414,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       'The Provinces pill includes areas outside the last region even when pressed at the active level');
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
     await tapArea('province', provinceId, 'Show cities');
-    assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The second province tap updates the shared location');
+    assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The province tap updates the shared location');
     const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
     assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
     const cityView = renderer().snapshot;
