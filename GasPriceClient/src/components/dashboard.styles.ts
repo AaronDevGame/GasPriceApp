@@ -26,7 +26,8 @@ export const dashboardStyles = StyleSheet.create({
   desktopPanel: { padding: 24 },
   webSectionHeading: { borderLeftWidth: 3, borderLeftColor: FuelAccent, paddingLeft: 10 },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  sectionLabel: { fontSize: 11, lineHeight: 15, fontWeight: '700' },
+  sectionLabel: { alignSelf: 'flex-start', borderLeftWidth: 3, borderLeftColor: FuelAccent,
+    paddingLeft: 8, fontSize: 15, lineHeight: 20, fontWeight: '700' },
 });
 
 export const webChangeStyles = StyleSheet.create({

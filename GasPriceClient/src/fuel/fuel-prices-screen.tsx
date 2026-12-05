@@ -359,27 +359,38 @@ export default function FuelPricesScreen() {
   const areaReport = selectedMapPrices && (selectedMapPrices.reported === 0 &&
     !selectedMapPrices.complete && loadedMapArea !== selectedMapArea
     ? 'Loading fuel prices…' : priceLabel(selectedMapPrices));
+  const hasAreaPrices = !!selectedMapPrices?.reported;
+  const showMapShortcut = !mobileWeb && pastMap;
+  // Reserve room for a single-line heading and a complete price row even before prices load.
+  const areaTextScale = Math.max(1, fontScale);
+  const areaHeadingHeight = Math.max(showMapShortcut ? styles.control.minHeight : 0,
+    Math.ceil(styles.areaTitle.lineHeight * areaTextScale));
+  const areaTileHeight = 2 * (styles.areaFuelPrice.paddingVertical + styles.areaFuelPrice.borderWidth) +
+    Math.ceil((styles.areaFuelName.lineHeight + styles.areaFuelAmount.lineHeight) * areaTextScale);
+  const areaCardSize = { minHeight: 2 * (styles.areaPanel.padding + styles.areaPanel.borderWidth) +
+    areaHeadingHeight + styles.areaPanel.gap + areaTileHeight };
   const fuelAreaCard = <>
-    <ThemedText accessibilityRole="header" aria-level={2} type="smallBold" themeColor="textSecondary"
-      style={[dashboard.sectionLabel, styles.areaLabel, web && dashboard.webMutedText]}>Fuel area</ThemedText>
-    <View style={[web ? dashboard.webPanel : areaPanelColors, styles.areaPanel, styles.areaShadow]}>
+    <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
+      style={[dashboard.sectionLabel, styles.areaLabel, web && dashboard.webText]}>Fuel area</ThemedText>
+    <View style={[web ? dashboard.webPanel : areaPanelColors, styles.areaPanel, areaCardSize, styles.areaShadow]}>
       <View style={styles.areaHeading}>
         <View style={styles.areaName}>
-          <ThemedText accessibilityRole="header" aria-level={3} style={[styles.areaTitle, web && dashboard.webText]}>
+          <ThemedText accessibilityRole="header" aria-level={3}
+            style={[styles.areaTitle, !hasAreaPrices && styles.emptyAreaTitle, web && dashboard.webText]}>
             {selectedMapArea?.name ?? areaTitle}
           </ThemedText>
           {areaReport && <ThemedText type="small" themeColor="textSecondary" style={[styles.areaReport, web && dashboard.webMutedText]}>
             {areaReport}
           </ThemedText>}
         </View>
-        {!mobileWeb && pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+        {showMapShortcut && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
           onPress={scrollToMap}
           style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
           <AppIcon name="map" color={dispenserColors.plate} />
           {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
         </Pressable>}
       </View>
-      {selectedMapPrices && selectedMapPrices.reported > 0 && <View style={styles.areaFuelPrices}>
+      {selectedMapPrices && hasAreaPrices && <View style={styles.areaFuelPrices}>
         {mapAreaGrades.map(([grade, name]) => {
           const range = selectedMapPrices[grade];
           const amount = range ? `₱${range.minPrice.toFixed(2)}–${range.maxPrice.toFixed(2)}/L` : 'Unavailable';
@@ -591,11 +602,12 @@ const styles = StyleSheet.create({
   },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  areaPanel: { marginTop: 3, padding: 8, gap: 6, borderWidth: 1, borderRadius: 14 },
+  areaPanel: { marginTop: 6, padding: 8, gap: 6, justifyContent: 'center', borderWidth: 1, borderRadius: 14 },
   areaHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2 },
-  areaLabel: { marginTop: 10, marginLeft: 11 },
+  areaLabel: { marginTop: 12 },
   areaName: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.3 },
+  emptyAreaTitle: { fontSize: 20, lineHeight: 24 },
   areaReport: { maxWidth: '100%', fontSize: 10, lineHeight: 13 },
   areaFuelPrices: { flexDirection: 'row', gap: 4 },
   areaFuelPrice: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center',

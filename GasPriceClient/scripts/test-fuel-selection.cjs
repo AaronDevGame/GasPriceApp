@@ -469,9 +469,17 @@ function harness(options = {}) {
   await h.settle();
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
   const mobileAreaText = text => h.nodes().find(n => n.type === 'ThemedText' && n.props.children === text);
-  assert.equal(Object.assign({}, ...mobileAreaText('Fuel area').props.style).color, '#526380', 'The mobile label uses the light web palette');
+  const areaHeadingStyle = Object.assign({}, ...mobileAreaText('Fuel area').props.style);
+  assert.equal(areaHeadingStyle.color, '#1B345A', 'Fuel area uses the dark web heading color');
+  assert.equal(areaHeadingStyle.borderLeftColor, '#FF8A3D', 'Fuel area uses the shared orange heading accent');
   assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, '#1B345A', 'The mobile area name uses the light web palette');
   const mobileName = h.nodes().find(n => n.type === 'View' && n.props.children?.[0] === mobileAreaText('Visayas'));
+  const areaCardHeight = screen => screen.nodes()
+    .filter(n => n.type === 'View' && Array.isArray(n.props.style))
+    .map(n => Object.assign({}, ...n.props.style))
+    .find(style => style.borderRadius === 14 && style.justifyContent === 'center' && style.minHeight)?.minHeight;
+  const pricedMobileHeight = areaCardHeight(h);
+  assert.equal(pricedMobileHeight, 82, 'The card reserves enough room for a single-line heading and both price lines');
   assert.equal(mobileName.props.children[1], mobileAreaText('Estimated'), 'The source follows the place name in the same row');
   assert.equal(mobileName.props.style.flexDirection, 'row');
   assert(Object.assign({}, ...mobileAreaText('Estimated').props.style).fontSize <
@@ -507,6 +515,9 @@ function harness(options = {}) {
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
   assert(hasText(h, 'Fuel area') && hasText(h, 'Manila'), 'Clearing the selection restores the active location in the card');
+  assert.equal(areaCardHeight(h), pricedMobileHeight, 'Mobile reserves the same height with or without fuel prices');
+  const emptyName = h.nodes().find(n => n.type === 'ThemedText' && n.props['aria-level'] === 3);
+  assert.equal(Object.assign({}, ...emptyName.props.style).fontSize, 20, 'The place name gets more emphasis without prices');
   assert(!hasText(h, 'DOE reported · Nov 18 · Outdated'), 'Clearing the selection removes the selected area report');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
@@ -533,6 +544,7 @@ function harness(options = {}) {
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
   checkFuelPriceRow(desktop);
+  assert.equal(areaCardHeight(desktop), areaPanel.minHeight, 'Desktop reserves the same height with or without fuel prices');
   const desktopSummary = desktop.nodes().find(n => n.type === 'DesktopFuelAreaSlot').props.children;
   assert.deepEqual(Array.from(desktopSummary.props.children.flat(), node => node.props.children),
     ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows estimates below the top header selector');
@@ -749,9 +761,13 @@ function harness(options = {}) {
     await screen.settle();
     const title = screen.nodes().find(n => n.type === 'ThemedText' && n.props.children === 'Fuel map');
     const style = Object.assign({}, ...title.props.style);
-    assert.equal(style.color, '#526380', 'The map section label uses muted text');
-    assert.equal(style.fontSize, 11, 'The map uses the compact section label at both widths');
+    assert.equal(style.color, areaHeadingStyle.color, 'The headings share the same text color');
+    assert.equal(style.fontSize, 15, 'The map heading uses a more readable size at both widths');
+    assert.equal(style.borderLeftColor, areaHeadingStyle.borderLeftColor, 'The headings share an orange accent');
     assert.equal(style.backgroundColor, undefined);
+    const nationwide = screen.nodes().find(node => node.props?.accessibilityLabel === 'Show nationwide');
+    const buttonStyle = Object.assign({}, ...nationwide.props.style({ hovered: false, pressed: false }));
+    assert.equal(buttonStyle.minHeight, 38, 'The map level pill uses the shorter buttons at both widths');
   }
   assert(!mapHarness.nodes().some(n => n.type === 'LocationSearchShimmer'));
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);

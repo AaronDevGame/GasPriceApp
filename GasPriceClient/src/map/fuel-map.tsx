@@ -614,13 +614,12 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const narrow = width < 360;
   const mapReady = !!snapshot.index && !snapshot.loading;
   // Keep room for scaled geographic labels.
-  const levelButtonHeight = Math.max(44, Math.ceil(20 * fontScale) + 14);
-  const levelButtonSize = { height: levelButtonHeight };
+  const levelButtonSize = { minHeight: Math.max(38, Math.ceil(20 * fontScale) + 10) };
   return <>
   <View style={styles.wrapper} onLayout={onMapLayout}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      <ThemedText accessibilityRole="header" aria-level={2} type="smallBold" themeColor="textSecondary"
-        style={[dashboard.sectionLabel, styles.sectionLabel, web && dashboard.webMutedText]}>Fuel map</ThemedText>
+      <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
+        style={[dashboard.sectionLabel, wide && styles.wideSectionLabel, web && dashboard.webText]}>Fuel map</ThemedText>
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
         <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
@@ -814,9 +813,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   </>;
 }
 const styles = StyleSheet.create({
-  toolbar: { gap: 3 },
+  toolbar: { gap: 6 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
-  sectionLabel: { flexShrink: 1, marginLeft: 11 },
+  wideSectionLabel: { flexShrink: 1, alignSelf: 'center' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
