@@ -1222,13 +1222,21 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const islands = hierarchy.mapAreas(index, 'island');
   assert.equal(islands.length, 3);
   assert.equal(islands.reduce((sum, area) => sum + area.members.length, 0), index.cities.length);
-  assert.equal(hierarchy.areaIdentity(imus, 'province')[1], 'Cavite');
-  assert.equal(hierarchy.areaIdentity(manila, 'province')[0], manila.id, 'Manila has no administrative province');
-  const palawan = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Palawan');
+  assert.equal(hierarchy.areaIdentity(imus, 'province')[1], 'Cavite Province');
+  const provinceAreas = hierarchy.mapAreas(index, 'province');
+  assert.equal(provinceAreas.length, 82);
+  assert(provinceAreas.every(area => area.id.startsWith('province:') && /\bProvince\b/.test(area.name)));
+  assert(provinceAreas.some(area => area.name === 'Mountain Province'), 'Keep existing Province suffixes');
+  const quezon = provinceAreas.find(area => area.name === 'Quezon Province');
+  const lucena = index.cities.find(city => city.name === 'City of Lucena');
+  assert(!quezon.members.includes(lucena), 'Quezon’s administrative price rollup excludes Lucena');
+  assert(geometry.inBox(lucena.labelPoint, hierarchy.provinceBrowseBounds(index, quezon)));
+  const palawan = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Palawan Province');
   const palawanViewport = { width: 390, height: 560, zoom: 7 };
   assert(geometry.fitZoom(palawan.bbox, palawanViewport.width, palawanViewport.height, geometry.AREA_FIT_PADDING) < 10);
   const palawanCamera = hierarchy.areaCamera(palawan, palawanViewport, 'province');
-  assert.equal(palawanCamera.zoom, geometry.DETAIL_ZOOM, 'Opening a large province zooms past the whole-province fit');
+  assert.equal(palawanCamera.zoom, geometry.fitZoom(palawan.bbox, palawanViewport.width, palawanViewport.height,
+    geometry.AREA_FIT_PADDING), 'Opening a large province keeps its full extent in view');
   const [palawanX, palawanY] = geometry.world(palawanCamera.center);
   const palawanScale = 256 * 2 ** palawanCamera.zoom;
   assert(palawan.members.some(city => {
@@ -1236,7 +1244,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     return Math.abs(x - palawanX) * palawanScale < palawanViewport.width / 2 &&
       Math.abs(y - palawanY) * palawanScale < palawanViewport.height / 2;
   }), 'The closer camera still frames a city or municipality in the selected province');
-  const caviteProvince = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Cavite');
+  const caviteProvince = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Cavite Province');
   const browseZoom = (width, height) => hierarchy.areaCamera(caviteProvince, { width, height, zoom: 7 }, 'province').zoom;
   assert(browseZoom(320, 640) < browseZoom(1200, 560), 'A narrow map uses a wider view');
   assert(browseZoom(1200, 260) < browseZoom(1200, 560), 'A short map uses a wider view');
@@ -1400,7 +1408,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
           const view = cameraViewport(center, zoom);
           assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The browse view frames a member city');
         } else {
-          if (level !== 'country') assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
+          if (level !== 'country') {
+            const fittedZoom = geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING);
+            assert.equal(zoom, level === 'region' && nextButton === 'Show cities' ? Math.min(11, fittedZoom) : fittedZoom);
+          }
           assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
         }
       }
@@ -1456,6 +1467,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       assert(hierarchy.showMapStations(index, { ...view, zoom: view.zoom + 1 }, snapshot.drillDown), 'Zooming in reveals stations');
       return focus;
     };
+    renderer().onIdle(cameraViewport(manila.labelPoint, countryZoom));
+    await ui.settle();
+    pressMapButton(ui, 'Show provinces');
+    await ui.settle();
+    const initialProvinceFocus = renderer().zoomFocus;
+    renderer().onIdle(cameraViewport(initialProvinceFocus.center, initialProvinceFocus.zoom), initialProvinceFocus);
+    await ui.settle();
+    assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show provinces').props['aria-pressed']);
+    assert(cardIds().length > 0, 'Opening Provinces near Metro Manila shows nearby provinces');
+    assert(cardIds().every(id => id.startsWith('province:')), 'Opening Provinces never shows city cards');
+
     const oceanCenter = [118.7, 16.5];
     const emptyCityView = cameraViewport(oceanCenter, Math.round(hierarchy.zoomForLevel(index, viewport, 'city')));
     assert.equal(hierarchy.visibleAreas(index, emptyCityView).length, 0, 'This view would zoom into water');
@@ -1543,17 +1565,25 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
-    const laguna = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Laguna');
     await openFromPill('Show provinces', provinceFocus);
-    await tapArea('province', laguna.id, 'Show cities');
-    const caloocan = index.cities.find(city => city.name === 'City of Caloocan');
-    await openFromPill('Show provinces', provinceFocus);
-    await tapArea('province', caloocan.id, 'Show cities');
-    assert.equal(locationChanges.at(-1)[1], caloocan.id, 'Independent cities still update the shared location');
-    const caloocanBrowseZoom = renderer().snapshot.viewport.zoom;
-    await tapArea('city', caloocan.id, 'Show cities');
-    assert(renderer().snapshot.viewport.zoom > caloocanBrowseZoom, 'Caloocan zooms in when tapped from Cities');
+    assert(!cardIds().includes(lucena.id), 'Provinces has no separate Lucena card');
+    await tapArea('province', quezon.id, 'Show cities');
+    assert.equal(locationChanges.at(-1)[0].province, 'Quezon', 'The map title does not change the DOE location key');
+    assert(cardIds().includes(lucena.id), 'Quezon’s Cities view includes Lucena');
+    const quezonFocus = renderer().zoomFocus;
+    assert(geometry.inBox(lucena.labelPoint, cameraViewport(quezonFocus.center, quezonFocus.zoom).bounds));
+    assert(!cardIds().includes(manila.id), 'Quezon’s Cities view excludes NCR');
+    assert(!cardIds().includes(imus.id), 'Quezon’s Cities view excludes another province');
+    await tapArea('city', lucena.id, 'Show cities');
+    assert.equal(locationChanges.at(-1)[1], lucena.id);
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
+
+    const ncr = hierarchy.areaIdentity(manila, 'region')[0];
+    await openFromPill('Show regions',
+      hierarchy.areaCamera(islands.find(area => area.id === 'island:Luzon'), viewport, 'island'));
+    await tapArea('region', ncr, 'Show cities');
+    assert(cardIds().includes(manila.id), 'NCR opens its cities directly');
+    assert(!cardIds().includes(lucena.id));
     ui.dispose();
   }
   console.log('PASS map tap highlights, fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
@@ -1564,11 +1594,16 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.deepEqual(new Set(byId.keys()), new Set(hierarchy.mapAreas(index, level).map(area => area.id)),
       `Every ${level} must already have a tap target when the zoom level changes`);
     for (const city of index.cities) {
+      if (level === 'province' && !city.provinceId) continue;
       const [areaId] = hierarchy.areaIdentity(city, level);
       assert(geometry.containsFeature(byId.get(areaId), city.labelPoint), `${areaId} must still contain ${city.name}`);
     }
     for (const sample of [imus, cebu, davao, baguio, tuba]) {
       const hits = displayed.filter(f => geometry.containsFeature(f, sample.labelPoint));
+      if (level === 'province' && !sample.provinceId) {
+        assert.equal(hits.length, 0, 'Independent city land has no administrative province target');
+        continue;
+      }
       const expected = hierarchy.areaIdentity(sample, level)[0];
       assert.deepEqual(Array.from(hits, f => f.id), [expected], `Tapping ${sample.name} selects only its ${level}`);
       nc.select(expected);
@@ -1580,9 +1615,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       assert(geometry.polygons(cavite.geometry).some(rings =>
         geometry.insidePolygon(imus.labelPoint, rings) && geometry.insidePolygon(bacoor.labelPoint, rings)),
       'Adjacent cities share one province polygon with no internal city outline');
-      // Baguio is an independent city enclosed by Benguet. Each has its own selection target.
+      // Baguio has no city selection target while browsing Provinces.
       nc.idle({ ...overview.viewport, bounds: baguio.bbox, zoom: overview.viewport.zoom + offset });
-      assert(nc.snapshot.features.some(f => f.id === baguio.id));
+      assert(!nc.snapshot.features.some(f => f.id === baguio.id));
       assert(!nc.snapshot.features.some(f => f.id === cavite.id), 'Panning removes offscreen provinces');
     }
     await national.advance(750);

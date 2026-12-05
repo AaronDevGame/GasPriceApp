@@ -22,7 +22,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { areaCamera, areaIdentity, cityBrowseCamera, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
+import { areaCamera, areaIdentity, cityBrowseCamera, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, provinceBrowseBounds, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -242,7 +242,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const { drillDown } = transition;
       if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
         if (drillDown.parentId && drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
-        if (drillDown.level !== 'city') setMapSelection(null);
+        if (drillDown.level !== 'city' || drillDown.parentLevel === 'region') setMapSelection(null);
         controller.current?.setDrillDown(drillDown, viewport);
         return;
       }
@@ -504,8 +504,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     openStation(null);
     setMapSelection({ id, targetId });
     onAreaSelectionChange?.(area.name);
-    const level = nextMapLevel(parentLevel);
-    const camera = areaCamera(area, snapshot.viewport, parentLevel);
+    const regionWithoutProvinces = parentLevel === 'region' && area.members.every(city => !city.provinceId);
+    const level = regionWithoutProvinces ? 'city' : nextMapLevel(parentLevel);
+    const bbox = parentLevel === 'province' ? provinceBrowseBounds(snapshot.index, area) : area.bbox;
+    const camera = areaCamera({ id, bbox }, snapshot.viewport, regionWithoutProvinces ? 'province' : parentLevel);
     const provinceBrowse = parentLevel === 'city' && snapshot.drillDown?.parentLevel === 'province' &&
       snapshot.drillDown.parentId && !snapshot.drillDown.cityFocused ? snapshot.drillDown : undefined;
     const zoom = provinceBrowse ? Math.max(camera.zoom, provinceBrowse.zoom + 0.5) : camera.zoom;
@@ -520,7 +522,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (city) {
       onLocationChange?.(known ?? locationForCity(city), city.id);
     } else if (area.id.startsWith('province:')) {
-      onLocationChange?.(known ?? { city: '', province: area.name, scope: 'province' });
+      onLocationChange?.(known ?? { city: '', province: area.members[0].groupName, scope: 'province' });
     }
   }, [authenticated, snapshot.index, snapshot.viewport, snapshot.drillDown, locations, onLocationChange, targetId, openStation, locationFocus, leavePositionView, beginAreaZoom, onAreaSelectionChange]);
   const level = snapshot.index && snapshot.viewport ? mapLevel(snapshot.index, snapshot.viewport, snapshot.drillDown) : 'country';
@@ -549,7 +551,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     };
     const parentLevel = mapLevelButtons[mapLevelButtons.findIndex(item => item.level === nextLevel) - 1]?.level;
     if (parentLevel) {
-      const parents = mapAreas(index, parentLevel);
+      const parents = mapAreas(index, parentLevel).filter(area =>
+        nextLevel !== 'province' || area.members.some(city => city.provinceId));
       const selectedParent = parents.find(area => area.id === selected);
       const saved = lastAreaViews.current[nextLevel];
       if (saved && parents.some(area => area.id === saved.drillDown.parentId) && (!selectedParent || selectedParent.id === saved.drillDown.parentId)) {
@@ -558,11 +561,20 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       }
       const city = target?.members[0] ?? userArea?.members[0] ?? index.cities.find(city => city.id === index.defaultCityId);
       const parentId = city && areaIdentity(city, parentLevel)[0];
-      const parent = selectedParent ?? parents.find(area => area.id === parentId) ?? parents.find(area => viewportCenter && inBox(viewportCenter, area.bbox)) ?? parents[0];
-      if (parent) {
+      const parent = selectedParent ?? parents.find(area => area.id === parentId) ??
+        parents.find(area => viewportCenter && inBox(viewportCenter, area.bbox));
+      if (!parent && nextLevel === 'province') {
+        const center = city?.labelPoint ?? viewportCenter ?? cameraCenter(index.bbox);
+        const focus = { center, zoom: zoomForLevel(index, viewport, nextLevel), animate: true };
+        beginAreaZoom({ location: locationFocus, focus },
+          { parentLevel, parentZoom: viewport.zoom, level: nextLevel, zoom: focus.zoom });
+        return;
+      }
+      const browseParent = parent ?? parents[0];
+      if (browseParent) {
         const parentZoom = level === parentLevel ? viewport.zoom : zoomForLevel(index, viewport, parentLevel);
-        const focus = { ...areaCamera(parent, { ...viewport, zoom: parentZoom }, parentLevel), animate: true };
-        openLevelView({ focus, drillDown: { parentId: parent.id, parentLevel, parentZoom, level: nextLevel, zoom: focus.zoom } });
+        const focus = { ...areaCamera(browseParent, { ...viewport, zoom: parentZoom }, parentLevel), animate: true };
+        openLevelView({ focus, drillDown: { parentId: browseParent.id, parentLevel, parentZoom, level: nextLevel, zoom: focus.zoom } });
         return;
       }
     }
