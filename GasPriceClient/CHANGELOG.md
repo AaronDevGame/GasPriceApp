@@ -11,6 +11,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Compact the Fuel area card with a muted report label beside the area name and one color-coded row for fuel prices.
 - Make province and city map dots larger and easier to see, and keep them near their map labels when price cards overlap.
 - Move **Find cheapest nearby** into the fuel map, below the location controls.
 - Show animated orange dots inside selected areas on the web fuel map at the Provinces and Cities levels.

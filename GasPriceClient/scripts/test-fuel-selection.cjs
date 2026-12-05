@@ -437,7 +437,7 @@ function harness(options = {}) {
   assert.equal(browserCalls(comparison).at(-1).city, 'Cebu City');
   assert(hasText(comparison, 'Lowest reported price first'));
 
-  const h = harness({ headlines: [{ id: 'headline-1' }] });
+  const h = harness({ width: 320, headlines: [{ id: 'headline-1' }] });
   h.setMapPrice(cityId(cebu), cityPrices);
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
@@ -471,21 +471,35 @@ function harness(options = {}) {
   const mobileAreaText = text => h.nodes().find(n => n.type === 'ThemedText' && n.props.children === text);
   assert.equal(Object.assign({}, ...mobileAreaText('Fuel area').props.style).color, '#526380', 'The mobile label uses the light web palette');
   assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, '#1B345A', 'The mobile area name uses the light web palette');
-  assert(hasText(h, 'Estimated'));
-  assert(hasText(h, 'Gasoline 91 ₱60.00–₱68.00/L'));
-  assert(hasText(h, 'Gasoline 95 ₱66.00–₱72.00/L'));
-  assert(hasText(h, 'Diesel ₱52.00–₱58.00/L'));
+  const mobileName = h.nodes().find(n => n.type === 'View' && n.props.children?.[0] === mobileAreaText('Visayas'));
+  assert.equal(mobileName.props.children[1], mobileAreaText('Estimated'), 'The source follows the place name in the same row');
+  assert.equal(mobileName.props.style.flexDirection, 'row');
+  assert(Object.assign({}, ...mobileAreaText('Estimated').props.style).fontSize <
+    Object.assign({}, ...mobileAreaText('Visayas').props.style).fontSize, 'The report is smaller than the place name');
+  const checkFuelPriceRow = screen => {
+    const row = screen.nodes().find(n => n.type === 'View' && n.props.children?.length === 3 &&
+      n.props.children[0]?.props?.children?.[0]?.props?.children === 'Gasoline 91');
+    assert(row, 'All three fuel grades share one row');
+    assert.equal(row.props.style.flexDirection, 'row');
+    assert.notEqual(row.props.style.flexWrap, 'wrap');
+    assert.deepEqual(Array.from(row.props.children, tile => Array.from(tile.props.children, text => text.props.children)), [
+      ['Gasoline 91', '₱60.00–68.00/L'], ['Gasoline 95', '₱66.00–72.00/L'], ['Diesel', '₱52.00–58.00/L'],
+    ]);
+    assert.equal(new Set(Array.from(row.props.children,
+      tile => Object.assign({}, ...tile.props.style).backgroundColor)).size, 3, 'Each grade uses a distinct background');
+  };
+  checkFuelPriceRow(h);
   const mixed = area('Philippines', cebu, manila, cavite);
   h.setMapPrice(cityId(manila), { ...cityPrices, priceKind: 'doe_reported', diesel: null, gasoline95: null });
   map(h).onAreaSelectionChange(mixed);
   await h.settle();
   assert(hasText(h, 'Includes estimates'));
-  assert(hasText(h, '2 of 3 cities and municipalities with prices'));
+  assert(!h.nodes().some(n => n.type === 'ThemedText' && typeof n.props.children === 'string' &&
+    n.props.children.includes('cities and municipalities with prices')), 'The card omits coverage counts');
   map(h).onAreaSelectionChange(area('City of Manila', manila));
   await h.settle();
   assert(hasText(h, 'DOE reported'));
-  assert(hasText(h, 'Gasoline 95 Unavailable'));
-  assert(hasText(h, 'Diesel Unavailable'));
+  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Unavailable').length, 2);
   h.setMapPrice(cityId(manila), { ...cityPrices, priceKind: 'doe_reported', weekEnd: '2026-11-18', isOutdated: true });
   await h.settle();
   assert(hasText(h, 'DOE reported · Nov 18 · Outdated'), 'The summary updates when the selected report changes');
@@ -516,6 +530,7 @@ function harness(options = {}) {
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
+  checkFuelPriceRow(desktop);
   const desktopSummary = desktop.nodes().find(n => n.type === 'DesktopFuelAreaSlot').props.children;
   assert.deepEqual(Array.from(desktopSummary.props.children.flat(), node => node.props.children),
     ['Est. ₱/L', '· Gas 91 60–68', '· Diesel 52–58'], 'Desktop shows estimates below the top header selector');
