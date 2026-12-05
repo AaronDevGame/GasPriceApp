@@ -942,12 +942,12 @@ function harness(options = {}) {
   assert.equal(selectedLevels()[0].props.accessibilityLabel, 'Show cities', 'Imus city zoom activates Cities');
   const provincesButton = () => levelButtons().find(n => n.props.accessibilityLabel === 'Show provinces');
   mapProps.locationPermission = 'blocked';
-  const compactViewport = { ...viewport, width: 540, height: 500 };
+  const compactViewport = { ...viewport, width: 360, height: 500 };
   mapSnapshot.viewport = compactViewport;
   mapHarness.render(); await mapHarness.settle();
   provincesButton().props.onPress(); await mapHarness.settle();
-  assert(renderer().zoomFocus.zoom < hierarchy.zoomForLevel(index, compactViewport, 'province'),
-    'The Manila fallback opens at a wider province zoom on a compact map');
+  assert.equal(renderer().zoomFocus.zoom, 7.46,
+    'The Manila fallback opens at the compact region card reference zoom');
   const manilaCenter = geometry.boundsCenter(index.cities.find(city => city.id === index.defaultCityId).bbox);
   assert.deepEqual([...renderer().zoomFocus.center], [...manilaCenter], 'Blocked location keeps Manila as the center');
 
@@ -957,8 +957,8 @@ function harness(options = {}) {
   provincesButton().props.onPress(); await mapHarness.settle();
   const caviteArea = selection.mapAreaForLocation(index, cavite);
   const region = hierarchy.mapAreas(index, 'region').find(area => area.members.includes(imus));
-  assert.equal(renderer().zoomFocus.zoom, hierarchy.areaCamera(region, compactViewport, 'region').zoom,
-    'The province pill uses the local region card zoom on a compact map');
+  assert.equal(renderer().zoomFocus.zoom, Math.min(7.46, hierarchy.areaCamera(region, compactViewport, 'region').zoom),
+    'The province pill uses the wider of the compact overview and local region card zoom');
   mapSnapshot.viewport = viewport;
   mapHarness.render(); await mapHarness.settle();
   provincesButton().props.onPress(); await mapHarness.settle();

@@ -12,7 +12,7 @@
 - Show province-only cards with full names such as Quezon Province. Tap a province to browse its cities and municipalities, including geographically associated independent cities such as Lucena.
 - Open Island groups and Regions from the navigation pills with the same map framing as the cards and with all areas available to browse.
 - Center the Provinces and Cities navigation pills on your province or city when location is available. Both use the City of Manila when location is unavailable.
-- Open the Provinces pill at a wider zoom so nearby province cards are visible.
+- Open the Provinces pill at a wider zoom, including a region-scale view on compact maps.
 - Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
 - Tap a price card to open the next fuel map level. Highlight the area before zooming and show its name in the Fuel area. Keep the first zoom small from Nationwide to Island groups.
 - Tap an area directly on the map to highlight it at the current zoom.

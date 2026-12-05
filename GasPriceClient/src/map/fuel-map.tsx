@@ -543,8 +543,9 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const levelZoom = zoomForLevel(index, viewport, nextLevel);
       const region = nextLevel === 'province' && deviceCity?.provinceId
         ? mapAreas(index, 'region').find(area => area.id === areaIdentity(deviceCity, 'region')[0]) : undefined;
-      // Keep nearby province cards in view, with a wider overview on desktop.
-      const provinceZoom = viewport.width >= 900 ? Math.min(levelZoom - 0.65, 7.2) : levelZoom - 0.65;
+      // Keep nearby province cards in view on compact and desktop maps.
+      const provinceZoomCap = viewport.width >= 900 ? 7.2 : viewport.width < 560 ? 7.46 : levelZoom;
+      const provinceZoom = Math.min(levelZoom - 0.65, provinceZoomCap);
       const focus = {
         center: province ? boundsCenter(province.bbox)
           : city ? boundsCenter(city.bbox) : devicePoint ?? cameraCenter(index.bbox),
