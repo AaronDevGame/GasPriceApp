@@ -173,20 +173,20 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               card.style.setProperty('--shimmer-duration', `${mapLabelShimmer.durationMs}ms`);
             } else {
               const prices = document.createElement('span');
-              prices.style.cssText = 'display:flex;flex-direction:column;align-self:stretch;max-width:100%;';
+              prices.style.cssText = `display:flex;justify-content:center;align-self:stretch;max-width:100%;gap:${mapLabelPriceGap}px;`;
               if (hasPrices) regular.append(prices);
               if (hasPrices && compact) compact.style.width = `${2 * edgeMarker.columnWidth}px`;
               for (const { fuel, text, edgeText, fuelLabel } of label.priceRows) {
-                const row = document.createElement('span');
-                row.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:${mapLabelPriceGap}px;`;
+                const priceColumn = document.createElement('span');
+                priceColumn.style.cssText = 'display:flex;flex-direction:column;align-items:center;min-width:0;';
                 const grade = document.createElement('span');
                 grade.textContent = fuelLabel;
                 grade.style.color = mapLabelFuelColors[fuel];
                 const amount = document.createElement('span');
                 amount.textContent = text;
-                amount.style.cssText = `min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere;font-weight:${mapLabelFontWeight.price};font-variant-numeric:tabular-nums;`;
-                row.append(grade, amount);
-                prices.append(row);
+                amount.style.cssText = `min-width:0;text-align:center;white-space:normal;overflow-wrap:anywhere;font-weight:${mapLabelFontWeight.price};font-variant-numeric:tabular-nums;`;
+                priceColumn.append(grade, amount);
+                prices.append(priceColumn);
                 if (!compact) continue;
                 const column = document.createElement('span');
                 column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;font-weight:${mapLabelFontWeight.price};font-variant-numeric:tabular-nums;`;

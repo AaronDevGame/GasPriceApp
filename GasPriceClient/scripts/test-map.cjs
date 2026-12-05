@@ -93,9 +93,10 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     if (spec === '@/auth/foreground') return { isAppForeground: () => visible,
       subscribeToAppVisibility: fn => { visibility.add(fn); return () => visibility.delete(fn); } };
     if (spec === '@/components/app-icon') return { AppIcon: 'AppIcon' };
+    if (spec === '@/components/dashboard.styles') return compile('components/dashboard.styles.ts');
     if (spec === '@/components/navigation-pill.styles') return compile('components/navigation-pill.styles.ts');
     if (spec === '@/components/themed-text') return { ThemedText: 'Text' };
-    if (spec === '@/constants/theme') return { WebHeaderAccent: '#AF410B', WebHeaderMutedText: '#526380', WebHeaderText: '#1B345A' };
+    if (spec === '@/constants/theme') return { Fonts: {}, WebHeaderAccent: '#AF410B', WebHeaderMutedText: '#526380', WebHeaderText: '#1B345A' };
     if (spec === './controller') return { MapController: class extends h.Controller { constructor() { super(h.cache); controllers.push(this); } } };
     if (spec === './cache') return { mapCache: h.cache };
     if (spec === './location-pulse') return { LocationPulse: 'LocationPulse' };
@@ -1194,12 +1195,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const [partial] = placeLabels(partialSnapshot, imus.id);
     assert.deepEqual(displayRows(partial), [[fuel, rangeText(imusPrices[fuel])]]);
     assert.equal(partial.priceRows[0].fuelLabel, name);
-    assert.equal(partial.height, imusLabel.height - 16, 'A missing fuel removes its row');
+    assert.equal(partial.height, imusLabel.height, 'One fuel column still needs a name and price line');
     const [compactPartial] = placeLabels(partialSnapshot, null);
     assert.deepEqual(displayRows(compactPartial), displayRows(compact).filter(([grade]) => grade === fuel));
     assert.equal(compactPartial.coverage, '');
-    assert.equal(compactPartial.height, compact.height - 16);
-    assert(compactPartial.width <= compact.width);
+    assert.equal(compactPartial.height, compact.height);
+    assert(compactPartial.width < compact.width, 'Removing one fuel column narrows the card');
   }
   const hierarchy = h.load('hierarchy');
   for (const [width, height] of [[400, 600], [1200, 560]]) {
@@ -1924,12 +1925,14 @@ assert.match(logoFrame.children[0].src, /flyingv\.png$/, 'Unselected station car
 assert.equal(logoFrame.children[0].width, 14, 'A station price card logo has an explicit size');
 assert.equal(branchName.textContent, pricedStation.name);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false');
-assert.deepEqual(pricedElement.children.slice(1).map(row => row.children.map(child => child.textContent)),
-  [['Gas', '₱61.00'], ['Diesel', '₱81.49']], 'The web preview omits RON 95 and the source line');
+const fuelColumns = pricedElement.children[1].children;
+assert.deepEqual(fuelColumns.map(column => column.children.map(child => child.textContent)),
+  [['Gas', '₱61.00'], ['Diesel', '₱81.49']], 'The web preview puts each fuel name above its price');
+assert(fuelColumns.every(column => column.style.cssText.includes('flex-direction:column')));
 const { mapLabelFuelColors } = stationHarness.load('labels');
-assert.deepEqual(pricedElement.children.slice(1).map(row => row.children[0].style.color),
+assert.deepEqual(fuelColumns.map(column => column.children[0].style.color),
   [mapLabelFuelColors.gasoline, mapLabelFuelColors.diesel], 'Color follows the fuel labels');
-assert(pricedElement.children.slice(1).every(row => row.children[1].style.color === undefined),
+assert(fuelColumns.every(column => column.children[1].style.color === undefined),
   'Amounts retain the card’s text color');
 
 pricedElement.click();

@@ -64,10 +64,10 @@ function StationCardContents({ card }: { card: StationCard }) {
   return <>
     {(card.station.members ?? [card.station]).map(station => <StationHeading key={station.id} station={station} compact />)}
     {status && <Text maxFontSizeMultiplier={1} style={styles.source}>{status}</Text>}
-    {rows.map(({ label, price, fuel }) => <View key={label} style={styles.row}>
+    {!!rows.length && <View style={styles.cardPrices}>{rows.map(({ label, price, fuel }) => <View key={label} style={styles.cardPrice}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.grade, styles[fuel]]}>{label}</Text>
       <Text maxFontSizeMultiplier={1.1} style={styles.amount}>{price}</Text>
-    </View>)}
+    </View>)}</View>}
   </>;
 }
 
@@ -236,6 +236,8 @@ const styles = StyleSheet.create({
   gasoline95: { color: '#FFA2A2' },
   diesel: { color: mapLabelFuelColors.diesel },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4, alignItems: 'center' },
+  cardPrices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8, rowGap: 2 },
+  cardPrice: { alignItems: 'center' },
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nozzle: { width: 13, height: 13 },
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },

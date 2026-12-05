@@ -42,19 +42,22 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     status.textContent = card.status;
     element.appendChild(status);
   }
-  for (const { label, price, fuel } of card.rows) {
-    const row = document.createElement('span');
-    row.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums;';
-    const grade = document.createElement('span');
-    grade.textContent = label;
-    grade.style.color = mapLabelFuelColors[fuel];
-    grade.style.whiteSpace = 'nowrap';
-    const value = document.createElement('span');
-    value.textContent = price;
-    value.style.fontWeight = mapLabelFontWeight.price;
-    value.style.whiteSpace = 'nowrap';
-    row.append(grade, value);
-    element.appendChild(row);
+  if (card.rows.length) {
+    const prices = document.createElement('span');
+    prices.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px;font-variant-numeric:tabular-nums;';
+    for (const { label, price, fuel } of card.rows) {
+      const column = document.createElement('span');
+      column.style.cssText = 'display:flex;flex-direction:column;align-items:center;white-space:nowrap;';
+      const grade = document.createElement('span');
+      grade.textContent = label;
+      grade.style.color = mapLabelFuelColors[fuel];
+      const value = document.createElement('span');
+      value.textContent = price;
+      value.style.fontWeight = mapLabelFontWeight.price;
+      column.append(grade, value);
+      prices.appendChild(column);
+    }
+    element.appendChild(prices);
   }
   return element;
 }

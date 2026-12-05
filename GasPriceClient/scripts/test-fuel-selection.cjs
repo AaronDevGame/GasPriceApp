@@ -510,12 +510,14 @@ function harness(options = {}) {
   assert(!hasText(h, 'DOE reported · Nov 18 · Outdated'), 'Clearing the selection removes the selected area report');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
+  const areaPanelNode = () => stickyArea().children.props.children[1];
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
   const cardContainerStyle = Object.assign({}, ...stickyArea().style);
   const mapContainerStyle = Object.assign({}, ...desktopScroll().children[2].props.style);
   assert.equal(cardContainerStyle.maxWidth, mapContainerStyle.maxWidth, 'The card follows the map width');
   assert.equal(cardContainerStyle.paddingHorizontal, mapContainerStyle.paddingHorizontal, 'The card follows the map gutters');
-  const areaPanel = Object.assign({}, ...stickyArea().children.props.style);
+  assert.equal(stickyArea().children.props.children[0].props.children, 'Fuel area', 'The section label sits outside the card');
+  const areaPanel = Object.assign({}, ...areaPanelNode().props.style);
   assert(areaPanel.marginTop > 0 && areaPanel.borderRadius > 0 && areaPanel.borderWidth > 0,
     'Fuel area has a gap and a full rounded border when the news strip is present');
   desktopScroll().children[0].props.onLayout({ nativeEvent: { layout: { height: 100 } } });
@@ -526,7 +528,7 @@ function harness(options = {}) {
   const pinnedContainerStyle = Object.assign({}, ...stickyArea().style);
   assert.equal(pinnedContainerStyle.backgroundColor, undefined, 'The pinned Fuel area container is transparent');
   assert.equal(pinnedContainerStyle.boxShadow, undefined, 'Only the Fuel area card casts a shadow');
-  assert.ok(Object.assign({}, ...stickyArea().children.props.style).boxShadow, 'The pinned Fuel area card keeps its shadow');
+  assert.ok(Object.assign({}, ...areaPanelNode().props.style).boxShadow, 'The pinned Fuel area card keeps its shadow');
   assert(!hasText(desktop, 'Est. ₱/L'), 'Desktop hides the summary without estimates');
   desktop.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await desktop.settle();
@@ -743,6 +745,14 @@ function harness(options = {}) {
   assert(!pendingMap.nodes().some(n => n.type === 'MapRenderer'), 'Do not mount the Manila map while location is pending');
   const mapHarness = harness({ props: mapProps, snapshot: mapSnapshot, boundary: imusBoundary });
   await mapHarness.settle();
+  for (const screen of [mapHarness, harness({ width: 1440, props: mapProps, snapshot: mapSnapshot })]) {
+    await screen.settle();
+    const title = screen.nodes().find(n => n.type === 'ThemedText' && n.props.children === 'Fuel map');
+    const style = Object.assign({}, ...title.props.style);
+    assert.equal(style.color, '#526380', 'The map section label uses muted text');
+    assert.equal(style.fontSize, 11, 'The map uses the compact section label at both widths');
+    assert.equal(style.backgroundColor, undefined);
+  }
   assert(!mapHarness.nodes().some(n => n.type === 'LocationSearchShimmer'));
   const locationButton = (label = 'My city') => mapHarness.nodes().find(n => n.props?.accessibilityLabel === label);
   const myLocation = () => locationButton('My location').props;

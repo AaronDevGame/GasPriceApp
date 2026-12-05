@@ -324,9 +324,9 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
       <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[textStyle, styles.labelName, edge && styles.edgeName,
         muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
       {!pending && <>
-        {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
+        {hasPrices && <View style={edge ? styles.edgePrices : styles.priceColumns}>
           {label.priceRows.map(({ fuel, text, edgeText, fuelLabel }) => (
-            <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
+            <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceColumn}>
               {edge
                 ? <Image source={fuelNozzles[fuel]} style={styles.edgeNozzle} contentFit="contain" accessible={false} />
                 : <Text allowFontScaling={false} style={[textStyle, { color: mapLabelFuelColors[fuel] }]}>{fuelLabel}</Text>}
@@ -478,9 +478,9 @@ const styles = StyleSheet.create({
   unavailableText: { color: mapLabelAppearance.unavailableText },
   noReport: { fontStyle: 'italic' },
   retry: { padding: 10, marginTop: 6, borderRadius: 8, backgroundColor: '#354B64' },
-  priceRows: { alignSelf: 'stretch' },
-  priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: mapLabelPriceGap },
-  priceAmount: { flexShrink: 1, textAlign: 'right' },
+  priceColumns: { flexDirection: 'row', justifyContent: 'center', gap: mapLabelPriceGap, alignSelf: 'stretch' },
+  priceColumn: { flexShrink: 1, minWidth: 0, alignItems: 'center' },
+  priceAmount: { textAlign: 'center' },
   coverage: mapLabelCoverage,
   edgePrices: { flexDirection: 'row', width: 2 * edgeMarker.columnWidth },
   edgeColumn: { width: edgeMarker.columnWidth, alignItems: 'center' },

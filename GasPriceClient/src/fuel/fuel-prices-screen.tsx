@@ -359,39 +359,40 @@ export default function FuelPricesScreen() {
   const areaReport = selectedMapPrices && (selectedMapPrices.reported === 0 &&
     !selectedMapPrices.complete && loadedMapArea !== selectedMapArea
     ? 'Loading fuel prices…' : priceLabel(selectedMapPrices));
-  const inlineFuelPrices = width >= 620;
-  const fuelAreaCard = <View style={[web ? dashboard.webPanel : areaPanelColors, styles.areaPanel, styles.areaShadow]}>
-    <View style={styles.areaHeading}>
-      <ThemedText type="smallBold" themeColor="textSecondary"
-        style={[styles.areaLabel, web && dashboard.webMutedText]}>Fuel area</ThemedText>
-      <View style={styles.areaName}>
-        <ThemedText accessibilityRole="header" aria-level={2} style={[styles.areaTitle, web && dashboard.webText]}>
-          {selectedMapArea?.name ?? areaTitle}
-        </ThemedText>
-        {areaReport && <ThemedText type="small" themeColor="textSecondary" style={[styles.areaReport, web && dashboard.webMutedText]}>
-          {areaReport}
-        </ThemedText>}
-      </View>
-      {!mobileWeb && pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-        onPress={scrollToMap}
-        style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-        <AppIcon name="map" color={dispenserColors.plate} />
-        {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-      </Pressable>}
-    </View>
-    {selectedMapPrices && selectedMapPrices.reported > 0 && <View style={styles.areaFuelPrices}>
-      {mapAreaGrades.map(([grade, name]) => {
-        const range = selectedMapPrices[grade];
-        const amount = range ? `₱${range.minPrice.toFixed(2)}–${range.maxPrice.toFixed(2)}/L` : 'Unavailable';
-        return <View key={grade} style={[styles.areaFuelPrice, styles[grade], inlineFuelPrices && styles.inlineFuelPrice]}>
-          <ThemedText type="smallBold" style={styles.areaFuelName}>{name}</ThemedText>
-          <ThemedText type="smallBold" style={[styles.areaFuelAmount, width < 360 && styles.narrowFuelAmount]}>
-            {amount}
+  const fuelAreaCard = <>
+    <ThemedText accessibilityRole="header" aria-level={2} type="smallBold" themeColor="textSecondary"
+      style={[dashboard.sectionLabel, styles.areaLabel, web && dashboard.webMutedText]}>Fuel area</ThemedText>
+    <View style={[web ? dashboard.webPanel : areaPanelColors, styles.areaPanel, styles.areaShadow]}>
+      <View style={styles.areaHeading}>
+        <View style={styles.areaName}>
+          <ThemedText accessibilityRole="header" aria-level={3} style={[styles.areaTitle, web && dashboard.webText]}>
+            {selectedMapArea?.name ?? areaTitle}
           </ThemedText>
-        </View>;
-      })}
-    </View>}
-  </View>;
+          {areaReport && <ThemedText type="small" themeColor="textSecondary" style={[styles.areaReport, web && dashboard.webMutedText]}>
+            {areaReport}
+          </ThemedText>}
+        </View>
+        {!mobileWeb && pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+          onPress={scrollToMap}
+          style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+          <AppIcon name="map" color={dispenserColors.plate} />
+          {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+        </Pressable>}
+      </View>
+      {selectedMapPrices && selectedMapPrices.reported > 0 && <View style={styles.areaFuelPrices}>
+        {mapAreaGrades.map(([grade, name]) => {
+          const range = selectedMapPrices[grade];
+          const amount = range ? `₱${range.minPrice.toFixed(2)}–${range.maxPrice.toFixed(2)}/L` : 'Unavailable';
+          return <View key={grade} style={[styles.areaFuelPrice, styles[grade]]}>
+            <ThemedText type="smallBold" style={styles.areaFuelName}>{name}</ThemedText>
+            <ThemedText type="smallBold" style={[styles.areaFuelAmount, width < 360 && styles.narrowFuelAmount]}>
+              {amount}
+            </ThemedText>
+          </View>;
+        })}
+      </View>}
+    </View>
+  </>;
 
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
@@ -590,16 +591,15 @@ const styles = StyleSheet.create({
   },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   panel: { borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.panel },
-  areaPanel: { marginTop: 10, padding: 8, gap: 6, borderWidth: 1, borderRadius: 14 },
+  areaPanel: { marginTop: 3, padding: 8, gap: 6, borderWidth: 1, borderRadius: 14 },
   areaHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2 },
-  areaLabel: { fontSize: 10, lineHeight: 14 },
-  areaName: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  areaLabel: { marginTop: 10, marginLeft: 11 },
+  areaName: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.3 },
-  areaReport: { flexShrink: 0, maxWidth: '48%', fontSize: 10, lineHeight: 13 },
+  areaReport: { maxWidth: '100%', fontSize: 10, lineHeight: 13 },
   areaFuelPrices: { flexDirection: 'row', gap: 4 },
   areaFuelPrice: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 3, paddingVertical: 4, borderRadius: 7, borderWidth: 1 },
-  inlineFuelPrice: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
   gasoline: { backgroundColor: '#E2F4E9', borderColor: '#C1E5CF' },
   gasoline95: { backgroundColor: '#FBE8E8', borderColor: '#F1CDCF' },
   diesel: { backgroundColor: '#FFF2D3', borderColor: '#F1DDA8' },

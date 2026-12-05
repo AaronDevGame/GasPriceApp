@@ -269,15 +269,18 @@ export function mapLabels(snapshot: MapSnapshot, selected: string | null, cardVi
         `${fuelLabel} lowest price ${text} per liter` : `${fuelLabel} ${text}`), coverage].filter(Boolean).join(', ');
     const coverageLines = coverage ? coverage.split('\n') : [];
     const textWidth = (line: string, size = fontSize) => line.length * size * 0.64;
-    const priceWidths = priceRows.map(({ fuelLabel, text }) => textWidth(fuelLabel + text) + mapLabelPriceGap);
+    const pricesWidth = priceRows.reduce((width, { fuelLabel, text }) =>
+      width + Math.max(textWidth(fuelLabel), textWidth(text)), 0) +
+      Math.max(0, priceRows.length - 1) * mapLabelPriceGap;
     const { borderWidth } = isSelected ? mapLabelAppearance.selected : mapLabelAppearance.neutral;
     const horizontalPadding = 2 * (mapLabelCard.contentPaddingX + borderWidth);
     const verticalPadding = 2 * (mapLabelCard.contentPaddingY + borderWidth);
     const maxWidth = Math.max(0, (cardViewportWidth || viewport.width) - 2 * cityCardInset);
     const coverageFontSize = priceRows.length ? mapLabelCoverage.fontSize : fontSize;
     const coverageLineHeight = priceRows.length ? mapLabelCoverage.lineHeight : mapLabelCard.lineHeight;
-    const height = pending ? 24 : verticalPadding + (1 + priceRows.length) * mapLabelCard.lineHeight + coverageLines.length * coverageLineHeight;
-    const contentWidth = Math.max(textWidth(name), ...coverageLines.map(line => textWidth(line, coverageFontSize)), ...priceWidths);
+    const priceLineCount = priceRows.length ? 2 : 0;
+    const height = pending ? 24 : verticalPadding + (1 + priceLineCount) * mapLabelCard.lineHeight + coverageLines.length * coverageLineHeight;
+    const contentWidth = Math.max(textWidth(name), ...coverageLines.map(line => textWidth(line, coverageFontSize)), pricesWidth);
     const width = Math.min(maxWidth, contentWidth + horizontalPadding);
     const pointOverride = fuelCardPointOverride(area);
     return { id: area.id, priceRows, pending, coverage, accessibilityLabel, outdated: !!price.report?.isOutdated, name, edgeName, height, fontSize,
