@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Default the fuel map to an ivory basemap with blue roads, and use a navy basemap when the device or browser prefers dark mode.
+
 ## [1.8.0] - 2026-12-06
 
 ### Added

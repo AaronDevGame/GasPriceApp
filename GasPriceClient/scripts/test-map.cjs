@@ -2284,6 +2284,16 @@ for (const { ids, pair } of streetPairs) {
   console.log('PASS cheapest nearby ranks distinct brands within 3 km, supplies colored routes, and clears on permission loss');
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
+const { fuelMapTheme } = harness().load('map-style');
+const lightMap = fuelMapTheme('light');
+const darkMap = fuelMapTheme('dark');
+assert.equal(fuelMapTheme(null), lightMap, 'Default to the light basemap without an appearance preference');
+assert.equal(fuelMapTheme(undefined), lightMap);
+assert.notEqual(darkMap.background, lightMap.background, 'Honor a dark appearance preference');
+const mapStylingTargets = theme => Array.from(theme.styles, ({ featureType, elementType }) => [featureType, elementType]);
+assert.deepEqual(mapStylingTargets(darkMap), mapStylingTargets(lightMap), 'Style the same map features in both appearances');
+console.log('PASS light map default and matching light/dark styling targets');
+
 // App config uses native keys only in the native plugin, never in public extra metadata.
 const envNames = ['GOOGLE_MAPS_ANDROID_API_KEY', 'GOOGLE_MAPS_IOS_API_KEY', 'ANDROID_APPLICATION_ID', 'IOS_BUNDLE_IDENTIFIER'];
 const savedEnvironment = Object.fromEntries(envNames.map(name => [name, process.env[name]]));

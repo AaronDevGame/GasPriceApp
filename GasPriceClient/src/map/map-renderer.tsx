@@ -6,6 +6,7 @@ import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, type Region } from
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { fuelNozzles } from '@/fuel/nozzles';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { StationLogo } from '@/components/station-brand';
 
 import { stationOverlayVisibility, stationPinBadge, stationPinImage, stationPinLabel, stationPinLayers, stationPinLayout, stationPinLogo, stationPinOverlaps, stationPinRectangle, stationPinSize } from './station-pin';
@@ -16,7 +17,7 @@ import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, in
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel, showMapStationCards, showMapStations } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
-import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
+import { fuelMapAreas, fuelMapTheme } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import { cityCardInset, cityPinDotSize, cityPinOutline } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
@@ -41,6 +42,7 @@ export default function MapRenderer(props: MapRendererProps) {
   return <NativeMap key={attempt} {...props} onRetry={() => setAttempt(value => value + 1)} />;
 }
 function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, metroBounds, locationControlWidth, showsTraffic, hideAreaBoundaries, areaZooming, outlineOnlySelection, selectionOutline, userPoint, route, rankedRoutes, stationPricing, stationExpansion, onStationPinPress, active, onMove, onIdle, onAreaPress, onSelect, onCameraGesture, onRetry }: MapRendererProps & { onRetry(): void }) {
+  const theme = fuelMapTheme(useColorScheme());
   const index = snapshot.index!;
   const { width: screenWidth } = useWindowDimensions();
   const [hiddenCityCards, setHiddenCityCards] = useState(() => new Set<string>());
@@ -343,11 +345,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const { width, height } = event.nativeEvent.layout;
     setSize(old => old.width === width && old.height === height ? old : { width, height });
   }}>
-    <MapView ref={map} provider={PROVIDER_GOOGLE} style={styles.basemap}
+    <MapView ref={map} provider={PROVIDER_GOOGLE} style={[styles.fill, { backgroundColor: theme.background }]}
       initialCamera={locationFocus ? { center: coordinate(locationFocus.center), zoom: locationFocus.zoom, pitch: 0, heading: 0 } : undefined}
       initialRegion={locationFocus ? undefined : { ...coordinate(center), latitudeDelta: initialBounds[3] - initialBounds[1], longitudeDelta: initialBounds[2] - initialBounds[0] }}
       minZoomLevel={minZoom} maxZoomLevel={MAX_ZOOM} rotateEnabled={false} pitchEnabled={false}
-      toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={fuelMapBaseStyle} showsBuildings={false}
+      toolbarEnabled={false} moveOnMarkerPress={!priceMode} userInterfaceStyle="light" customMapStyle={theme.styles} showsBuildings={false}
       showsTraffic={ready && showsTraffic}
       onMapReady={() => setReady(true)} onRegionChange={start} onRegionChangeComplete={() => void settle()}>
       {polygonOverlays}
@@ -438,7 +440,6 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   </View>;
 }
 const styles = StyleSheet.create({
-  basemap: { flex: 1, backgroundColor: fuelMapBackground },
   stationFanPin: { position: 'absolute', ...stationPinSize },
   stationLogoBackground: { position: 'absolute', left: stationPinLabel.x - stationPinLogo.background / 2,
     top: stationPinLabel.y - stationPinLogo.background / 2, width: stationPinLogo.background, height: stationPinLogo.background,

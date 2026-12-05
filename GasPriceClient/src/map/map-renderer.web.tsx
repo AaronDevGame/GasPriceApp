@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
@@ -19,7 +20,7 @@ import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelA
 import { cityCardInset, cityPinDotSize, cityPinOutline, cityPinSize } from './mobile-city-labels';
 import { createAreaDots } from './area-dots.web';
 import classes from './map-renderer.module.css';
-import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
+import { fuelMapAreas, fuelMapTheme } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
@@ -336,6 +337,12 @@ export default function MapRenderer(props: MapRendererProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const latest = useRef(props);
   const map = useRef<google.maps.Map | null>(null);
+  const theme = fuelMapTheme(useColorScheme());
+  const latestTheme = useRef(theme);
+  useEffect(() => {
+    latestTheme.current = theme;
+    map.current?.setOptions({ styles: theme.styles });
+  }, [theme]);
   const cameraFrame = useRef<number | null>(null);
   const cancelCameraAnimation = useCallback(() => {
     if (cameraFrame.current !== null) cancelAnimationFrame(cameraFrame.current);
@@ -421,7 +428,7 @@ export default function MapRenderer(props: MapRendererProps) {
         restriction: { latLngBounds: literalBounds(bounds), strictBounds: false },
         mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
         rotateControl: false, tilt: 0, heading: 0, gestureHandling: 'greedy',
-        backgroundColor: fuelMapBackground, styles: fuelMapBaseStyle,
+        backgroundColor: latestTheme.current.background, styles: latestTheme.current.styles,
       });
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
       const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean; frontId?: string }>();
@@ -647,7 +654,7 @@ export default function MapRenderer(props: MapRendererProps) {
   }, [ready, props.snapshot, props.selected, level, props.locationControlWidth, props.userPoint]);
   return <View style={styles.fill}>
     <div ref={host} data-pull-refresh-ignore aria-label="Philippine fuel price map by geographic level"
-      style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0, visibility: error ? 'hidden' : 'visible' }} />
+      style={{ height: '100%', width: '100%', position: 'relative', zIndex: 0, backgroundColor: theme.background, visibility: error ? 'hidden' : 'visible' }} />
     {(!key || error || !ready) && <View style={styles.message}>
       <Text style={styles.text}>{!key ? 'The map is not available in this build.' : error ? 'The map could not load. Check your connection and retry.' : 'Loading map…'}</Text>
       {key && error && <Pressable accessibilityRole="button" onPress={() => setRetry(value => value + 1)} style={styles.retry}><Text style={styles.text}>Retry map</Text></Pressable>}
