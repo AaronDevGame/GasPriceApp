@@ -506,8 +506,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     onAreaSelectionChange?.(area.name);
     const level = nextMapLevel(parentLevel);
     const focus = { ...areaCamera(area, snapshot.viewport, parentLevel), animate: true };
-    const drillDown = level ? { parentId: id, parentLevel, parentZoom: snapshot.viewport.zoom, level, zoom: focus.zoom,
-      cityFocused: level === 'city' && area.id === area.members[0].id }
+    const drillDown = level ? { parentId: id, parentLevel, parentZoom: snapshot.viewport.zoom, level, zoom: focus.zoom }
       : snapshot.drillDown?.level === 'city' && !snapshot.drillDown.cityFocused
         ? { ...snapshot.drillDown, cityFocused: true } : undefined;
     beginAreaZoom({ location: locationFocus, areaId: id, focus }, drillDown, areaHighlightDuration);

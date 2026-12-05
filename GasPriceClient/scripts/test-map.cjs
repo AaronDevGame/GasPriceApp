@@ -1391,13 +1391,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         assert.deepEqual([...center], [121.68, 14.35]);
       } else {
         if (level === 'country') assert(zoom > startingZoom && zoom <= startingZoom + 0.4, 'Nationwide zooms in only slightly');
-        const fittedZoom = geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING);
-        if (level === 'province' && fittedZoom < 10) {
-          assert.equal(zoom, 10, 'A province tap reaches local basemap detail before showing Cities');
+        if (level === 'province') {
+          assert.equal(zoom, 10, `${area.name} opens Cities at the common browse zoom`);
           const view = cameraViewport(center, zoom);
-          assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The closer view frames a member city');
+          assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The browse view frames a member city');
         } else {
-          if (level !== 'country') assert.equal(zoom, fittedZoom);
+          if (level !== 'country') assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
           assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
         }
       }
@@ -1410,6 +1409,17 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       renderer().onIdle({ ...viewport, zoom }, focus);
       await ui.settle();
       assert.equal(renderer().areaZooming, false);
+      if (level === 'province') {
+        const view = cameraViewport(center, zoom);
+        const { snapshot, selected } = renderer();
+        assert(!hierarchy.showMapStations(index, view, snapshot.drillDown),
+          `${area.name} keeps station groups hidden at the browse zoom`);
+        const labels = mapLabels({ ...snapshot, viewport: view }, selected);
+        const positions = placeFuelMapLabels({ labels, viewport: view, level: 'city', compact: width < 900, selected,
+          projectPoint: point => geometry.project(point, view), sizes: new Map(labels.map(label => [label.id, label])),
+          locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+        assert([...positions.values()].some(position => !position.pin), `${area.name} shows a city card to tap`);
+      }
       if (['country', 'island', 'region'].includes(level)) assert.notEqual(renderer().selected, areaId);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
@@ -1525,15 +1535,20 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The province tap updates the shared location');
     const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
     assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
-    const cityView = renderer().snapshot;
-    assert(!hierarchy.showMapStations(index, cityView.viewport, cityView.drillDown), 'City cards are visible at the province fit');
     await tapMapArea(imus.id);
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
+    const laguna = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Laguna');
     await openFromPill('Show provinces', provinceFocus);
-    await tapArea('province', baguio.id, 'Show cities');
-    assert.equal(locationChanges.at(-1)[1], baguio.id, 'Independent cities open directly from Provinces');
+    await tapArea('province', laguna.id, 'Show cities');
+    const caloocan = index.cities.find(city => city.name === 'City of Caloocan');
+    await openFromPill('Show provinces', provinceFocus);
+    await tapArea('province', caloocan.id, 'Show cities');
+    assert.equal(locationChanges.at(-1)[1], caloocan.id, 'Independent cities still update the shared location');
+    await tapArea('city', caloocan.id, 'Show cities');
+    assert(renderer().snapshot.viewport.zoom > 10, 'Caloocan zooms in when tapped from Cities');
+    assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     ui.dispose();
   }
   console.log('PASS map tap highlights, fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
