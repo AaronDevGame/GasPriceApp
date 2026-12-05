@@ -118,6 +118,7 @@ export default function FuelPricesScreen() {
   const [topHeight, setTopHeight] = useState(0);
   const [cardHeight, setCardHeight] = useState(0);
   const [mapHeadingHeight, setMapHeadingHeight] = useState(0);
+  const [scrollContentWidth, setScrollContentWidth] = useState<number>();
   const nativeScrollY = useSharedValue(0);
   const cardY = useSharedValue<number | null>(null);
   const toolbarY = useSharedValue<number | null>(null);
@@ -143,6 +144,8 @@ export default function FuelPricesScreen() {
   const mobileWeb = web && !desktop;
   const compactLocationActions = width < 480;
   const gutters = wide ? dashboard.wideGutters : dashboard.gutters;
+  const canvasOutset = gutters.paddingHorizontal +
+    Math.max(0, ((scrollContentWidth ?? width) - dashboard.content.maxWidth) / 2);
   const [details, setDetails] = useState<{ session: typeof browseSession; entries: Record<string, CompanyReport> }>();
   const [reportRetry, setReportRetry] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -221,8 +224,8 @@ export default function FuelPricesScreen() {
   const chooseOnMap = useCallback((location: DoePriceLocation, cityId?: string) => {
     choose(location, mapLocation, cityId);
   }, [choose, mapLocation]);
-  // The headings scroll out of view. Only their space contributes to the offset beneath the pinned controls.
-  const unpinnedHeight = topHeight + mapHeadingHeight;
+  // Count only the content that scrolls out of view above the pinned controls.
+  const unpinnedHeight = topHeight + (desktop ? 0 : mapHeadingHeight);
   useEffect(() => {
     if (!focused || !comparison || comparisonY === null || authLoading) return;
     const frame = requestAnimationFrame(() => {
@@ -431,7 +434,10 @@ export default function FuelPricesScreen() {
         scrollEventThrottle={16}
         refreshing={refreshing || mapRefreshing} onRefresh={() => refresh('manual')}
         refreshEnabled={!fuel.busy} removeClippedSubviews={false}>
-        <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
+        <View onLayout={({ nativeEvent: { layout } }) => {
+          setTopHeight(layout.height);
+          setScrollContentWidth(layout.width);
+        }}>
           {web ? <View style={dashboard.hero}>
             <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
               <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
@@ -473,17 +479,21 @@ export default function FuelPricesScreen() {
           }}>
           {fuelAreaCard}
         </Animated.View>
-        <View style={[styles.dashboardWidth, gutters, styles.sectionHeadingSpacing]}
+        {!desktop && <View style={[styles.dashboardWidth, gutters, styles.mapHeadingSpacing]}
           onLayout={event => setMapHeadingHeight(event.nativeEvent.layout.height)}>
           {mapHeading}
-        </View>
+        </View>}
         <Animated.View style={[styles.dashboardWidth, gutters, styles.stickyToolbar,
+          desktop && [styles.desktopMapToolbar, dashboard.webBackground],
           web ? [webStickyPosition, { top: cardHeight }] : nativeToolbarPosition]}
           onLayout={({ nativeEvent: { layout: { y, height } } }) => {
             if (!web) toolbarY.set(y);
             toolbarHeight.current = height;
           }}>
-          {toolbar}
+          {desktop ? <>
+            <View>{mapHeading}</View>
+            <View style={styles.inlineMapControls}>{toolbar}</View>
+          </> : toolbar}
         </Animated.View>
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && (fuel.outsideCoverage ||
@@ -609,6 +619,7 @@ export default function FuelPricesScreen() {
       {mobileWeb && <MobileWebFuelAreaHeader onShowMap={pastMap ? scrollToMap : undefined} />}
       <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
         userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
+        canvasOutset={canvasOutset}
         onMapLayout={event => {
           mapLayout.current = event.nativeEvent.layout;
           updateScrollPosition();
@@ -638,9 +649,12 @@ const styles = StyleSheet.create({
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   newsSpacing: { paddingTop: 10 },
   sectionHeadingSpacing: { paddingTop: 24, paddingBottom: 8 },
+  mapHeadingSpacing: { paddingTop: 12, paddingBottom: 6 },
   stickyArea: { zIndex: 11, paddingTop: 4, paddingBottom: 6 },
   stickyAreaTop: { top: 0 },
   stickyToolbar: { zIndex: 10, paddingBottom: 8 },
+  desktopMapToolbar: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 4 },
+  inlineMapControls: { flex: 1, minWidth: 0 },
   areaShadow: {
     boxShadow: Platform.OS === 'web'
       ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'

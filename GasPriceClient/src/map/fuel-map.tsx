@@ -67,12 +67,13 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, outsideCoverage = false, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, renderLayout }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, outsideCoverage = false, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, canvasOutset = 0, onMapLayout, onNearbyStationFocus, renderLayout }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
   userLocation?: DoePriceLocation | null;
   stationPriceSource?: StationPriceSource;
+  canvasOutset?: number;
   onMapLayout?(event: LayoutChangeEvent): void;
   onNearbyStationFocus?(): void;
   renderLayout?(heading: ReactNode, toolbar: ReactNode, content: ReactNode): ReactNode;
@@ -670,7 +671,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {!authenticated && !authLoading && <ThemedText type="small" style={web && styles.webText}>Tap Reconnect above to load city prices.</ThemedText>}
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert" style={web && styles.webText}>{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
-    <View style={[styles.canvas, wide && styles.wideCanvas]}>
+    <View style={[styles.canvas, wide && styles.wideCanvas,
+      canvasOutset > 0 && { marginHorizontal: -canvasOutset, borderRadius: 0 }]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         rankedRoutes={rankedResults?.stations.length ? rankedResults : undefined}
         stationPricing={stationPricing} stationExpansion={stationExpansion} onStationPinPress={onStationPinPress}

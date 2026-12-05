@@ -11,6 +11,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Extend the fuel map to both edges of the screen and place the geographic level selector beside the map heading on desktop.
 - Keep the Fuel area card and map navigation pinned during scrolling. Add space above both headings and let them scroll naturally to avoid a jump when the controls reach the top.
 - Keep the Fuel area card at a consistent height when prices are unavailable, strengthen the Fuel area and Fuel map headings, and reduce the map navigation height.
 - Compact the Fuel area card with a muted report label beside the area name and one color-coded row for fuel prices.
