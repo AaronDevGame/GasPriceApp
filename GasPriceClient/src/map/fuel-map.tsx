@@ -8,7 +8,7 @@ import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { FuelAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { areaBoundaries, countryBoundary } from './area-boundaries';
 import { MapController } from './controller';
@@ -617,8 +617,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const levelButtonSize = { height: levelButtonHeight };
   return <>
   <View style={styles.wrapper} onLayout={onMapLayout}>
-    <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
+    <View style={wide && styles.wideToolbar}>
+      <View style={[styles.titleContainer, !wide && styles.titleBadge]}>
+        <ThemedText accessibilityRole="header" aria-level={2}
+          style={[styles.title, web && styles.webText, !wide && styles.titleBadgeText]}>Fuel map</ThemedText>
+      </View>
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
         <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
@@ -812,9 +815,13 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   </>;
 }
 const styles = StyleSheet.create({
-  toolbar: { gap: 9 },
-  wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  titleContainer: { flexShrink: 1 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  titleBadge: { alignSelf: 'flex-start', marginLeft: 16, marginBottom: -3, zIndex: 1,
+    borderRadius: 999, backgroundColor: FuelAccent, paddingHorizontal: 12, paddingVertical: 4,
+    boxShadow: '0px 2px 6px rgba(27, 52, 90, 0.20)' },
+  titleBadgeText: { color: WebHeaderText, fontSize: 14, lineHeight: 20 },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },

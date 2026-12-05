@@ -11,6 +11,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Float the **Fuel map** heading above the upper-left edge of the navigation bar in an orange badge on mobile.
 - Move **Find cheapest nearby** into the fuel map, below the location controls.
 - Show animated orange dots inside selected areas on the web fuel map at the Provinces and Cities levels.
 - Show Fuel News in its own strip below the featured price adjustments, with orange reserved for the news label.
