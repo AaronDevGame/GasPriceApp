@@ -1,9 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO.Compression;
-using System.Text.RegularExpressions;
 using System.Text.Json;
 
 public sealed class StationReportCatalog
@@ -30,7 +28,7 @@ public sealed class StationPriceOcr(IConfiguration configuration)
     private readonly string _executable = configuration["STATION_PRICE_TESSERACT"] ?? "tesseract";
     private readonly SemaphoreSlim _ocrSlots = new(2, 2);
 
-    public async Task<string?> RecognizeAsync(byte[] image, CancellationToken cancellation)
+    public async Task<StationPriceInput[]?> RecognizeAsync(byte[] image, CancellationToken cancellation)
     {
         if (!await _ocrSlots.WaitAsync(0, cancellation))
             return null;
@@ -41,37 +39,43 @@ public sealed class StationPriceOcr(IConfiguration configuration)
             temporaryDirectory = Directory.CreateTempSubdirectory("station-price-ocr-").FullName;
             var imagePath = Path.Combine(temporaryDirectory, "image");
             await File.WriteAllBytesAsync(imagePath, image, cancellation);
-            var start = new ProcessStartInfo(_executable)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-            };
-            foreach (var arg in new[] { imagePath, "stdout", "-l", "eng", "--psm", "6" })
-                start.ArgumentList.Add(arg);
-            start.Environment["OMP_THREAD_LIMIT"] = "1";
-
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             timeout.CancelAfter(TimeSpan.FromSeconds(12));
-            using var process = Process.Start(start);
-            if (process is null) return null;
+
+            var table = await ReadWordsAsync(imagePath, "6", timeout.Token);
+            cancellation.ThrowIfCancellationRequested();
+            if (table is null)
+                return null;
+            var prices = StationOcrPrices.Read(table);
+            if (prices.Length == 3 || timeout.IsCancellationRequested)
+                return prices;
+
+            var sparse = await ReadWordsAsync(imagePath, "11", timeout.Token);
+            cancellation.ThrowIfCancellationRequested();
+            if (sparse is not null) prices = Combine(prices, StationOcrPrices.Read(sparse));
+            if (prices.Length == 3 || timeout.IsCancellationRequested)
+                return prices;
+
+            var led = StationLedPrices.Load(image);
+            if (led is null) return prices;
+            var labels = StationOcrPrices.ReadLabels(table).Concat(StationOcrPrices.ReadLabels(sparse ?? ""))
+                .Select(led.ScaleLabel).Distinct().ToList();
+            var grayscale = Path.Combine(temporaryDirectory, "grayscale.pgm");
             try
             {
-                var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
-                var errors = process.StandardError.ReadToEndAsync(timeout.Token);
-                await process.WaitForExitAsync(timeout.Token);
-                await errors;
-                return process.ExitCode == 0 ? await output : null;
+                await led.WriteGrayscaleAsync(grayscale, timeout.Token);
+                var alternative = await ReadWordsAsync(grayscale, "11", timeout.Token);
+                if (alternative is not null) labels.AddRange(StationOcrPrices.ReadLabels(alternative));
+                var missing = labels.Distinct().Where(label => prices.All(price => price.FuelGrade != label.Grade))
+                    .OrderByDescending(label => label.Bottom - label.Top).Take(8)
+                    .Select(label => (label.Grade, Price: led.ReadBeside(label, timeout.Token)))
+                    .Where(match => match.Price.HasValue)
+                    .Select(match => new StationPriceInput(match.Grade, match.Price!.Value));
+                return Combine(prices, missing);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync(CancellationToken.None);
-                }
-                cancellation.ThrowIfCancellationRequested();
-                return null;
+                return prices;
             }
         }
         catch (Win32Exception)
@@ -82,6 +86,44 @@ public sealed class StationPriceOcr(IConfiguration configuration)
         {
             _ocrSlots.Release();
             if (temporaryDirectory is not null) Directory.Delete(temporaryDirectory, recursive: true);
+        }
+    }
+
+    private static StationPriceInput[] Combine(IEnumerable<StationPriceInput> first, IEnumerable<StationPriceInput> second) =>
+        first.Concat(second).Distinct().GroupBy(price => price.FuelGrade)
+            .Where(group => group.Count() == 1).Select(group => group.Single()).ToArray();
+
+    private async Task<string?> ReadWordsAsync(string imagePath, string pageMode, CancellationToken cancellation)
+    {
+        if (cancellation.IsCancellationRequested) return null;
+        var start = new ProcessStartInfo(_executable)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var arg in new[] { imagePath, "stdout", "-l", "eng", "--psm", pageMode, "tsv" })
+            start.ArgumentList.Add(arg);
+        start.Environment["OMP_THREAD_LIMIT"] = "1";
+
+        using var process = Process.Start(start);
+        if (process is null) return null;
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(cancellation);
+            var errors = process.StandardError.ReadToEndAsync(cancellation);
+            await process.WaitForExitAsync(cancellation);
+            await errors;
+            return process.ExitCode == 0 ? await output : null;
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
+            }
+            return null;
         }
     }
 
@@ -138,36 +180,4 @@ public sealed class StationPriceOcr(IConfiguration configuration)
             ValidDimensions(BinaryPrimitives.ReadUInt16LittleEndian(image[26..]) & 0x3fff,
                 BinaryPrimitives.ReadUInt16LittleEndian(image[28..]) & 0x3fff);
     }
-}
-
-internal static partial class StationOcrPrices
-{
-    public static StationPriceInput[] Read(string text)
-    {
-        var candidates = new Dictionary<string, List<decimal>>();
-        foreach (var line in text.Split('\n'))
-        {
-            var grades = Grade().Matches(line);
-            var prices = Price().Matches(line);
-            if (grades.Count != 1 || prices.Count != 1 ||
-                !decimal.TryParse(prices[0].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var price) ||
-                !StationPriceInput.ValidPrice(price))
-                continue;
-
-            var label = grades[0].Value;
-            var grade = label.Equals("diesel", StringComparison.OrdinalIgnoreCase) ? "diesel" :
-                label.EndsWith("91", StringComparison.Ordinal) ? "gasoline_91" : "gasoline_95";
-            if (!candidates.TryGetValue(grade, out var values))
-                candidates.Add(grade, values = []);
-            if (!values.Contains(price)) values.Add(price);
-        }
-        return candidates.Where(item => item.Value.Count == 1)
-            .Select(item => new StationPriceInput(item.Key, item.Value[0])).ToArray();
-    }
-
-    [GeneratedRegex(@"\b(?:diesel|(?:(?:gasoline|octane|ron|unleaded|premium)\s*)?(?:91|95))\b(?<![.,]\d\d)(?![.,]\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Grade();
-
-    [GeneratedRegex(@"(?<![\d.,])\d{1,3}\.\d{2}(?![\d.,])", RegexOptions.CultureInvariant)]
-    private static partial Regex Price();
 }

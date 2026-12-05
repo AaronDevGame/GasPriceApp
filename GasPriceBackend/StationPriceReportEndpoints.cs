@@ -164,8 +164,8 @@ public static class StationPriceReportEndpoints
         if (StationPriceOcr.MediaType(image) is not { } contentType)
             return ApiResults.BadRequest("unsupported_price_photo", instanceId, "Use a JPEG, PNG, or WebP image.");
 
-        var text = await ocr.RecognizeAsync(image, cancel);
-        if (text is null)
+        var suggestedPrices = await ocr.RecognizeAsync(image, cancel);
+        if (suggestedPrices is null)
             return ApiResults.ServiceUnavailable("price_ocr_unavailable", instanceId,
                 "Photo reading is temporarily unavailable. Enter the price manually or try again.");
 
@@ -185,7 +185,7 @@ public static class StationPriceReportEndpoints
         });
         // Complete the metadata write once the object exists, even if the uploader disconnects.
         await db.SaveChangesAsync(CancellationToken.None);
-        return ApiResults.Ok(new { evidenceId = id, suggestedPrices = StationOcrPrices.Read(text) },
+        return ApiResults.Ok(new { evidenceId = id, suggestedPrices },
             "fuel_price_photo_read", instanceId);
     }
 
