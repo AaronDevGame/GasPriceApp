@@ -9,9 +9,12 @@ export type CityLabelControl = LabelRectangle & { attributionReserve?: true };
 export const locationControl = { left: 12, top: 12, height: 48, gap: 8 };
 export const cityCardInset = 8;
 export const cityPinSize = 28;
-export const cityPinDotSize = 12;
+export const cityPinDotSize = 16;
+export const cityPinOutline = '#F5F8FF';
 const cardGap = 6;
 const attributionHeight = 24;
+const maxPinOffset = 56;
+const pinSize = { width: cityPinSize, height: cityPinSize };
 
 export function cityLabelControls(viewport: Size, locationControlWidth: number, zoom: boolean): CityLabelControl[] {
   const { width, height } = viewport;
@@ -35,6 +38,29 @@ function nearbyPositions([x, y]: Point, { width, height }: Size, around: LabelRe
   const { x: cx, y: cy } = around;
   const dx = (width + around.width) / 2 + gap, dy = (height + around.height) / 2 + gap;
   return [[cx - dx, y], [cx + dx, y], [x, cy - dy], [x, cy + dy]];
+}
+
+export function nearbyAreaPin(anchor: Point, viewport: Size, occupied: readonly LabelRectangle[], inset = 0) {
+  const margin = inset + cityPinSize / 2;
+  if (viewport.width < 2 * margin || viewport.height < 2 * margin) return;
+  const clamp = ([x, y]: Point): Point => [
+    Math.max(margin, Math.min(x, viewport.width - margin)),
+    Math.max(margin, Math.min(y, viewport.height - margin)),
+  ];
+  const distance = ([x, y]: Point) => Math.hypot(x - anchor[0], y - anchor[1]);
+  const rectangle = ([x, y]: Point) => ({ x, y, ...pinSize });
+  const preferred = clamp(anchor);
+  const pin = rectangle(preferred);
+  if (distance(preferred) > maxPinOffset) return;
+  const blockers = occupied.filter(other => overlaps(pin, other, cardGap));
+  if (!blockers.length) return pin;
+
+  return blockers.flatMap(other => nearbyPositions(preferred, pinSize, other, cardGap + 1))
+    .map(clamp)
+    .filter(point => distance(point) <= maxPinOffset)
+    .sort((a, b) => distance(a) - distance(b))
+    .map(rectangle)
+    .find(position => !occupied.some(other => overlaps(position, other, cardGap)));
 }
 
 function withLeader(position: LabelRectangle, anchor: Point, pin: boolean): CityLabelPosition {
@@ -61,7 +87,6 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
   ];
   const clearOfControls = (position: LabelRectangle) => !controls.some(control => overlaps(position, control, cardGap));
   const distance = ([x, y]: Point, [cx, cy]: Point) => (x - cx) ** 2 + (y - cy) ** 2;
-  const pinSize = { width: cityPinSize, height: cityPinSize };
   const findPin = (anchor: Point) => {
     const preferred = clamp(anchor, pinSize, cityCardInset);
     const pin = rectangle(preferred, pinSize);
@@ -76,6 +101,7 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
   };
   const cards: LabelRectangle[] = [];
   const centeredCards: LabelRectangle[] = [];
+  const pendingPins: { id: string; anchor: Point }[] = [];
   for (const { id, labelPoint, bounds } of ordered) {
     const nw = projectPoint([bounds[0], bounds[3]]);
     const se = projectPoint([bounds[2], bounds[1]]);
@@ -103,8 +129,19 @@ export function placeMobileCityLabels(labels: readonly MapLabel[], viewport: Siz
       }
       if (card && !nearEdge) centeredCards.push(anchored);
     }
-    if (card) cards.push(card);
-    positions.set(id, withLeader(card ?? pin, anchor, !card));
+    if (card) {
+      cards.push(card);
+      positions.set(id, withLeader(card, anchor, false));
+    } else {
+      pendingPins.push({ id, anchor });
+    }
+  }
+  const occupied = [...controls, ...cards];
+  for (const { id, anchor } of pendingPins) {
+    const pin = nearbyAreaPin(anchor, viewport, occupied, cityCardInset);
+    if (!pin) continue;
+    occupied.push(pin);
+    positions.set(id, withLeader(pin, anchor, true));
   }
   return positions;
 }

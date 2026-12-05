@@ -860,10 +860,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const overlapping = positionCities(sameLocation);
   assert.equal(overlapping.get('priced').pin, false);
   assert.equal(overlapping.get('empty').pin, true);
-  assert.deepEqual([overlapping.get('empty').x, overlapping.get('empty').y],
-    [overlapping.get('priced').x, overlapping.get('priced').y], 'A location pin never displaces a fuel card');
+  const clearOf = (pin, other) => Math.abs(pin.x - other.x) >= (pin.width + other.width) / 2 ||
+    Math.abs(pin.y - other.y) >= (pin.height + other.height) / 2;
+  assert(clearOf(overlapping.get('empty'), overlapping.get('priced')), 'Keep the fallback pin outside the winning card');
+  assert.deepEqual(Array.from(overlapping.get('empty').leader.anchor), [154, 140],
+    'Tie a moved pin to the city name anchor');
   const coincidentPins = placeMobileCityLabels(sameLocation, mobileFrame, ([x, y]) => [x, -y], null, new Map(), controls);
-  assert.deepEqual(coincidentPins.get('empty'), coincidentPins.get('priced'), 'Pins can share their mapped location');
+  assert(clearOf(coincidentPins.get('empty'), coincidentPins.get('priced')), 'Keep both pins tappable at a shared anchor');
   const crowded = positionCities([emptyCity, pricedCity, secondPricedCity]);
   assert.equal(crowded.get('priced').pin, false, 'Keep the first priced card in a crowded mobile viewport');
   assert.equal(crowded.get('second').pin, true, 'Keep a second priced city as a pin when its card collides');
@@ -981,13 +984,25 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const crowdedProvince = { ...neighbor, id: 'crowded' };
   const provinces = placeDesktopProvinceLabels([neighbor, province, duplicateAnchor, crowdedProvince], desktop, projectDesktop, []);
   assert.equal(provinces.get('province')?.pin, true, 'Show a dot for a suppressed province card');
-  assert(!provinces.has(duplicateAnchor.id), 'Hide a dot that would overlap another dot');
-  assert(!provinces.has(crowdedProvince.id), 'Hide a dot that would overlap a full card');
+  assert(clearOf(provinces.get(duplicateAnchor.id), provinces.get(province.id)), 'Find a clear spot next to a dot');
+  const movedProvince = provinces.get(crowdedProvince.id);
+  assert(clearOf(movedProvince, provinces.get(neighbor.id)), 'Find a clear spot next to a province card');
+  assert(Math.hypot(movedProvince.x - 80, movedProvince.y - 100) <= 48, 'Keep the moved dot near its province anchor');
+  const compactProvinces = placeFuelMapLabels({
+    labels: [neighbor, crowdedProvince], viewport: { width: 320, height: 360, zoom: 9 }, projectPoint: projectDesktop,
+    level: 'province', compact: true, selected: null, sizes: new Map(), locationControlWidth: 0,
+    hasZoomControl: false, collisionHidden: new Set(),
+  });
+  assert(clearOf(compactProvinces.get(crowdedProvince.id), compactProvinces.get(neighbor.id)),
+    'Keep a compact province dot clear of the card that replaced it');
   const provinceSelected = placeDesktopProvinceLabels([province, neighbor], desktop, projectDesktop, []);
   assert(!provinceSelected.get('province')?.pin, 'Give the selected province the full card');
   assert.equal(provinceSelected.get('neighbor')?.pin, true);
+  const control = { x: 184, y: 100, width: 20, height: 20 };
+  assert(clearOf(placeDesktopProvinceLabels([neighbor, province], desktop, projectDesktop, [control]).get(province.id),
+    control), 'Keep dots clear of map controls');
   assert(!placeDesktopProvinceLabels([neighbor, province], desktop, projectDesktop,
-    [{ x: 184, y: 100, width: 20, height: 20 }]).has(province.id), 'Keep dots clear of map controls');
+    [{ x: 184, y: 100, width: 100, height: 100 }]).has(province.id), 'Hide dots without a nearby clear spot');
   const desktopPositions = placeDesktopCityLabels([mendez, tagaytay, otherCircle], desktop, projectDesktop, reserved);
   const shownTagaytay = desktopPositions.get('tagaytay');
   assert.equal(shownTagaytay?.tailAngle, undefined);

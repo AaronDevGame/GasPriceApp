@@ -1,6 +1,6 @@
 import { AREA_FIT_PADDING, boundsCenter, fitZoom, project } from './geometry';
 import { areaPrices, fuelCardAreas, fuelCardEdgeIndicatorsEnabled, fuelCardPointOverride, mapLevel, maxOffscreenCardDistance } from './hierarchy';
-import { cityCardInset, cityLabelControls, cityPinSize, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
+import { cityCardInset, cityLabelControls, nearbyAreaPin, placeMobileCityLabels, type CityLabelControl, type CityLabelPosition } from './mobile-city-labels';
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelAppearance = {
@@ -139,25 +139,24 @@ function placeFallbackPins(labels: readonly MapLabel[], viewport: LabelSize,
     position.tailAngle === undefined ? position : { ...position, width: edgeMarkerFootprint, height: edgeMarkerFootprint })];
   for (const label of labels) {
     const anchor = projectPoint(label.labelPoint);
-    if (!anchor) continue;
-    const [x, y] = anchor;
-    const pin = { x, y, width: cityPinSize, height: cityPinSize, atEdge: false, pin: true };
-    if (!cardFitsViewport(pin, viewport) || overlapsLabel(x, y, pin.width, pin.height, occupied)) continue;
-    positions.set(label.id, pin);
+    if (!anchor || anchor[0] < 0 || anchor[0] > viewport.width || anchor[1] < 0 || anchor[1] > viewport.height) continue;
+    const pin = nearbyAreaPin(anchor, viewport, occupied);
+    if (!pin) continue;
+    positions.set(label.id, { ...pin, atEdge: false, pin: true });
     occupied.push(pin);
   }
   return positions;
 }
 
 export function placeDesktopProvinceLabels(labels: readonly MapLabel[], viewport: LabelSize,
-  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[]) {
+  projectPoint: (point: Point) => Point | null, obstacles: readonly LabelRectangle[], compact = false) {
   const positions = new Map<string, LabelPosition>();
   const placed: LabelRectangle[] = [];
   const suppressed: MapLabel[] = [];
   for (const label of labels) {
     const position = labelPosition(label, viewport, projectPoint, []);
     if (!position) continue;
-    const fullCard = position.tailAngle === undefined;
+    const fullCard = position.tailAngle === undefined && (!compact || !position.atEdge);
     if (fullCard && overlapsLabel(position.x, position.y, position.width, position.height, placed)) {
       suppressed.push(label);
       continue;
@@ -363,7 +362,7 @@ export function placeFuelMapLabels({ labels, viewport, projectPoint, level, comp
       ([id, position]) => [id, { ...position, atEdge: false }],
     ));
   }
-  if (level === 'province' && !compact) return placeDesktopProvinceLabels(measured, viewport, projectPoint, controls);
+  if (level === 'province') return placeDesktopProvinceLabels(measured, viewport, projectPoint, controls, compact);
   return placeAnchoredLabels(measured, viewport, projectPoint);
 }
 

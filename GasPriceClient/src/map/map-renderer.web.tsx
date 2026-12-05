@@ -16,7 +16,7 @@ import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel
 import { loadGoogleMaps } from './google-loader.web';
 import { guardMapClicks } from './map-drag.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
-import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
+import { cityCardInset, cityPinDotSize, cityPinOutline, cityPinSize } from './mobile-city-labels';
 import { createAreaDots } from './area-dots.web';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
@@ -131,6 +131,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
               positioner.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;';
               positioner.style.setProperty('--city-pin-size', `${cityPinSize}px`);
               positioner.style.setProperty('--city-pin-dot-size', `${cityPinDotSize}px`);
+              positioner.style.setProperty('--city-pin-outline', cityPinOutline);
               this.root.appendChild(positioner);
             }
             if (previous?.appearance === appearance) {
@@ -151,8 +152,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             card.style.setProperty('--content-card-padding-x', `${mapLabelCard.contentPaddingX}px`);
             card.style.setProperty('--content-card-padding-y', `${mapLabelCard.contentPaddingY}px`);
             card.style.setProperty('--loading-card-padding-y', `${mapLabelCard.loadingPaddingY}px`);
-            card.style.setProperty('--city-pin-color', appearanceStyle.border);
-            card.style.setProperty('--city-pin-background', appearanceStyle.background);
+            card.style.setProperty('--city-pin-background', selected ? appearanceStyle.border : appearanceStyle.background);
             const name = document.createElement('span');
             name.className = classes.labelName;
             name.textContent = label.name;

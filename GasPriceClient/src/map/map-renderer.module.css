@@ -39,7 +39,7 @@
   box-sizing: border-box;
   width: var(--city-pin-dot-size);
   height: var(--city-pin-dot-size);
-  border: 2px solid var(--city-pin-color);
+  border: 2px solid var(--city-pin-outline);
   border-radius: 50%;
   background: var(--city-pin-background);
   content: '';

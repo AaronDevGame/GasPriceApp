@@ -18,7 +18,7 @@ import { areaIdentity, defaultMapCamera, mapLevel, showMapStationCards, showMapS
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
-import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
+import { cityCardInset, cityPinDotSize, cityPinOutline } from './mobile-city-labels';
 import type { Bounds, MapRendererProps, Point, Viewport } from './types';
 
 const coordinate = ([longitude, latitude]: Point) => ({ latitude, longitude });
@@ -404,7 +404,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             style={[styles.loadingSurface, edge && styles.edgeLabel]}>
             <Animated.View style={[styles.skeletonHighlight, shimmerStyle]} />
           </View>}
-          {pin ? <View style={[styles.cityPinDot, { borderColor: colors.border, backgroundColor: colors.background }]} />
+          {pin ? <View style={[styles.cityPinDot, { backgroundColor: highlighted ? colors.border : colors.background }]} />
             : renderContents(label, edge)}
         </>;
         return <Fragment key={label.id}>
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   labelName: { textAlign: 'center', fontWeight: mapLabelFontWeight.name },
   labelStatus: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
-  cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
+  cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2, borderColor: cityPinOutline },
   userLocationMarker: { position: 'absolute', width: 16, height: 16 },
   userLocationDot: { flex: 1, borderRadius: 8, borderWidth: 2, borderColor: '#fff', backgroundColor: '#1a73e8' },
   cityLeader: { position: 'absolute', height: 2 },
