@@ -966,6 +966,7 @@ function harness(options = {}) {
   const viewport = { bounds: [120.85, 14.3, 121.05, 14.55], width: 1200, height: 560, zoom: 12 };
   mapSnapshot.viewport = viewport;
   mapHarness.render(); await mapHarness.settle();
+  assert.equal(metroButton(), undefined, 'The map header does not offer a separate Metro Manila action');
   assert.equal(zoomReadout()?.props.children, 'Zoom 12.00');
   mapSnapshot.viewport = { ...viewport, zoom: 12.375 };
   mapHarness.render(); await mapHarness.settle();
@@ -979,7 +980,6 @@ function harness(options = {}) {
   const geometry = compile('map/geometry');
   assert.equal(renderer().zoomFocus?.zoom, geometry.fitZoom(imus.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING),
     'Tapping the city boundary fits the full city to the viewport');
-  assert.equal(metroButton().props.disabled, true, 'Selecting another city disables the Metro Manila button');
   assert(renderer().stationPricing, 'A highlighted city supports station cards without GPS');
   assert.equal(selectedCity.id, imus.id, 'A city without cached prices still updates the screen selection');
   assert(selection.sameLocation(selectedCity.location, imusLocation));
@@ -1038,18 +1038,13 @@ function harness(options = {}) {
   assert.equal(renderer().zoomFocus.zoom, geometry.fitZoom(manilaBounds, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
   assert.equal(renderer().selected, index.defaultCityId);
   assert.equal(locationAttempts, 1, 'Only Allow location requested permission');
-  assert.equal(metroButton().props.disabled, false, 'Returning to Manila re-enables the Metro Manila button');
-  metroButton().props.onPress(); await mapHarness.settle();
-  assert.deepEqual(renderer().zoomFocus, hierarchy.defaultMapCamera(index, viewport, metroBounds), 'Metro Manila reset fits the metro area');
-  assert.equal(renderer().selected, index.defaultCityId, 'Metro Manila reset restores the Manila highlight');
   mapProps.userCoordinates = { latitude: 14.43, longitude: 120.94 };
   mapHarness.render(); await mapHarness.settle();
-  assert.equal(metroButton(), undefined);
-  assert.equal(renderer().zoomFocus, null, 'A successful fix supersedes the Metro Manila command');
-  assert.equal(renderer().selected, selection.mapAreaForLocation(index, cebu).id, 'With a valid fix the fallback no longer overrides the chosen city');
+  assert.equal(renderer().zoomFocus, null, 'A successful fix supersedes the fallback city command');
+  assert.equal(renderer().selected, index.defaultCityId, 'A location fix preserves the city explicitly selected with My city');
   locationButton().props.onPress(); await mapHarness.settle();
   assert.equal(mapHarness.nodes().find(n => n.type === 'MapRenderer').props.zoomFocus, null, 'Returning to location clears the old level command');
   console.log('PASS map levels: five controls, initial disabled state, city/province zoom synchronization, single active level and button camera commands');
-  console.log('PASS map location: Nationwide startup and Metro Manila reset, Imus fix, stable panning, repeat recenter and out-of-coverage handling');
+  console.log('PASS map location: Nationwide startup, Manila fallback, Imus fix, stable panning, repeat recenter and out-of-coverage handling');
   console.log('PASS Prices screen: cached city ranges, lazy search and automatic company reports, race protection, comparison shortcut, location and refresh');
 })().catch(error => { console.error(error); process.exitCode = 1; });

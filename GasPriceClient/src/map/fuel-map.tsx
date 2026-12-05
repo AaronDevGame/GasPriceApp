@@ -604,8 +604,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       ...(nextLevel === 'country' ? { center: cameraCenter(index.bbox) } : {}),
     } });
   };
-  const metroButtonDisabled = selected !== null && selected !== defaultCityId && !selected.includes(':');
-  const metroButtonActive = defaultCityView && centeredOnMetro && level === 'city';
   const noPrices = authenticated && !snapshot.loading && !snapshot.error && snapshot.prices.size > 0 &&
     [...snapshot.prices.values()].every(price => price.status === 'unavailable');
   const updatingMap = !!snapshot.index && snapshot.loading && !foregroundRefreshing;
@@ -620,23 +618,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   return <>
   <View style={styles.wrapper} onLayout={onMapLayout}>
     <View style={[styles.toolbar, wide && styles.wideToolbar]}>
-      <View style={[styles.toolbarHeading, wide && styles.wideToolbarHeading]}>
-        <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
-        {!canLocate && metroBounds && snapshot.viewport && <View
-          style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.metroButtonFrame]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Center on Metro Manila"
-            accessibilityState={{ selected: metroButtonActive, disabled: metroButtonDisabled }}
-            disabled={metroButtonDisabled} onPress={centerOnMetroManila}
-            style={({ hovered, pressed }) => [pill.item,
-              !metroButtonDisabled && (hovered || pressed) && (web ? pill.webItemActive : styles.levelButtonHover),
-              metroButtonActive && (web ? pill.webItemSelected : styles.levelButtonSelected),
-              metroButtonDisabled && styles.levelButtonDisabled]}>
-            <ThemedText type="smallBold" style={[styles.metroButtonLabel, web && pill.webLabel,
-              !web && metroButtonActive && styles.levelButtonTextSelected]}>Center on Metro Manila</ThemedText>
-            {!web && metroButtonActive && <View style={styles.nativeLevelIndicator} />}
-          </Pressable>
-        </View>}
-      </View>
+      <ThemedText accessibilityRole="header" aria-level={2} style={[styles.title, web && styles.webText]}>Fuel map</ThemedText>
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
         <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill]}>
@@ -681,26 +663,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     {!authenticated && !authLoading && <ThemedText type="small" style={web && styles.webText}>Tap Reconnect above to load city prices.</ThemedText>}
     {snapshot.error && <View style={styles.error}><ThemedText type="small" accessibilityRole="alert" style={web && styles.webText}>{snapshot.error}</ThemedText>
       <Pressable accessibilityRole="button" onPress={() => controller.current?.retry()} style={styles.retry}><ThemedText type="smallBold">Retry</ThemedText></Pressable></View>}
-    {canFindCheapest && <View style={styles.cheapestActions}>
-      <Pressable accessibilityRole="button" accessibilityHint={`Find up to three Gasoline 91 stations within a ${cheapestDriveLimitKm} km drive.`}
-        accessibilityState={{ disabled: !!cheapestSearch?.loading, busy: !!cheapestSearch?.loading }}
-        disabled={cheapestSearch?.loading} onPress={findCheapest}
-        style={({ pressed }) => [styles.cheapestButton, pressed && styles.cheapestButtonPressed]}>
-        <Image source={sparkle} tintColor={colors.accent} style={styles.sparkle} accessible={false} />
-        <ThemedText type="smallBold" style={styles.cheapestButtonText}>Find cheapest nearby</ThemedText>
-      </Pressable>
-      {cheapestSearch && <Pressable accessibilityRole="button" onPress={clearCheapest} style={styles.clearRanked}>
-        <ThemedText type="smallBold" style={web && styles.webText}>{cheapestSearch.loading ? 'Cancel' : 'Clear'}</ThemedText>
-      </Pressable>}
-      <View accessibilityLiveRegion="polite" style={styles.cheapestFeedback}>
-        {cheapestSearch?.loading && <ThemedText type="small" style={web && styles.webMutedText}>Checking prices and driving routes…</ThemedText>}
-        {!!cheapestSearch?.message && <ThemedText type="small" style={web && styles.webText}>{cheapestSearch.message}</ThemedText>}
-        {rankedResults && <ThemedText type="small" style={web && styles.webMutedText}>
-          {rankedResults.stations.length === 0 ? `No priced stations within a ${cheapestDriveLimitKm} km drive.` :
-            `${rankedResults.stations.length} ${rankedResults.stations.length === 1 ? 'station' : 'stations'} found`}
-        </ThemedText>}
-      </View>
-    </View>}
     <View style={[styles.canvas, wide && styles.wideCanvas]}>
       {snapshot.index && !waitingForLocation ? <MapRenderer snapshot={snapshot} selected={selected} userPoint={userPoint ?? route?.origin} route={route}
         rankedRoutes={rankedResults?.stations.length ? rankedResults : undefined}
@@ -774,10 +736,30 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
         <ThemedText type="small" style={styles.locationButtonText} accessibilityLiveRegion="polite">{permissionNote}</ThemedText>
       </View>}
+      {canFindCheapest && <View style={styles.cheapestActions} pointerEvents="box-none">
+        <Pressable accessibilityRole="button" accessibilityHint={`Find up to three Gasoline 91 stations within a ${cheapestDriveLimitKm} km drive.`}
+          accessibilityState={{ disabled: !!cheapestSearch?.loading, busy: !!cheapestSearch?.loading }}
+          disabled={cheapestSearch?.loading} onPress={findCheapest}
+          style={({ pressed }) => [styles.cheapestButton, pressed && styles.cheapestButtonPressed]}>
+          <Image source={sparkle} tintColor={colors.accent} style={styles.sparkle} accessible={false} />
+          <ThemedText type="smallBold" style={styles.cheapestButtonText}>Find cheapest nearby</ThemedText>
+        </Pressable>
+        {cheapestSearch && <Pressable accessibilityRole="button" onPress={clearCheapest} style={styles.clearRanked}>
+          <ThemedText type="smallBold" style={styles.cheapestButtonText}>{cheapestSearch.loading ? 'Cancel' : 'Clear'}</ThemedText>
+        </Pressable>}
+      </View>}
       {stationDetails && (level === 'city' || directions) &&
         <StationPriceDetails key={stationDetails.id} station={stationDetails} priceFor={detailsPriceFor} lookup={lookup} directions={directions}
           getDirections={getDirections} close={() => openStation(null)} />}
     </View>
+    {canFindCheapest && cheapestSearch && <View accessibilityLiveRegion="polite">
+      {cheapestSearch.loading && <ThemedText type="small" style={web && styles.webMutedText}>Checking prices and driving routes…</ThemedText>}
+      {!!cheapestSearch.message && <ThemedText type="small" style={web && styles.webText}>{cheapestSearch.message}</ThemedText>}
+      {rankedResults && <ThemedText type="small" style={web && styles.webMutedText}>
+        {rankedResults.stations.length === 0 ? `No priced stations within a ${cheapestDriveLimitKm} km drive.` :
+          `${rankedResults.stations.length} ${rankedResults.stations.length === 1 ? 'station' : 'stations'} found`}
+      </ThemedText>}
+    </View>}
     {rankedResults && (rankedResults.stations.length > 0 || rankedResults.incomplete) && <View style={styles.rankedPanel}>
       <ThemedText type="smallBold">Gasoline 91 · Within {cheapestDriveLimitKm} km by car</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">Closest branch per company · City and brand prices</ThemedText>
@@ -832,8 +814,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
 const styles = StyleSheet.create({
   toolbar: { gap: 9 },
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toolbarHeading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wideToolbarHeading: { flexWrap: 'wrap', flexShrink: 1 },
   title: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '700' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
@@ -854,8 +834,6 @@ const styles = StyleSheet.create({
   levelButtonSelected: { backgroundColor: 'rgba(155, 203, 255, 0.10)' },
   nativeLevelIndicator: { position: 'absolute', bottom: 4, left: 12, right: 12, height: 2, borderRadius: 1, backgroundColor: colors.accent },
   levelButtonTextSelected: { color: colors.accent }, levelButtonDisabled: { opacity: 0.5 },
-  metroButtonFrame: { flexShrink: 1 },
-  metroButtonLabel: { textAlign: 'center' },
   locationControls: { position: 'absolute', left: locationControl.left, top: locationControl.top,
     maxWidth: '94%', flexDirection: 'row', alignItems: 'center',
     borderRadius: 999, borderWidth: 1, borderColor: 'rgba(170, 186, 205, 0.4)', backgroundColor: 'rgba(17, 27, 38, 0.90)',
@@ -886,14 +864,16 @@ const styles = StyleSheet.create({
   error: { gap: 6 },
   retry: { alignSelf: 'flex-start', padding: 10, borderRadius: 8, backgroundColor: colors.raised },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 12 },
-  cheapestActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  cheapestActions: { position: 'absolute', top: locationControl.top + locationControl.height + locationControl.gap,
+    left: locationControl.left, right: locationControl.left, zIndex: 20,
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   cheapestButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13,
     borderWidth: 1, borderColor: colors.border, borderRadius: 22, backgroundColor: colors.inset },
   cheapestButtonPressed: { backgroundColor: colors.raised },
   cheapestButtonText: { color: colors.accent },
   sparkle: { width: 16, height: 16 },
-  clearRanked: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  cheapestFeedback: { flexShrink: 1 },
+  clearRanked: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.inset },
   rankedPanel: { padding: 14, borderRadius: 12, backgroundColor: colors.panel, gap: 8 },
   rankedRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
