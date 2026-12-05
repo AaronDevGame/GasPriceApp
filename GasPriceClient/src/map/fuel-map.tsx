@@ -541,10 +541,16 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         ? mapAreas(index, 'province').find(area => area.id === provinceBrowseId(deviceCity)) : undefined;
       const parentLevel = nextLevel === 'province' ? 'region' : 'province';
       const levelZoom = zoomForLevel(index, viewport, nextLevel);
-      const focus = province ? { ...areaCamera(province, viewport, parentLevel), animate: true } : {
-        center: city ? boundsCenter(city.bbox) : devicePoint ?? cameraCenter(index.bbox),
+      const region = nextLevel === 'province' && deviceCity?.provinceId
+        ? mapAreas(index, 'region').find(area => area.id === areaIdentity(deviceCity, 'region')[0]) : undefined;
+      // Keep nearby province cards in view, with a wider overview on desktop.
+      const provinceZoom = viewport.width >= 900 ? Math.min(levelZoom - 0.65, 7.2) : levelZoom - 0.65;
+      const focus = {
+        center: province ? boundsCenter(province.bbox)
+          : city ? boundsCenter(city.bbox) : devicePoint ?? cameraCenter(index.bbox),
         // Use a whole zoom level for Cities so providers agree on the starting scale.
-        zoom: nextLevel === 'city' ? Math.round(levelZoom) : levelZoom,
+        zoom: nextLevel === 'city' ? Math.round(levelZoom)
+          : region ? Math.min(provinceZoom, areaCamera(region, viewport, 'region').zoom) : provinceZoom,
         animate: true,
       };
       const drillDown: MapDrillDown = { parentLevel, parentZoom: viewport.zoom, level: nextLevel, zoom: focus.zoom };

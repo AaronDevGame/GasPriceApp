@@ -940,6 +940,34 @@ function harness(options = {}) {
   assert(selection.sameLocation(selectedCity.location, imusLocation), 'A cached map city can be selected before the DOE area directory loads');
   assert.equal(selectedLevels().length, 1);
   assert.equal(selectedLevels()[0].props.accessibilityLabel, 'Show cities', 'Imus city zoom activates Cities');
+  const provincesButton = () => levelButtons().find(n => n.props.accessibilityLabel === 'Show provinces');
+  mapProps.locationPermission = 'blocked';
+  const compactViewport = { ...viewport, width: 540, height: 500 };
+  mapSnapshot.viewport = compactViewport;
+  mapHarness.render(); await mapHarness.settle();
+  provincesButton().props.onPress(); await mapHarness.settle();
+  assert(renderer().zoomFocus.zoom < hierarchy.zoomForLevel(index, compactViewport, 'province'),
+    'The Manila fallback opens at a wider province zoom on a compact map');
+  const manilaCenter = geometry.boundsCenter(index.cities.find(city => city.id === index.defaultCityId).bbox);
+  assert.deepEqual([...renderer().zoomFocus.center], [...manilaCenter], 'Blocked location keeps Manila as the center');
+
+  mapProps.locationPermission = 'granted';
+  mapProps.userCoordinates = { latitude: 14.43, longitude: 120.94 };
+  mapHarness.render(); await mapHarness.settle();
+  provincesButton().props.onPress(); await mapHarness.settle();
+  const caviteArea = selection.mapAreaForLocation(index, cavite);
+  const region = hierarchy.mapAreas(index, 'region').find(area => area.members.includes(imus));
+  assert.equal(renderer().zoomFocus.zoom, hierarchy.areaCamera(region, compactViewport, 'region').zoom,
+    'The province pill uses the local region card zoom on a compact map');
+  mapSnapshot.viewport = viewport;
+  mapHarness.render(); await mapHarness.settle();
+  provincesButton().props.onPress(); await mapHarness.settle();
+  assert.equal(renderer().zoomFocus.zoom, 7.2, 'A wide map opens Provinces at the broader desktop zoom');
+  assert.deepEqual([...renderer().zoomFocus.center], [...geometry.boundsCenter(caviteArea.bbox)],
+    'The wider view stays centered on the detected province');
+
+  mapProps.userCoordinates = null;
+  mapHarness.render(); await mapHarness.settle();
   for (const [level, label] of [['province', 'provinces'], ['region', 'regions'], ['island', 'island groups'], ['country', 'nationwide'], ['city', 'cities']]) {
     const button = levelButtons().find(n => n.props.accessibilityLabel === `Show ${label}`);
     button.props.onPress(); await mapHarness.settle();
