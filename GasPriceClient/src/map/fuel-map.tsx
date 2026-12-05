@@ -67,7 +67,7 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, hideHeading = false, renderLayout }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, renderLayout }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
@@ -75,8 +75,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   stationPriceSource?: StationPriceSource;
   onMapLayout?(event: LayoutChangeEvent): void;
   onNearbyStationFocus?(): void;
-  hideHeading?: boolean;
-  renderLayout?(toolbar: ReactNode, content: ReactNode): ReactNode;
+  renderLayout?(heading: ReactNode, toolbar: ReactNode, content: ReactNode): ReactNode;
   onReturnToLocation?(): void;
   onRequestLocation?(onLocated: () => void): void;
   locationPermission?: LocationPermission;
@@ -617,10 +616,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const mapReady = !!snapshot.index && !snapshot.loading;
   // Keep room for scaled geographic labels.
   const levelButtonSize = { minHeight: Math.max(38, Math.ceil(20 * fontScale) + 10) };
+  const heading = <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
+    style={[dashboard.sectionLabel, web && dashboard.webText]}>Fuel map</ThemedText>;
   const toolbar = (
-    <View style={[styles.toolbar, wide && styles.wideToolbar, wide && hideHeading && styles.pinnedWideToolbar]}>
-      {!hideHeading && <ThemedText accessibilityRole="header" aria-level={2} type="smallBold"
-        style={[dashboard.sectionLabel, wide && styles.wideSectionLabel, web && dashboard.webText]}>Fuel map</ThemedText>}
+    <View style={wide && styles.wideToolbar}>
       <View style={[styles.toolbarControls, wide && styles.wideToolbarControls]}>
         <View
           style={[pill.frame, web ? pill.webFrame : styles.nativeLevelPill, pill.items, styles.levelPill, !wide && styles.fullWidthLevelPill, styles.levelPillShadow]}>
@@ -815,13 +814,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     key={`${session?.playerId}:${snapshot.index.version}:${!!userPoint}`} index={snapshot.index}
     userPoint={userPoint} getMapCenter={getMapCenter} currentSource={stationPriceSource} openStation={openNearbyStation} />}
   </>;
-  return renderLayout ? renderLayout(toolbar, content) : <>{toolbar}{content}</>;
+  return renderLayout ? renderLayout(heading, toolbar, content) : <>{heading}{toolbar}{content}</>;
 }
 const styles = StyleSheet.create({
-  toolbar: { gap: 6 },
-  wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
-  pinnedWideToolbar: { justifyContent: 'flex-end' },
-  wideSectionLabel: { flexShrink: 1, alignSelf: 'center' },
+  wideToolbar: { flexDirection: 'row', justifyContent: 'flex-end' },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
