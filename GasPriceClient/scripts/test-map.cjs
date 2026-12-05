@@ -2217,6 +2217,10 @@ for (const { ids, pair } of streetPairs) {
   assert.equal(searchButton(), undefined, 'Coordinates alone cannot enable the button without granted permission');
   cheapestUI.change({ locationPermission: 'granted' });
   await cheapestUI.settle();
+  const mapCanvas = cheapestUI.nodes().find(node => node.props.children?.includes?.(cheapestUI.camera()));
+  const searchControls = mapCanvas.props.children.find(node => node?.props?.children?.includes?.(searchButton()));
+  assert.equal(searchControls.props.style.position, 'absolute', 'Place the search button over the map');
+  assert.equal(searchControls.props.pointerEvents, 'box-none', 'Leave the map interactive around the search buttons');
   await searchButton().props.onPress();
   await cheapestUI.settle();
   const ranked = cheapestUI.camera().props.rankedRoutes;
