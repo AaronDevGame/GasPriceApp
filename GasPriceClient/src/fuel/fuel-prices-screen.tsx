@@ -100,7 +100,7 @@ function PriceChangeDetails({ company, grade, price, previous, fade, reduceMotio
 export default function FuelPricesScreen() {
   const focused = useIsFocused();
   const { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
-    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, choose, rememberArea, returnToLocation,
+    deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, choose, returnToLocation,
     searchedSelection } = useFuelArea();
   const { comparison, setComparison } = useHeaderComparison();
   const news = useLatestNews({ refreshOnForeground: false });
@@ -187,9 +187,8 @@ export default function FuelPricesScreen() {
     return () => { active = false; };
   }, [browse, browseRequests, reportKey, reportRetry, saveDetails, visibleSelection]);
   const chooseOnMap = useCallback((location: DoePriceLocation, cityId?: string) => {
-    rememberArea(location);
     choose(location, mapLocation, cityId);
-  }, [choose, mapLocation, rememberArea]);
+  }, [choose, mapLocation]);
   useEffect(() => {
     if (!focused || !comparison || comparisonY === null || authLoading) return;
     const frame = requestAnimationFrame(() => {

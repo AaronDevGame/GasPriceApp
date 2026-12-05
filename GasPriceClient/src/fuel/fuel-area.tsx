@@ -15,20 +15,6 @@ import { areaName, localLocation, locationForCity } from './selection';
 import { useFuelPrices } from './use-fuel-prices';
 
 export const defaultLocation = { city: 'Manila', province: 'Metro Manila' };
-const savedAreaKey = 'gaspriceapp.fuel-area';
-
-function readSavedArea(): DoePriceLocation | null {
-  if (Platform.OS !== 'web') return null;
-  try {
-    const area = JSON.parse(localStorage.getItem(savedAreaKey) ?? 'null');
-    if (typeof area?.city === 'string' && typeof area?.province === 'string' && area.province.trim()) {
-      return { city: area.city, province: area.province };
-    }
-  } catch {
-    // Storage may be unavailable or contain an older value.
-  }
-  return null;
-}
 const browseCacheMs = 5 * 60 * 1000;
 const locationBatchSize = 32;
 const outsidePressEvent = Platform.OS === 'web' ? 'onPointerDown' : 'onTouchStart';
@@ -83,24 +69,10 @@ function useFuelAreaState(pathname: string) {
   if (searchState && !activeSearch) setSearchState(null);
   const search = activeSearch?.query ?? '';
   const showCities = activeSearch !== null;
-  const [savedArea, setSavedArea] = useState(readSavedArea);
-  const rememberArea = useCallback((area: DoePriceLocation | null) => {
-    if (Platform.OS !== 'web') return;
-    setSavedArea(area);
-    try {
-      if (area) localStorage.setItem(savedAreaKey, JSON.stringify(area));
-      else localStorage.removeItem(savedAreaKey);
-    } catch {
-      // The selection still works for this visit.
-    }
-  }, []);
   const returnToLocation = useCallback(() => {
-    rememberArea(null);
     setSelection(null);
-  }, [rememberArea]);
-  const rememberedSelection = useMemo(() => savedArea && authenticated
-    ? { location: savedArea, focus: savedArea, cityId: undefined } : null, [authenticated, savedArea]);
-  const manual = selection?.session === browseSession ? selection : rememberedSelection;
+  }, []);
+  const manual = selection?.session === browseSession ? selection : null;
   const localArea = fuel.localItem?.area ?? fuel.resolvedArea;
   const detectedLocation = useMemo(() => localLocation(localArea, fuel.doePrices), [localArea, fuel.doePrices]);
   const deviceLocation = useMemo(() => localLocation(localArea, null), [localArea]);
@@ -211,10 +183,7 @@ function useFuelAreaState(pathname: string) {
         const key = locationKey(location);
         const selected = key === selectedKey;
         return <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected }}
-          onPress={() => {
-            rememberArea(location);
-            choose(location, location, cityId, true);
-          }}
+          onPress={() => choose(location, location, cityId, true)}
           style={({ hovered, pressed }) => [styles.cityOption, (selected || hovered || pressed) && styles.cityOptionActive]}>
           <View style={styles.cityOptionLabel}>
             <ThemedText>{location.city || location.province}</ThemedText>
@@ -233,7 +202,7 @@ function useFuelAreaState(pathname: string) {
   </View>;
   return { fuel, authenticated, browseSession, browseRequests, browse, visibleSelection, detectedLocation,
     deviceLocation, mapLocation, manual, areaTitle, shortAreaTitle, areaDirectory, showCities,
-    citySearchInput, citySearchResults, closeCitySearch, openCitySearch, choose, rememberArea, returnToLocation,
+    citySearchInput, citySearchResults, closeCitySearch, openCitySearch, choose, returnToLocation,
     searchedSelection: selection?.session === browseSession && selection.fromSearch ? selection : null };
 }
 

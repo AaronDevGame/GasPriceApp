@@ -242,6 +242,7 @@ function harness(options = {}) {
     setItem: (key, value) => storageEntries.set(key, value),
     removeItem: key => storageEntries.delete(key),
   };
+  const savedAreaKey = 'gaspriceapp.fuel-area';
   const mobile = harness({ locationPermission: 'blocked', storage });
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Manila');
@@ -258,6 +259,11 @@ function harness(options = {}) {
   await mobile.settle();
   assert.equal(areaButton(mobile).props.accessibilityLabel, 'Change fuel price location. Cebu City');
   assert.equal(areaButton(mobile).props.accessibilityState.expanded, false);
+  assert.equal(storageEntries.has(savedAreaKey), false, 'Search selection stays in memory');
+  map(mobile).onLocationChange(cavite);
+  await mobile.settle();
+  assert.equal(selectedArea(mobile), 'Cavite');
+  assert.equal(storageEntries.has(savedAreaKey), false, 'Map selection stays in memory');
   for (const platform of ['ios', 'android']) {
     const native = harness({ platform });
     await native.settle();
@@ -270,15 +276,10 @@ function harness(options = {}) {
     await native.settle();
     assert(!native.nodes().some(node => node.type === 'TextInput'));
   }
-  const nextVisit = harness({ initialLocationPending: true, storage });
+  storageEntries.set(savedAreaKey, JSON.stringify(cebu));
+  const nextVisit = harness({ locationPermission: 'blocked', storage });
   await nextVisit.settle();
-  assert.equal(selectedArea(nextVisit), 'Cebu City', 'Manual area survives a fresh visit');
-  assert(selection.sameLocation(nextVisit.calls.at(-1), cebu), 'The saved area loads its company prices');
-  map(nextVisit).onReturnToLocation();
-  nextVisit.fuel.initialLocationPending = false;
-  nextVisit.render(); await nextVisit.settle();
-  assert.equal(selectedArea(nextVisit), 'Manila');
-  assert.equal(storageEntries.size, 0, 'Returning to automatic location clears the saved area');
+  assert.equal(selectedArea(nextVisit), 'Manila', 'A fresh visit ignores the previously saved area');
 
   const browserCalls = screen => screen.calls.filter(call => call === 'default' || typeof call === 'object');
   reload.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila), priceKind: 'doe_reported' });

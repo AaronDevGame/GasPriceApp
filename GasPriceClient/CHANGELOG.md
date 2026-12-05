@@ -47,6 +47,7 @@
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.
 
 ### Removed
+- Stop restoring the last selected fuel area after a browser reload.
 - Remove the background strip behind the sticky Fuel area card so the map shows around it.
 - Remove the tagline and separate Fuel area card from the mobile web Fuel Prices screen.
 - Remove the manual traffic toggle from the map.
