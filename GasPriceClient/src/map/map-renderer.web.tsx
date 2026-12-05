@@ -17,6 +17,7 @@ import { loadGoogleMaps } from './google-loader.web';
 import { guardMapClicks } from './map-drag.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
+import { createAreaDots } from './area-dots.web';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
@@ -57,7 +58,7 @@ type LabelOverlay = google.maps.OverlayView & {
   setLabels(labels: MapLabel[], selected: string | null, level: MapLevel, locationControlWidth: number, userPoint?: Point | null): void;
   scheduleDraw(): void;
 };
-type AreaPolygon = { shape: google.maps.Polygon; areaId: string; hasOutline: boolean };
+type AreaPolygon = { shape: google.maps.Polygon; areaId: string; hasOutline: boolean; paths: google.maps.LatLngLiteral[][] };
 type LabelCard = {
   label: MapLabel;
   positioner: HTMLDivElement;
@@ -599,12 +600,12 @@ export default function MapRenderer(props: MapRendererProps) {
       const outlineOnly = feature === props.selectionOutline;
       const areaId = outlineOnly ? feature.id : areaIds.get(feature.id) ?? feature.id;
       // A Maps polygon accepts disjoint outer rings and oppositely wound holes.
+      const paths = polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng }))));
       const shape = new google.maps.Polygon({
-        map: map.current, clickable: !outlineOnly,
-        paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
+        map: map.current, clickable: !outlineOnly, paths,
       });
       shape.addListener('click', () => latest.current.onAreaPress(areaId));
-      return { shape, areaId, hasOutline: feature.id === areaId };
+      return { shape, areaId, hasOutline: feature.id === areaId, paths };
     });
     return () => {
       for (const { shape } of shapes.current) {
@@ -628,6 +629,13 @@ export default function MapRenderer(props: MapRendererProps) {
     }
   }, [ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries,
     props.areaZooming, props.outlineOnlySelection]);
+  useEffect(() => {
+    if (!ready || !map.current || !props.selected || props.hideAreaBoundaries) return;
+    const paths = shapes.current.flatMap(area => area.areaId === props.selected ? area.paths : []);
+    if (!paths.length) return;
+    const dots = createAreaDots(map.current, paths, !!props.areaZooming);
+    return () => dots?.setMap(null);
+  }, [ready, props.snapshot.features, props.selectionOutline, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);

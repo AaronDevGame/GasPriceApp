@@ -11,6 +11,7 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
+- Show a closely spaced orange dot pattern inside selected areas at every level of the web fuel map.
 - Show Fuel News in its own strip below the featured price adjustments, with orange reserved for the news label.
 - Show province-only cards with full names such as Quezon Province. Tap a province to browse its cities and municipalities, including geographically associated independent cities such as Lucena.
 - Open Island groups and Regions from the navigation pills with the same map framing as the cards and with all areas available to browse.
