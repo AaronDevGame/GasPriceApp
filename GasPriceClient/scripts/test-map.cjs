@@ -1189,14 +1189,21 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const hierarchy = h.load('hierarchy');
   for (const [width, height] of [[400, 600], [1200, 560]]) {
     const base = geometry.fitZoom(index.bbox, width, height, 35);
+    const provinceDrillDown = { parentLevel: 'region', parentZoom: 6.2, level: 'province', zoom: 8.25 };
+    const southernLuzon = { bounds: [119.5, 13.25, 123.1, 15.05], width, height };
+    const levelsAt = (zoom, drillDown) => hierarchy.mapLevel(index, { ...southernLuzon, zoom }, drillDown);
+    assert.equal(levelsAt(9.14, provinceDrillDown), 'province', 'The transition in the recording keeps province cards');
+    assert.equal(levelsAt(9.56, provinceDrillDown), 'province', 'Wait for a closer basemap before showing city cards');
+    assert.equal(levelsAt(10, provinceDrillDown), 'city', 'Manual zoom reaches Cities at local scale');
     for (const level of ['country', 'island', 'region', 'province', 'city']) {
       const zoom = hierarchy.zoomForLevel(index, { width, height }, level);
       assert.equal(hierarchy.mapLevel(index, { bounds: imus.bbox, width, height, zoom }), level, `Level button must reach ${level} at ${width}px`);
       assert.equal(hierarchy.mapLevel(index, { bounds: imus.bbox, width, height, zoom: Math.round(zoom) }), level, 'Native whole-number zoom must stay within the requested band');
     }
-    for (const [offset, expected] of [[0, 'country'], [1, 'island'], [2.5, 'region'], [4, 'province'], [5.5, 'city']]) {
+    for (const [offset, expected] of [[0, 'country'], [1, 'island'], [2.5, 'region'], [4, 'province']]) {
       assert.equal(hierarchy.mapLevel(index, { bounds: index.bbox, width, height, zoom: base + offset }), expected);
     }
+    assert.equal(levelsAt(Math.max(10, base + 5.5)), 'city');
   }
   assert.equal(hierarchy.mapAreas(index, 'country').length, 1);
   const islands = hierarchy.mapAreas(index, 'island');
@@ -1204,6 +1211,18 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   assert.equal(islands.reduce((sum, area) => sum + area.members.length, 0), index.cities.length);
   assert.equal(hierarchy.areaIdentity(imus, 'province')[1], 'Cavite');
   assert.equal(hierarchy.areaIdentity(manila, 'province')[0], manila.id, 'Manila has no administrative province');
+  const palawan = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Palawan');
+  const palawanViewport = { width: 390, height: 560, zoom: 7 };
+  assert(geometry.fitZoom(palawan.bbox, palawanViewport.width, palawanViewport.height, geometry.AREA_FIT_PADDING) < 10);
+  const palawanCamera = hierarchy.areaCamera(palawan, palawanViewport, 'province');
+  assert.equal(palawanCamera.zoom, 10, 'Opening a large province zooms past the whole-province fit');
+  const [palawanX, palawanY] = geometry.world(palawanCamera.center);
+  const palawanScale = 256 * 2 ** palawanCamera.zoom;
+  assert(palawan.members.some(city => {
+    const [x, y] = geometry.world(city.labelPoint);
+    return Math.abs(x - palawanX) * palawanScale < palawanViewport.width / 2 &&
+      Math.abs(y - palawanY) * palawanScale < palawanViewport.height / 2;
+  }), 'The closer camera still frames a city or municipality in the selected province');
   assert.equal(hierarchy.mapAreas(index, 'region').length, 18);
   const country = hierarchy.mapAreas(index, 'country')[0];
   const ranges = hierarchy.areaPrices(country, { prices: new Map([
@@ -1343,8 +1362,15 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
         assert.deepEqual([...center], [121.68, 14.35]);
       } else {
         if (level === 'country') assert(zoom > startingZoom && zoom <= startingZoom + 0.4, 'Nationwide zooms in only slightly');
-        else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
-        assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+        const fittedZoom = geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING);
+        if (level === 'province' && fittedZoom < 10) {
+          assert.equal(zoom, 10, 'A province tap reaches local basemap detail before showing Cities');
+          const view = cameraViewport(center, zoom);
+          assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The closer view frames a member city');
+        } else {
+          if (level !== 'country') assert.equal(zoom, fittedZoom);
+          assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+        }
       }
       assert.equal(animate, true);
       renderer().onMove({ ...viewport, zoom });

@@ -26,6 +26,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Keep province cards visible until the map reaches city scale, and zoom in far enough when opening Cities from a province.
 - Show city and municipality names when opening the Fuel Map from the **Cities** pill, including from the nationwide view.
 - Restore the Philippines price card when zooming back out after opening Island groups from the map.
 - Keep web station pins, logos, and price cards at their intended size if the map stylesheet fails to load.

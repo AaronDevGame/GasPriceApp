@@ -11,7 +11,8 @@ On the web, the map remembers **My location** when you reopen the site and cente
 The geographic level buttons above the map follow its actual zoom: Nationwide,
 Island groups, Regions, Provinces and Cities. They use the same responsive zoom
 bands as boundaries and labels, so manual zoom automatically updates the active
-button. Island groups, Regions, and Provinces use the same center and zoom as the
+button. Cities starts at zoom 10 or closer, where the basemap shows more local detail.
+Island groups, Regions, and Provinces use the same center and zoom as the
 cards, based on the selected parent or most recent card view at that level.
 Navigation pills clear area filters so you can browse the entire country at the
 chosen level. A card opens the next level within its own area. Nationwide
