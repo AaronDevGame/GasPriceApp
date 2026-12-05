@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-06
+
 ### Added
+- Submit station prices manually or from a photo in the station details. Approved observations appear with their source and time.
 - Show Gasoline 91, Gasoline 95, and Diesel price ranges and the report type in Fuel area after tapping a map card.
 - Show animated loading placeholders on News and Weekly Changes.
 - Show the current zoom level in the upper-right corner of the fuel map.
