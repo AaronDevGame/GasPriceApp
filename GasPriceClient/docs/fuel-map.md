@@ -1,10 +1,14 @@
 # Fuel price map
 
-Fuel Prices is the merged home tab, with a shared city/province selector, local estimate and DOE summaries, and a DOE company list below the map. Selecting a reported city or province updates the shared area and company list. The Fuel area shows the selected map area name. Nationwide, island group and region price ranges stay on the map cards. Selecting an area in search or using location focuses its matching boundary when available. Open the location picker to browse all supported cities and municipalities, with the current location first. Search by city or province. Ambiguous names are never matched to another province.
+Fuel Prices is the merged home tab, with a shared city/province selector, local estimate and DOE summaries, and a DOE company list below the map. Selecting a reported city or province updates the shared area and company list. After you tap a map card, Fuel area shows the area name, available Gasoline 91, Gasoline 95 and Diesel ranges, and the report type. Selecting an area in search or using location focuses its matching boundary when available. Open the location picker to browse all supported cities and municipalities, with the current location first. Search by city or province. Ambiguous names are never matched to another province.
+
+The map extends to both screen edges. The Fuel area card and the map level buttons stay pinned while you scroll. On desktop, the Fuel map heading sits alongside the level buttons.
 
 The home page checks for an existing foreground location grant after authentication. On the first eligible website visit, the browser asks for location. Closing or blocking the prompt leaves City of Manila selected initially. Tap **Allow location** on the map to try again while permission is undecided. If the browser denies access, tap **Location blocked** for instructions to restore access. The website remembers that it made the first request in that browser. When the device reports a position inside the map coverage, the map shows a blue dot at those coordinates and opens at city scale. It fits the complete city bounds when available. Tap the **My location** pin to zoom in on the dot, or use **My city** in the upper-left to return to the whole city. The controls use the last reported position without another permission prompt or location lookup. When the device position is unavailable, **My city** fits the manually selected city or the City of Manila. Tapping a city price card fits its boundary to the viewport. The selected city’s map price card appears only after zooming out from that fit while still at the Cities level. The boundary identifies the selection, and the fuel card shows the selected area’s prices. Without a position, the map opens at Nationwide level with the City of Manila selected. Tap **Cities** above the map to browse cities near Manila. Map labels show RON 91 and diesel. The local city summary can also use RON 95 from the map feed when available. On mobile web, pull-to-refresh shows a floating badge while the page stays in place.
 
 On the web, the map remembers **My location** when you reopen the site and centers at street level once the browser provides your position. If the browser asks for access again, tap **Allow location**.
+
+When the backend resolves the device position outside the Philippines, **My location** is disabled. Use the location picker or map to browse Philippine areas.
 
 **My location** turns on traffic above zoom level 14, where Google Maps has coverage. At zoom level 14 or wider, the traffic layer hides and then returns when you zoom back in. Tapping **My city**, choosing a map level, or selecting an area ends this behavior until you tap **My location** again.
 
@@ -28,13 +32,13 @@ Provinces shows province cards only. Open NCR from Regions or choose Cities to s
 
 ## Required backend deployment
 
-The client depends on the backend and proxy work committed in `73c4451` and `22a721e` (already in the base of this frontend branch):
+The map needs these routes at the configured native API origin and the web same-origin gateway.
 
 - Public `GET /fuel-prices/map/geography/index`
 - Public `GET /fuel-prices/map/geography/{version}/{fileId}`
 - Authenticated `POST /fuel-prices/map/prices`
 
-No backend/proxy files are changed by this frontend phase. Those routes must be available at the configured native API origin and the web same-origin gateway before live data will load. No deployment was performed here. The app checks `countryCode: PH` and rejects price feeds with a different version, geographic scope, or fuel grades.
+The app checks `countryCode: PH` and rejects price feeds with a different version, geographic scope, or fuel grades. Station reports and detection of device locations outside the Philippines require backend 1.19.0. The API gateways must forward the guest submission, photo, and current-price routes. See [station price reports](../../GasPriceBackend/docs/station-price-reports.md).
 
 ## Platform configuration
 
@@ -117,6 +121,8 @@ The station layer uses the 2026-11-26 Geofabrik Philippines extract. It includes
 Tap a single station pin to zoom to it and open station details. Tap a pin for two or three stations to zoom in and show separate pins. If the pins still overlap, the map shifts them slightly so each can be tapped.
 
 Tap a map card to open details at the current zoom. Single-station cards show the lowest prices with a green **Gas** label for RON 91 and a yellow **Diesel** label. Two- and three-station cards list the stations and let you view their prices together. Station details show the source and full ranges for **Gasoline 91**, **Gasoline 95**, and **Diesel**.
+
+In station details, tap **Submit price** for a specific branch. Enter the observed prices or attach a photo and review any values read from it. Guest submissions appear in station details after approval. Approved observations show their source and time alongside available DOE or estimated prices.
 
 In the company prices table, tap a company with a mapped station in the selected city to zoom to its nearest matching station and open its price details. The app measures distance from your location when it is inside the city and from the city’s map label otherwise.
 
