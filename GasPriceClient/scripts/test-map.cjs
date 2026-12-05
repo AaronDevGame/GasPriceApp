@@ -1437,15 +1437,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
           locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
         assert([...positions.values()].some(position => !position.pin), `${area.name} shows a city card to tap`);
       }
-      if (level === 'country') {
-        assert.notEqual(renderer().selected, areaId);
-      } else {
-        assert.equal(renderer().selected, areaId, 'The card area stays selected after the zoom');
-        assert.equal(renderer().outlineOnlySelection, true, 'The settled highlight uses only the outline');
-        const { selectionOutline, snapshot } = renderer();
-        assert(selectionOutline?.id === areaId || snapshot.features.some(feature => feature.id === areaId),
-          'The selected boundary remains available after the zoom');
-      }
+      assert.equal(renderer().selected, areaId, 'The card area stays selected after the zoom');
+      assert.equal(renderer().outlineOnlySelection, true, 'The settled highlight uses only the outline');
+      const { selectionOutline, snapshot } = renderer();
+      assert(selectionOutline?.id === areaId || snapshot.features.some(feature => feature.id === areaId),
+        'The selected boundary remains available after the zoom');
+      if (level === 'country') assert.equal(selectionOutline?.id, areaId,
+        'The Philippines outline remains visible alongside the island group boundaries');
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
     const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');

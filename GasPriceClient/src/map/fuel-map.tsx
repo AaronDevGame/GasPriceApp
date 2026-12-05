@@ -10,7 +10,7 @@ import { navigationPillStyles as pill } from '@/components/navigation-pill.style
 import { ThemedText } from '@/components/themed-text';
 import { WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
-import { areaBoundaries } from './area-boundaries';
+import { areaBoundaries, countryBoundary } from './area-boundaries';
 import { MapController } from './controller';
 import { mapCache } from './cache';
 import { fetchDrivingRoute, routeRanks, routingConfigured, type DrivingRoute } from './driving-route';
@@ -243,7 +243,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const { drillDown } = transition;
       if (drillDown && center && inBox(center, viewport.bounds) && Math.abs(viewport.zoom - focus.zoom) < 0.25) {
         if (drillDown.parentId && drillDown.level !== 'city') lastAreaViews.current[drillDown.level] = { focus, drillDown };
-        if (drillDown.parentLevel === 'country') setMapSelection(null);
         controller.current?.setDrillDown(drillDown, viewport);
         return;
       }
@@ -418,7 +417,8 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const version = snapshot.index?.version;
   // The current level's polygons can exclude the selected area once its card opens the next level.
   const selectionOutline = cardLevel && selected && version && !snapshot.features.some(feature => feature.id === selected)
-    ? cardLevel === 'city' ? mapCache.feature(selected, version) : areaBoundaries(cardLevel, version)?.get(selected)
+    ? cardLevel === 'country' ? countryBoundary(version)
+      : cardLevel === 'city' ? mapCache.feature(selected, version) : areaBoundaries(cardLevel, version)?.get(selected)
     : undefined;
   const browsingOtherArea = selected !== null && selected !== userArea?.id;
   const locationActive = !browsingOtherArea && !!(locationFocus && viewport && inBox(locationFocus.center, viewport.bounds));
@@ -510,7 +510,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     if (!area) return;
     leavePositionView();
     openStation(null);
-    setMapSelection({ id, targetId, cardLevel: parentLevel === 'country' ? undefined : parentLevel });
+    setMapSelection({ id, targetId, cardLevel: parentLevel });
     onAreaSelectionChange?.(area.name);
     const regionWithoutProvinces = parentLevel === 'region' && area.members.every(city => !city.provinceId);
     const level = regionWithoutProvinces ? 'city' : nextMapLevel(parentLevel);
