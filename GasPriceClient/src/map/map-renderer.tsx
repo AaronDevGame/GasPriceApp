@@ -15,7 +15,7 @@ import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-p
 import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
 import { areaIdentity, defaultMapCamera, mapLevel, showMapStationCards, showMapStations } from './hierarchy';
-import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
 import { cityCardInset, cityPinDotSize } from './mobile-city-labels';
@@ -223,7 +223,7 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const alpha = Math.round(area.opacity * 255).toString(16).padStart(2, '0');
     return <Polygon key={shape.key} coordinates={shape.outer} holes={shape.holes}
       tappable={shape.tappable} onPress={shape.tappable ? () => onAreaPress(shape.areaId) : undefined}
-      strokeWidth={showBoundary && shape.hasOutline ? (highlighted ? 2.5 : 1) : 0}
+      strokeWidth={showBoundary && shape.hasOutline ? area.strokeWidth : 0}
       zIndex={highlighted ? 1 : 0} strokeColor={area.stroke} fillColor={showBoundary ? area.fill + alpha : 'transparent'} />;
   }), [shapes, visibleBounds, selected, hideAreaBoundaries, areaZooming, outlineOnlySelection, onAreaPress]);
   const candidates = useMemo(() => priceMode ? [] : mapLabels(snapshot, selected, size.width), [priceMode, snapshot, selected, size.width]);
@@ -317,11 +317,11 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
     const hasPrices = label.priceRows.length > 0;
     const pending = label.pending;
     const muted = !highlighted && !hasPrices && !pending;
-    const priceStyle = [styles.price, edge
+    const textStyle = [styles.cardText, edge
       ? { fontSize: edgeMarker.fontSize, lineHeight: edgeMarker.lineHeight }
       : { fontSize: label.fontSize, lineHeight: mapLabelCard.lineHeight }];
     return <>
-      <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[priceStyle, edge ? styles.edgeName : styles.labelName,
+      <Text numberOfLines={edge ? 1 : undefined} allowFontScaling={false} style={[textStyle, styles.labelName, edge && styles.edgeName,
         muted && styles.unavailableText]}>{edge ? label.edgeName : label.name}</Text>
       {!pending && <>
         {hasPrices && <View style={edge ? styles.edgePrices : styles.priceRows}>
@@ -329,12 +329,12 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
             <View key={fuel} style={edge ? [styles.edgeColumn, fuel === 'diesel' && styles.edgeDiesel] : styles.priceRow}>
               {edge
                 ? <Image source={fuelNozzles[fuel]} style={styles.edgeNozzle} contentFit="contain" accessible={false} />
-                : <Text allowFontScaling={false} style={[priceStyle, { color: mapLabelFuelColors[fuel] }]}>{fuelLabel}</Text>}
-              <Text allowFontScaling={false} style={[priceStyle, !edge && styles.priceAmount]}>{edge ? edgeText : text}</Text>
+                : <Text allowFontScaling={false} style={[textStyle, { color: mapLabelFuelColors[fuel] }]}>{fuelLabel}</Text>}
+              <Text allowFontScaling={false} style={[textStyle, styles.price, !edge && styles.priceAmount]}>{edge ? edgeText : text}</Text>
             </View>
           ))}
         </View>}
-        {!edge && !!label.coverage && <Text allowFontScaling={false} style={[priceStyle, styles.labelName,
+        {!edge && !!label.coverage && <Text allowFontScaling={false} style={[textStyle, styles.labelStatus,
           muted && styles.unavailableText, hasPrices ? styles.coverage : styles.noReport]}>{label.coverage}</Text>}
       </>}
     </>;
@@ -458,7 +458,8 @@ const styles = StyleSheet.create({
   measurements: { opacity: 0 },
   measureCard: { position: 'absolute', alignSelf: 'flex-start', height: 'auto' },
   loadingCard: { paddingVertical: mapLabelCard.loadingPaddingY },
-  labelName: { textAlign: 'center' },
+  labelName: { textAlign: 'center', fontWeight: mapLabelFontWeight.name },
+  labelStatus: { textAlign: 'center' },
   cityPin: { padding: 0, borderWidth: 0, backgroundColor: 'transparent' },
   cityPinDot: { width: cityPinDotSize, height: cityPinDotSize, borderRadius: cityPinDotSize / 2, borderWidth: 2 },
   userLocationMarker: { position: 'absolute', width: 16, height: 16 },
@@ -480,10 +481,11 @@ const styles = StyleSheet.create({
   priceRows: { alignSelf: 'stretch' },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: mapLabelPriceGap },
   priceAmount: { flexShrink: 1, textAlign: 'right' },
-  coverage: { ...mapLabelCoverage, fontWeight: '500' },
+  coverage: mapLabelCoverage,
   edgePrices: { flexDirection: 'row', width: 2 * edgeMarker.columnWidth },
   edgeColumn: { width: edgeMarker.columnWidth, alignItems: 'center' },
   edgeDiesel: { marginLeft: 'auto' },
   edgeNozzle: { width: edgeMarker.nozzleSize, height: edgeMarker.nozzleSize },
-  price: { color: '#FFFFFF', fontWeight: mapLabelCard.fontWeight, fontVariant: ['tabular-nums'], includeFontPadding: false },
+  cardText: { color: '#FFFFFF', fontWeight: mapLabelFontWeight.regular, includeFontPadding: false },
+  price: { fontWeight: mapLabelFontWeight.price, fontVariant: ['tabular-nums'] },
 });

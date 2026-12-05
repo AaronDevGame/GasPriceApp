@@ -4,18 +4,19 @@ import { cityCardInset, cityLabelControls, cityPinSize, placeMobileCityLabels, t
 import type { Bounds, CityPrices, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export const mapLabelAppearance = {
-  selected: { background: '#2C211B', border: '#FF8A3D', borderWidth: 2 },
+  selected: { background: '#2C211B', border: '#FF8A3D', borderWidth: 1.5 },
   neutral: { background: '#101419', border: '#65778E', borderWidth: 1 },
   unavailableText: '#E7EBF0',
 };
-export const mapLabelCard = { borderRadius: 7, fontWeight: '600' as const, lineHeight: 16,
+export const mapLabelCard = { borderRadius: 7, lineHeight: 16,
   padding: 4, contentPaddingX: 8, contentPaddingY: 5, loadingPaddingY: 3 };
+export const mapLabelFontWeight = { regular: '400', name: '600', price: '500' } as const;
 export const mapLabelShimmer = {
   durationMs: 1100,
   gradient: 'linear-gradient(105deg, transparent 8%, rgba(142, 192, 231, 0.22) 32%, rgba(142, 192, 231, 0.54) 50%, rgba(142, 192, 231, 0.22) 68%, transparent 92%)',
 };
 export const mapLabelPriceGap = 8;
-export const mapLabelCoverage = { fontSize: 10, lineHeight: 14 };
+export const mapLabelCoverage = { fontSize: 10, lineHeight: 14, color: '#C0CAD8' };
 export const mapLabelFuelColors = { gasoline: '#85E3A4', diesel: '#FFD36A' };
 const overlappingRegionOpacity = 0.5;
 const exposedRegionCardHeight = 14;

@@ -779,8 +779,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   assert.equal(withoutPrices.accessibilityLabel, `${withoutPrices.name}, No recent report`);
   assert.equal(withoutPrices.height, imusLabel.height - 30, 'Omitting both price rows shrinks the card');
   const [unselectedWithoutPrices] = mapLabels({ ...imusSnapshot, prices: new Map() }, null);
-  assert.equal(withoutPrices.width, unselectedWithoutPrices.width + 2, 'Selection adds 1 px to each side');
-  assert.equal(withoutPrices.height, unselectedWithoutPrices.height + 2, 'Selection adds 1 px to the top and bottom');
+  assert.equal(withoutPrices.width, unselectedWithoutPrices.width + 1, 'Selection adds 0.5 px to each side');
+  assert.equal(withoutPrices.height, unselectedWithoutPrices.height + 1, 'Selection adds 0.5 px to the top and bottom');
   const { edgeMarker } = h.load('labels');
   const [pendingDuringPan] = mapLabels({ ...imusSnapshot, prices: new Map(), pendingPriceIds: new Set([imus.id]) }, imus.id);
   assert(pendingDuringPan.pending);

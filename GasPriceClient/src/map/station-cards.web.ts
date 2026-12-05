@@ -1,6 +1,6 @@
 import { stationMapBrand } from '@/fuel/station-brands';
 
-import { mapLabelFuelColors } from './labels';
+import { mapLabelFontWeight, mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { createMapStationLogo } from './station-logo.web';
@@ -20,7 +20,7 @@ function createCard(card: StationCard, open: StationPricing['open']) {
   const element = document.createElement('button');
   element.style.cssText = 'appearance:none;width:max-content;position:absolute;top:0;left:0;box-sizing:border-box;' +
     'padding:4px 6px;border:1px solid #65778e;border-radius:9px;background:#101419;color:#f0f4fa;' +
-    'font:11px/14px system-ui,sans-serif;text-align:left;pointer-events:auto;cursor:pointer;';
+    `font:${mapLabelFontWeight.regular} 11px/14px system-ui,sans-serif;text-align:left;pointer-events:auto;cursor:pointer;`;
   element.title = card.names.join(' · ');
   element.type = 'button';
   element.addEventListener('click', () => open(card.station));
@@ -31,7 +31,7 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     const logo = stationMapBrand(name, id)?.logo;
     if (logo) heading.appendChild(createMapStationLogo(logo, 14));
     const label = document.createElement('span');
-    label.style.cssText = 'display:block;overflow-wrap:anywhere;min-width:0;font-weight:500;';
+    label.style.cssText = `display:block;overflow-wrap:anywhere;min-width:0;font-weight:${mapLabelFontWeight.name};`;
     label.textContent = name;
     heading.appendChild(label);
     element.appendChild(heading);
@@ -49,8 +49,9 @@ function createCard(card: StationCard, open: StationPricing['open']) {
     grade.textContent = label;
     grade.style.color = mapLabelFuelColors[fuel];
     grade.style.whiteSpace = 'nowrap';
-    const value = document.createElement('strong');
+    const value = document.createElement('span');
     value.textContent = price;
+    value.style.fontWeight = mapLabelFontWeight.price;
     value.style.whiteSpace = 'nowrap';
     row.append(grade, value);
     element.appendChild(row);

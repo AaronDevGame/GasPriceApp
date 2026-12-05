@@ -15,7 +15,7 @@ import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
 import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStationCards, showMapStations, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { guardMapClicks } from './map-drag.web';
-import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
+import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFontWeight, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
@@ -145,7 +145,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const appearanceStyle = selected ? mapLabelAppearance.selected : mapLabelAppearance.neutral;
             card.setAttribute('aria-label', label.accessibilityLabel);
             if (selected) card.setAttribute('aria-current', 'true');
-            card.style.cssText = `appearance:none;box-sizing:border-box;padding:${mapLabelCard.padding}px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelAppearance.unavailableText};border:${appearanceStyle.borderWidth}px solid ${appearanceStyle.border};border-radius:${mapLabelCard.borderRadius}px;font:${mapLabelCard.fontWeight} ${label.fontSize}px/${mapLabelCard.lineHeight}px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
+            card.style.cssText = `appearance:none;box-sizing:border-box;padding:${mapLabelCard.padding}px;overflow:hidden;position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:${label.width}px;height:${label.height}px;color:${selected || hasPrices || pending ? 'white' : mapLabelAppearance.unavailableText};border:${appearanceStyle.borderWidth}px solid ${appearanceStyle.border};border-radius:${mapLabelCard.borderRadius}px;font:${mapLabelFontWeight.regular} ${label.fontSize}px/${mapLabelCard.lineHeight}px system-ui;white-space:pre;text-align:center;pointer-events:auto;cursor:pointer;user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;`;
             card.style.backgroundColor = appearanceStyle.background;
             card.style.setProperty('--content-card-padding-x', `${mapLabelCard.contentPaddingX}px`);
             card.style.setProperty('--content-card-padding-y', `${mapLabelCard.contentPaddingY}px`);
@@ -155,7 +155,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const name = document.createElement('span');
             name.className = classes.labelName;
             name.textContent = label.name;
-            name.style.cssText = 'max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            name.style.cssText = `max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:${mapLabelFontWeight.name};`;
             card.append(name);
             const regular = document.createElement('span');
             const compact = fuelCardEdgeIndicatorsEnabled ? document.createElement('span') : undefined;
@@ -183,12 +183,12 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 grade.style.color = mapLabelFuelColors[fuel];
                 const amount = document.createElement('span');
                 amount.textContent = text;
-                amount.style.cssText = 'min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere;';
+                amount.style.cssText = `min-width:0;text-align:right;white-space:normal;overflow-wrap:anywhere;font-weight:${mapLabelFontWeight.price};font-variant-numeric:tabular-nums;`;
                 row.append(grade, amount);
                 prices.append(row);
                 if (!compact) continue;
                 const column = document.createElement('span');
-                column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;`;
+                column.style.cssText = `display:flex;flex:none;flex-direction:column;align-items:center;width:${edgeMarker.columnWidth}px;font-weight:${mapLabelFontWeight.price};font-variant-numeric:tabular-nums;`;
                 if (fuel === 'diesel') column.style.marginLeft = 'auto';
                 const nozzle = document.createElement('img');
                 nozzle.src = nozzleUris[fuel];
@@ -203,7 +203,11 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
                 const status = document.createElement(hasPrices ? 'span' : 'em');
                 status.className = classes.labelStatus;
                 status.textContent = label.coverage;
-                if (hasPrices) status.style.font = `500 ${mapLabelCoverage.fontSize}px/${mapLabelCoverage.lineHeight}px system-ui`;
+                if (hasPrices) {
+                  status.style.fontSize = `${mapLabelCoverage.fontSize}px`;
+                  status.style.lineHeight = `${mapLabelCoverage.lineHeight}px`;
+                  status.style.color = mapLabelCoverage.color;
+                }
                 regular.append(status);
               }
             }
@@ -617,7 +621,7 @@ export default function MapRenderer(props: MapRendererProps) {
       const area = selected ? (props.areaZooming ? fuelMapAreas.drilling :
         props.outlineOnlySelection ? fuelMapAreas.outline : fuelMapAreas.selected) : fuelMapAreas.neutral;
       shape.setOptions({
-        strokeColor: area.stroke, strokeWeight: showBoundary && hasOutline ? (selected ? 2.5 : 1) : 0,
+        strokeColor: area.stroke, strokeWeight: showBoundary && hasOutline ? area.strokeWidth : 0,
         fillColor: area.fill, fillOpacity: showBoundary ? area.opacity : 0,
         zIndex: selected ? 1 : 0,
       });

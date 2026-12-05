@@ -10,7 +10,7 @@ import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { drivingRouteSummary, type DrivingRoute } from './driving-route';
 import { project } from './geometry';
-import { mapLabelFuelColors } from './labels';
+import { mapLabelFontWeight, mapLabelFuelColors } from './labels';
 import { cityCardInset } from './mobile-city-labels';
 import { placeStationCards } from './station-card-layout';
 import { currentStationReports, fuelGrades, type PublishedStationPrice } from './station-report-api';
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: '#65778E', borderRadius: 9,
     backgroundColor: Colors.dark.background, paddingHorizontal: 6, paddingVertical: 4 },
   stationHeading: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
-  company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '500' },
+  company: { flexShrink: 1, color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: mapLabelFontWeight.name },
   source: { color: '#B3C0D0', fontSize: 10, lineHeight: 12 },
   gasoline: { color: mapLabelFuelColors.gasoline },
   gasoline95: { color: '#FFA2A2' },
@@ -239,8 +239,8 @@ const styles = StyleSheet.create({
   fuelLabel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   nozzle: { width: 13, height: 13 },
   grade: { color: '#C6D2E1', fontSize: 11, lineHeight: 14 },
-  amount: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  detailsAmount: { color: '#FFFFFF' },
+  amount: { color: '#F0F4FA', fontSize: 11, lineHeight: 14, fontWeight: mapLabelFontWeight.price, fontVariant: ['tabular-nums'] },
+  detailsAmount: { color: '#FFFFFF', fontWeight: '600' },
   details: { position: 'absolute', bottom: 28, left: 12, right: 12, maxWidth: 290, zIndex: 15,
     backgroundColor: Colors.dark.background, borderColor: FuelAccent, borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
   detailsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
