@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-06
+
 ### Added
 - Accept manual and photo-assisted station price reports, record the reporting guest or admin, and publish the latest approved observation per fuel grade.
 - Let admins publish their own reports and inspect, approve, or reject pending guest reports.

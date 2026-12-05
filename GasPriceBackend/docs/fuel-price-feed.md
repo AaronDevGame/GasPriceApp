@@ -78,6 +78,11 @@ are 1 through 10. If the database has fewer areas, `items` is shorter or empty.
 Older stored estimates remain visible with `freshness: "stale"`; estimates
 observed within the last seven days are `"current"`.
 
+`POST /ai/fuel-prices` returns HTTP 400 with `outside_fuel_coverage` when reverse
+geocoding identifies a country outside the Philippines. If reverse geocoding
+cannot resolve a Philippine area or identify a country outside the Philippines,
+the endpoint returns a separate HTTP 400 response for unresolved coordinates.
+
 After `POST /ai/fuel-prices` succeeds, pass the `result.location.city`,
 `province`, and `region` values as optional query parameters:
 

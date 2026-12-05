@@ -2,6 +2,10 @@
 
 The backend serves Philippine map boundaries, DOE-reported city fuel prices, and city and company estimates based on confirmed adjustments.
 
+Station-level observations come from moderated price reports. Clients can look
+up the latest approved observation per fuel grade for each mapped station.
+See [station price reports](station-price-reports.md) for the API and review workflow.
+
 ## Boundary provenance and license
 
 Dataset version: `ph-2026q3-v1`. Source: [James Faeldon's Philippines JSON Maps](https://github.com/faeldon/philippines-json-maps/tree/680e32e62baeccbcd8845d3b1387bc67c1baf78a), commit `680e32e62baeccbcd8845d3b1387bc67c1baf78a` (2026-11-07). Its manifest identifies GeoJSON version 1.1.1, PSGC 2026 Q3, build 2026-11-07, and upstream shapefile release v1.0.1 at commit `be65ee15b10bba45e310f6edeec1bd45afcb33b6`.
