@@ -292,7 +292,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const position = positions?.get(label.id);
             const edge = position?.tailAngle !== undefined;
             positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position ? classes.contentCard : '';
-            positioner.classList.toggle(classes.regionCard, this.level === 'region');
+            positioner.classList.toggle(classes.overlappingCard, this.level === 'region' || this.level === 'province');
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);

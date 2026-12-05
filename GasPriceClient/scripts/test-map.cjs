@@ -717,8 +717,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   }
   assert(navigationBounds[0] < index.bbox[0] && navigationBounds[1] < index.bbox[1]);
   assert(navigationBounds[2] > index.bbox[2] && navigationBounds[3] > index.bbox[3]);
-  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels, placeDesktopProvinceLabels,
-    placeFuelMapLabels } = h.load('labels');
+  const { rangeText, mapLabels, placeLabels: layout, labelPosition, placeDesktopCityLabels, placeFuelMapLabels } = h.load('labels');
   const placeLabels = (snapshot, selected) => layout(mapLabels(snapshot, selected), snapshot.viewport);
   assert.equal(rangeText(h.feed([imus.id]).items[0].gasoline), '₱58.20–₱62.40/L');
   assert.equal(rangeText(null), '—');
@@ -757,8 +756,6 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(positionsAt(fittedZoom).has(imus.id), false, 'Hide the selected card at the fitted zoom');
     assert.equal(positionsAt(fittedZoom + 0.25).has(imus.id), false, 'Keep the selected card hidden when zooming in');
     assert(positionsAt(fittedZoom - 0.25).has(imus.id), 'Restore the selected card when zooming out within Cities');
-    assert.equal(positionsAt(h.load('hierarchy').zoomForLevel(index, { width, height }, 'province')).has(imus.id), false,
-      'Hide the selected city card at the Provinces level');
     assert(positionsAt(fittedZoom).has(neighboringCard.id), 'Keep neighboring cards visible at the fitted zoom');
     assert(positionsAt(fittedZoom, null).has(imus.id), 'Show the same card when the city is unselected');
   }
@@ -975,19 +972,6 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const otherCircle = screenLabel('other', -65, 220, { width: 130, height: 46, bounds: [-95, -270, 40, -170] });
   const reserved = cityLabelControls(desktop, 48, true);
   const projectDesktop = ([x, y]) => [x, -y];
-  const province = screenLabel('province', 184, 100, { width: 100, height: 46 });
-  const neighbor = screenLabel('neighbor', 80, 100, { width: 100, height: 46 });
-  const duplicateAnchor = { ...province, id: 'duplicate-anchor' };
-  const crowdedProvince = { ...neighbor, id: 'crowded' };
-  const provinces = placeDesktopProvinceLabels([neighbor, province, duplicateAnchor, crowdedProvince], desktop, projectDesktop, []);
-  assert.equal(provinces.get('province')?.pin, true, 'Show a dot for a suppressed province card');
-  assert(!provinces.has(duplicateAnchor.id), 'Hide a dot that would overlap another dot');
-  assert(!provinces.has(crowdedProvince.id), 'Hide a dot that would overlap a full card');
-  const provinceSelected = placeDesktopProvinceLabels([province, neighbor], desktop, projectDesktop, []);
-  assert(!provinceSelected.get('province')?.pin, 'Give the selected province the full card');
-  assert.equal(provinceSelected.get('neighbor')?.pin, true);
-  assert(!placeDesktopProvinceLabels([neighbor, province], desktop, projectDesktop,
-    [{ x: 184, y: 100, width: 20, height: 20 }]).has(province.id), 'Keep dots clear of map controls');
   const desktopPositions = placeDesktopCityLabels([mendez, tagaytay, otherCircle], desktop, projectDesktop, reserved);
   const shownTagaytay = desktopPositions.get('tagaytay');
   assert.equal(shownTagaytay?.tailAngle, undefined);
@@ -1233,9 +1217,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   assert.equal(countryLabels.length, 1, 'National overview shows a single card');
   assert.equal(countryLabels[0].name, 'Philippines');
   for (const level of ['country', 'island', 'region', 'province', 'city']) {
-    const labelsAtWidth = width => {
+    const labelsAtWidth = (width, selected = null) => {
       const viewport = { ...overview.viewport, width, zoom: hierarchy.zoomForLevel(index, { width, height: 560 }, level) };
-      return mapLabels({ ...overview, viewport, prices: new Map([[imus.id, imusPrices]]) }, null);
+      return mapLabels({ ...overview, viewport, prices: new Map([[imus.id, imusPrices]]) }, selected);
     };
     const [card] = labelsAtWidth(1200);
     assert.deepEqual(Array.from(card.priceRows, row => row.fuelLabel), ['Gasoline', 'Diesel'], level);
@@ -1249,18 +1233,22 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(narrowCard.id, card.id, level);
     assert.equal(narrowCard.height, card.height, level);
     assert.equal(narrowCard.width, Math.min(card.width, 184), level);
-    if (level === 'region') {
-      const [first, second, third] = labelsAtWidth(1200);
+    if (level !== 'region' && level !== 'province') continue;
+    for (const width of [390, 1200]) {
+      const selected = level === 'province' ? manila.id : null;
+      const [first, second, third] = labelsAtWidth(width, selected);
+      if (selected) assert.equal(first.id, selected, 'A selected independent city has priority at the Provinces level');
       const labels = [first, { ...second, labelPoint: first.labelPoint }, third];
-      const positions = placeFuelMapLabels({ labels, viewport: overview.viewport, level, selected: null,
-        projectPoint: point => point === third.labelPoint ? [950, 280] : [600, 280],
+      const positions = placeFuelMapLabels({ labels, viewport: { ...overview.viewport, width }, level, selected, compact: width < 900,
+        projectPoint: point => point === third.labelPoint ? [width / 2, 400] : [width / 2, 280],
         sizes: new Map(labels.map(label => [label.id, { width: 160, height: 60 }])),
         locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
-      assert.deepEqual([...positions.keys()], labels.map(label => label.id), 'All region cards are rendered');
-      assert.equal(positions.get(first.id).opacity, 1, 'The front region card stays fully opaque');
-      assert.equal(positions.get(second.id).opacity, 0.5, 'A background region card is shown at 50% opacity');
+      assert.deepEqual([...positions.keys()], labels.map(label => label.id), `All ${level} cards are rendered at width ${width}`);
+      assert([...positions.values()].every(position => !position.pin), 'Every area keeps its full card');
+      assert.equal(positions.get(first.id).opacity, 1, 'The front card stays fully opaque');
+      assert.equal(positions.get(second.id).opacity, 0.5, 'A background card is shown at 50% opacity');
       assert(positions.get(second.id).y > positions.get(first.id).y, 'A fully covered card gains an exposed tap target');
-      assert.equal(positions.get(third.id).opacity, 1, 'A separate region card stays fully opaque');
+      assert.equal(positions.get(third.id).opacity, 1, 'A separate card stays fully opaque');
     }
   }
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
