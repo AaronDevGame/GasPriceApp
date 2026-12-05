@@ -30,7 +30,8 @@ import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
 import FuelMap, { type FuelMapHandle } from '@/map/fuel-map';
 import { containsFeature } from '@/map/geometry';
-import { cityPriceLabel, reportDate } from '@/map/labels';
+import { areaPrices as aggregateMapAreaPrices, type MapArea } from '@/map/hierarchy';
+import { cityPriceLabel, priceLabel, rangeText, reportDate } from '@/map/labels';
 import { cityStations, type StationMarker } from '@/map/stations';
 import type { CompanyPrice, Point } from '@/map/types';
 import { companyKey, estimateCompanyPrices, latestConfirmedAdjustment, mapCompanyChange } from '@/fuel/weekly-adjustment-estimate';
@@ -46,6 +47,11 @@ const headlineDate = new Intl.DateTimeFormat('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila',
 });
 const compactPrice = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 });
+const mapAreaGrades = [
+  ['gasoline', 'Gasoline 91'],
+  ['gasoline95', 'Gasoline 95'],
+  ['diesel', 'Diesel'],
+] as const;
 type CompanyReport = { report?: DoePriceBrowseFeed['selected']; error?: string };
 
 type TablePrice = CompanyPrice & { changePerLiter?: number; previousPrice?: DoePreviousPrice };
@@ -111,7 +117,8 @@ export default function FuelPricesScreen() {
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
-  const [selectedMapArea, setSelectedMapArea] = useState<string | null>(null);
+  const [selectedMapArea, setSelectedMapArea] = useState<MapArea | null>(null);
+  const [loadedMapArea, setLoadedMapArea] = useState<MapArea | null>(null);
   const [areaAnchored, setAreaAnchored] = useState(false);
   const panelSeparation = useSharedValue(0);
   const previousPanelSeparation = useRef(0);
@@ -151,6 +158,22 @@ export default function FuelPricesScreen() {
   const cachedPrices = selectedCity ? mapCache.price(selectedCity.id) : undefined;
   const mapPrices = cachedPrices?.status !== 'unavailable' ? cachedPrices : undefined;
   useEffect(() => mapCache.subscribe(() => updateMapPrices(value => value + 1)), []);
+  const mapAreaExpiry = authenticated && selectedMapArea ? mapCache.nextPriceExpiry(selectedMapArea.members) : Infinity;
+  useEffect(() => {
+    if (!Number.isFinite(mapAreaExpiry)) return;
+    const timer = setTimeout(() => updateMapPrices(value => value + 1), Math.max(1, mapAreaExpiry - Date.now()));
+    return () => clearTimeout(timer);
+  }, [mapAreaExpiry]);
+  useEffect(() => {
+    if (!focused || !authenticated || !selectedMapArea) return;
+    let active = true;
+    void mapCache.loadPrices(selectedMapArea.members).catch(() => {
+      // Keep available prices when some city reports fail to load.
+    }).then(() => {
+      if (active) setLoadedMapArea(selectedMapArea);
+    });
+    return () => { active = false; };
+  }, [focused, authenticated, selectedMapArea, mapAreaExpiry]);
   useEffect(() => {
     if (!cachedPrices) return;
     const timer = setTimeout(() => updateMapPrices(value => value + 1),
@@ -213,8 +236,9 @@ export default function FuelPricesScreen() {
     try {
       if (!authenticated) { await restore(); return; }
       // A fresh GPS fix can recenter the map while someone is browsing another area.
+      const priceCities = [...(selectedMapArea?.members ?? []), ...(selectedCity ? [selectedCity] : [])];
       await Promise.allSettled([source === 'manual' && fuel.refresh(), news.reload(), map.current?.refresh(),
-        selectedCity && mapCache.loadPrices([selectedCity], true)]);
+        priceCities.length && mapCache.loadPrices(priceCities, true)]);
       if (visibleSelection && requests === browseRequests.current) {
         if (requests.get(reportKey)?.expiresAt !== Infinity) requests.delete(reportKey);
         setReportRetry(value => value + 1);
@@ -356,6 +380,24 @@ export default function FuelPricesScreen() {
       {`· ${price}`}
     </ThemedText>)}
   </View>;
+  const selectedMapPrices = authenticated && selectedMapArea
+    ? aggregateMapAreaPrices(selectedMapArea, { prices: { get: id => mapCache.price(id) } }) : null;
+  const areaReport = selectedMapPrices && <View style={styles.areaReport}>
+    <ThemedText type="small" themeColor="textSecondary" style={mobileWeb && dashboard.webMutedText}>
+      {selectedMapPrices.reported === 0 && !selectedMapPrices.complete && loadedMapArea !== selectedMapArea
+        ? 'Loading fuel prices…' : priceLabel(selectedMapPrices)}
+    </ThemedText>
+    {selectedMapPrices.reported > 0 && <>
+      <View style={styles.areaFuelPrices}>
+        {mapAreaGrades.map(([grade, name]) => <ThemedText key={grade} type="smallBold" style={mobileWeb && dashboard.webText}>
+          {`${name} ${selectedMapPrices[grade] ? rangeText(selectedMapPrices[grade]) : 'Unavailable'}`}
+        </ThemedText>)}
+      </View>
+      {selectedMapPrices.total > 1 && <ThemedText type="small" themeColor="textSecondary" style={mobileWeb && dashboard.webMutedText}>
+        {`${selectedMapPrices.reported} of ${selectedMapPrices.total} cities and municipalities with prices`}
+      </ThemedText>}
+    </>}
+  </View>;
 
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
@@ -412,8 +454,9 @@ export default function FuelPricesScreen() {
               <View style={styles.areaHeading}>
                 <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
                 <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                  {selectedMapArea ?? areaTitle}
+                  {selectedMapArea?.name ?? areaTitle}
                 </ThemedText>
+                {areaReport}
               </View>
               {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
                 onPress={scrollToMap}
@@ -435,8 +478,9 @@ export default function FuelPricesScreen() {
           {mobileWeb && selectedMapArea && <View style={styles.areaHeading}>
             <ThemedText type="smallBold" style={[styles.areaLabel, dashboard.webMutedText]}>Fuel area</ThemedText>
             <ThemedText accessibilityRole="header" aria-level={2} style={[styles.areaTitle, dashboard.webText]}>
-              {selectedMapArea}
+              {selectedMapArea.name}
             </ThemedText>
+            {areaReport}
           </View>}
           <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
@@ -585,6 +629,8 @@ const styles = StyleSheet.create({
   areaHeading: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 8 },
   areaLabel: { fontSize: 12, lineHeight: 16 },
   areaTitle: { flexShrink: 1, fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.4 },
+  areaReport: { gap: 3 },
+  areaFuelPrices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2 },
   wideAreaTitle: { fontSize: 27, lineHeight: 30, letterSpacing: -0.6 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },

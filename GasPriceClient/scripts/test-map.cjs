@@ -1271,6 +1271,12 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     [imus.id, estimatedPrice], [manila.id, { ...h.feed([manila.id]).items[0], priceKind: 'doe_reported' }],
   ]) });
   assert.equal(h.load('labels').priceLabel(mixedRange), 'Includes estimates', 'Aggregate ranges must disclose estimates');
+  const premiumOnly = { ...estimatedPrice, gasoline: null, diesel: null,
+    gasoline95: { minPrice: 55, maxPrice: 81, currency: 'PHP', unit: 'liter' } };
+  const premiumRanges = hierarchy.areaPrices(country, { prices: new Map([[imus.id, premiumOnly]]) });
+  assert.equal(premiumRanges.gasoline95.maxPrice, 81, 'An area summary includes premium-only reports');
+  assert.equal(premiumRanges.reported, 1);
+  assert.equal(h.load('labels').priceLabel(premiumRanges), 'Estimated');
   const overview = { ...snap, index, detail: false, features: [], viewport: { bounds: index.bbox, width: 1200, height: 560,
     zoom: geometry.fitZoom(index.bbox, 1200, 560, 35) } };
   const countryLabels = placeLabels(overview, null);
@@ -1335,7 +1341,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const areaSelections = [];
     const ui = lifecycle(drill, {
       onLocationChange: (location, cityId) => locationChanges.push([location, cityId]),
-      onAreaSelectionChange: name => areaSelections.push(name),
+      onAreaSelectionChange: area => areaSelections.push(area),
     });
     await ui.settle();
     const renderer = () => ui.camera().props;
@@ -1391,7 +1397,9 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
       assert.equal(renderer().outlineOnlySelection, false, 'The card tap keeps the filled highlight before the zoom');
-      assert.equal(areaSelections.at(-1), area.name, 'The first tap updates the Fuel area');
+      assert.equal(areaSelections.at(-1).name, area.name, 'The first tap updates the Fuel area');
+      assert.equal(areaSelections.at(-1).id, areaId, 'Fuel area gets the exact card identity');
+      assert.equal(areaSelections.at(-1).members.length, area.members.length, 'Fuel area gets all cities in the card');
       assert.equal(renderer().zoomFocus, null);
       if (level !== 'city') assert(renderer().snapshot.features.some(feature => feature.id === areaId),
         'The selected area has a boundary to highlight before the camera moves');

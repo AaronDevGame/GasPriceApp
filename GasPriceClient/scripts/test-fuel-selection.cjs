@@ -68,6 +68,8 @@ function harness(options = {}) {
   const prices = new Map();
   const listeners = new Set();
   const mapCache = { index, price: id => prices.get(id), setSession() {}, async loadIndex() { return index; },
+    nextPriceExpiry: cities => Math.min(Infinity, ...cities.map(city => prices.has(city.id)
+      ? Date.parse(prices.get(city.id).expiresAtUtc) : Infinity)),
     async loadPrices() {}, async loadBoundaries() {},
     feature: id => options.boundary?.id === id ? options.boundary : undefined,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
@@ -443,15 +445,39 @@ function harness(options = {}) {
   const desktop = harness({ width: 1440 });
   await desktop.settle();
   assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
-  map(desktop).onAreaSelectionChange('Luzon');
+  const area = (name, ...locations) => ({ name, members: locations.map(location => selection.mapAreaForLocation(index, location).members[0]) });
+  map(desktop).onAreaSelectionChange(area('Luzon', manila));
   await desktop.settle();
   assert(hasText(desktop, 'Luzon'), 'Desktop Fuel area shows the selected map card');
-  map(h).onAreaSelectionChange('Visayas');
+  assert(hasText(desktop, 'No recent report'), 'A card without prices has no report type');
+  map(h).onAreaSelectionChange(area('Visayas', cebu));
   await h.settle();
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
   const mobileAreaText = text => h.nodes().find(n => n.type === 'ThemedText' && n.props.children === text);
   assert.equal(Object.assign({}, ...mobileAreaText('Fuel area').props.style).color, '#526380', 'The mobile label uses the light web palette');
   assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, '#1B345A', 'The mobile area name uses the light web palette');
+  assert(hasText(h, 'Estimated'));
+  assert(hasText(h, 'Gasoline 91 ₱60.00–₱68.00/L'));
+  assert(hasText(h, 'Gasoline 95 ₱66.00–₱72.00/L'));
+  assert(hasText(h, 'Diesel ₱52.00–₱58.00/L'));
+  const mixed = area('Philippines', cebu, manila, cavite);
+  h.setMapPrice(cityId(manila), { ...cityPrices, priceKind: 'doe_reported', diesel: null, gasoline95: null });
+  map(h).onAreaSelectionChange(mixed);
+  await h.settle();
+  assert(hasText(h, 'Includes estimates'));
+  assert(hasText(h, '2 of 3 cities and municipalities with prices'));
+  map(h).onAreaSelectionChange(area('City of Manila', manila));
+  await h.settle();
+  assert(hasText(h, 'DOE reported'));
+  assert(hasText(h, 'Gasoline 95 Unavailable'));
+  assert(hasText(h, 'Diesel Unavailable'));
+  h.setMapPrice(cityId(manila), { ...cityPrices, priceKind: 'doe_reported', weekEnd: '2026-11-18', isOutdated: true });
+  await h.settle();
+  assert(hasText(h, 'DOE reported · Nov 18 · Outdated'), 'The summary updates when the selected report changes');
+  map(h).onAreaSelectionChange(null);
+  h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
+  await h.settle();
+  assert(!hasText(h, 'Fuel area'), 'Clearing the selection removes the mobile summary');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);

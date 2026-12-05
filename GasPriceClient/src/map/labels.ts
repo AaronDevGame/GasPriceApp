@@ -46,7 +46,8 @@ export function cityPriceLabel(report: CityPrices) {
 export function priceLabel(price: ReturnType<typeof areaPrices>) {
   if (!price.reported) return 'No recent report';
   if (price.report) return cityPriceLabel(price.report);
-  return `${price.estimated ? 'Includes estimates' : 'DOE reported'}${price.outdated ? ' · Outdated reports' : ''}`;
+  const source = !price.estimated ? 'DOE reported' : price.estimated === price.reported ? 'Estimated' : 'Includes estimates';
+  return `${source}${price.outdated ? ' · Outdated reports' : ''}`;
 }
 const fuelNames = { gasoline: 'Gasoline', diesel: 'Diesel' };
 const mapFuels = ['gasoline', 'diesel'] as const;
