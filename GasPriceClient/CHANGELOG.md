@@ -13,6 +13,7 @@
 ### Changed
 - Compact the Fuel area card with a muted report label beside the area name and one color-coded row for fuel prices.
 - Make province and city map dots larger and easier to see, and keep them near their map labels when price cards overlap.
+- Float the **Fuel map** heading above the upper-left edge of the navigation bar in an orange badge on mobile.
 - Move **Find cheapest nearby** into the fuel map, below the location controls.
 - Show animated orange dots inside selected areas on the web fuel map at the Provinces and Cities levels.
 - Show Fuel News in its own strip below the featured price adjustments, with orange reserved for the news label.
