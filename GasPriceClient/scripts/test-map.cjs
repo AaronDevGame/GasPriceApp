@@ -1195,6 +1195,19 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(levelsAt(9.14, provinceDrillDown), 'province', 'The transition in the recording keeps province cards');
     assert.equal(levelsAt(9.56, provinceDrillDown), 'province', 'Wait for a closer basemap before showing city cards');
     assert.equal(levelsAt(10, provinceDrillDown), 'city', 'Manual zoom reaches Cities at local scale');
+    for (const zoom of [10.20, 10.41, 10.62, 10.83, 11.03]) {
+      const viewport = { ...southernLuzon, zoom };
+      assert.equal(hierarchy.mapLevel(index, viewport, provinceDrillDown), 'city');
+      assert(hierarchy.showMapStations(index, viewport, provinceDrillDown), 'Station pins may appear alongside city cards');
+      assert(!hierarchy.showMapStationCards(index, viewport, provinceDrillDown), 'Station cards cannot replace city cards at this zoom');
+      const labels = mapLabels({ ...snap, index, viewport, drillDown: provinceDrillDown, prices: new Map([[imus.id, imusPrices]]) }, imus.id);
+      const positions = placeFuelMapLabels({ labels, viewport, level: 'city', selected: imus.id, compact: width < 900,
+        projectPoint: point => geometry.project(point, viewport), sizes: new Map(labels.map(label => [label.id, label])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert(labels.some(label => positions.has(label.id) && !positions.get(label.id).pin), 'Cities has visible city cards');
+    }
+    assert(!hierarchy.showMapStationCards(index, { ...southernLuzon, zoom: 14.49 }, provinceDrillDown));
+    assert(hierarchy.showMapStationCards(index, { ...southernLuzon, zoom: 14.5 }, provinceDrillDown), 'Station cards start at street zoom');
     for (const level of ['country', 'island', 'region', 'province', 'city']) {
       const zoom = hierarchy.zoomForLevel(index, { width, height }, level);
       assert.equal(hierarchy.mapLevel(index, { bounds: imus.bbox, width, height, zoom }), level, `Level button must reach ${level} at ${width}px`);

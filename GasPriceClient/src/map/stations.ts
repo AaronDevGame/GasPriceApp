@@ -1,5 +1,5 @@
 import data from './data/fuel-stations.json';
-import { boundsCenter, containsFeature, fitZoom, MAX_ZOOM, world } from './geometry';
+import { boundsCenter, containsFeature, fitZoom, MAX_ZOOM, STATION_STREET_ZOOM, world } from './geometry';
 import { stationPinLayout, stationPinMaxWidth, stationPinRectangle, stationPinsOverlap, stationSinglePinRectangle } from './station-pin';
 import type { Bounds, City, Feature, Point, Viewport } from './types';
 
@@ -43,9 +43,8 @@ const projectedPins = stationPins.map((station, order) => ({ station, order, poi
 type ProjectedPin = typeof projectedPins[number];
 let cachedCity: { boundary: Feature; pins: ProjectedPin[] } | undefined;
 const mapClusters = new Map<number, StationMarker[]>();
-const streetZoom = 14.5;
 // Include every anchor that could touch even the widest group at the lowest street zoom.
-const streetCell = (stationPinMaxWidth + 4) / (256 * 2 ** streetZoom);
+const streetCell = (stationPinMaxWidth + 4) / (256 * 2 ** STATION_STREET_ZOOM);
 const streetKey = (column: number, row: number) => `${column}/${row}`;
 const streetComponents = new Map<ProjectedPin, ProjectedPin[]>();
 const streetCache = new Map<number, Map<ProjectedPin[], Map<ProjectedPin, StationMarker>>>();
@@ -216,7 +215,7 @@ export function stationMarkers(view: Viewport | null, padding = 0): StationMarke
     bounds = [west - longitudePadding, latitudeAt(southY + latitudePadding),
       east + longitudePadding, latitudeAt(northY - latitudePadding)];
   }
-  if (view.zoom >= streetZoom) return streetMarkers(bounds, Math.floor(Math.min(view.zoom, MAX_ZOOM) * 8) / 8);
+  if (view.zoom >= STATION_STREET_ZOOM) return streetMarkers(bounds, Math.floor(Math.min(view.zoom, MAX_ZOOM) * 8) / 8);
 
   const zoom = Math.floor(view.zoom * 2) / 2;
   let groups = mapClusters.get(zoom);

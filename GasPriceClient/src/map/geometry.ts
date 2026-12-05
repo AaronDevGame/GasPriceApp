@@ -3,6 +3,7 @@ import type { Bounds, Feature, Point, PolygonGeometry, Viewport } from './types'
 export const DETAIL_ZOOM = 9;
 export const MAX_DETAIL_CITIES = 160;
 export const MAX_ZOOM = 18;
+export const STATION_STREET_ZOOM = 14.5;
 export const AREA_FIT_PADDING = 36;
 export const OVERVIEW_PADDING = 20;
 export const OVERVIEW_ZOOM_OFFSET = 0.4;

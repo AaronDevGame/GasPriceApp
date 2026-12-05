@@ -26,6 +26,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Show city and municipality price cards when the map switches to Cities. Show station price cards at street zoom.
 - Keep province cards visible until the map reaches city scale, and zoom in far enough when opening Cities from a province.
 - Show city and municipality names when opening the Fuel Map from the **Cities** pill, including from the nationwide view.
 - Restore the Philippines price card when zooming back out after opening Island groups from the map.

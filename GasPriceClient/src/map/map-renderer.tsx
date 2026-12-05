@@ -14,7 +14,7 @@ import { StationPriceCards } from './station-price-cards';
 import { stationHasCard, stationPairFrontId, stationPinTitle } from './station-prices';
 import { AREA_FIT_PADDING, boundsCenter, cameraBounds, cameraCenter, fitZoom, inBox, intersects, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons, project } from './geometry';
 import { LocationPulse } from './location-pulse';
-import { areaIdentity, defaultMapCamera, mapLevel, showMapStations } from './hierarchy';
+import { areaIdentity, defaultMapCamera, mapLevel, showMapStationCards, showMapStations } from './hierarchy';
 import { edgeMarker, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { fuelMapAreas, fuelMapBackground, fuelMapBaseStyle } from './map-style';
 import { mapRouteGeometry, rankedRoutePadding, routePadding, routeRanks } from './driving-route';
@@ -204,7 +204,8 @@ function NativeMap({ snapshot, selected, focusBounds, locationFocus, zoomFocus, 
   const stations = useMemo(() => active !== false && stationView && stationLevelView && showMapStations(index, stationLevelView, snapshot.drillDown)
     ? stationOverlayCandidates(stationView, stationExpansion)
     : [], [active, index, stationView, stationLevelView, stationExpansion, snapshot.drillDown]);
-  const cardStations = useMemo(() => stations.filter(stationHasCard), [stations]);
+  const showStationCards = snapshot.viewport && showMapStationCards(index, snapshot.viewport, snapshot.drillDown);
+  const cardStations = useMemo(() => showStationCards ? stations.filter(stationHasCard) : [], [showStationCards, stations]);
   const priceMode = !!stationPricing && !!stationView && cardStations.some(station =>
     stationOverlayVisibility(stationPinRectangle(project(stationPinPoint(station), stationView),
       stationPinLayout(station)), stationView) !== 'outside');

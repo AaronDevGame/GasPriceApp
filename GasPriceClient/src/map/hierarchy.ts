@@ -1,4 +1,4 @@
-import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, world } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
@@ -99,9 +99,12 @@ export function mapLevel(index: GeographicIndex, viewport: Viewport, drillDown?:
   return delta < CITY_LEVEL_OFFSET || viewport.zoom < minimumCityZoom ? 'province' : 'city';
 }
 export function showMapStations(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
-  // Let users pick a city at the fitted province zoom before station cards take over.
+  // Give users room to pick a city at the fitted province zoom before adding station pins.
   const choosingCity = drillDown?.level === 'city' && !drillDown.cityFocused && viewport.zoom < drillDown.zoom + 0.5;
   return !choosingCity && mapLevel(index, viewport, drillDown) === 'city';
+}
+export function showMapStationCards(index: GeographicIndex, viewport: Viewport, drillDown?: MapDrillDown) {
+  return viewport.zoom >= STATION_STREET_ZOOM && showMapStations(index, viewport, drillDown);
 }
 export function areaIdentity(city: City, level: MapLevel): [string, string] {
   if (level === 'country') return ['country:PH', 'Philippines'];

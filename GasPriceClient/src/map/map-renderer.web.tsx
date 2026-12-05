@@ -12,7 +12,7 @@ import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinTitle } from './station-prices';
 import { AREA_FIT_PADDING, cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
-import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStations, type MapLevel } from './hierarchy';
+import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStationCards, showMapStations, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
@@ -420,9 +420,10 @@ export default function MapRenderer(props: MapRendererProps) {
       const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean; frontId?: string }>();
       const drawStationCards = createStationCards();
       const labels = createLabels(instance, label => latest.current.onSelect(label.id), (frame, pinRoot) => {
-        const { stationPricing } = latest.current;
+        const { stationPricing, snapshot } = latest.current;
         const stations = updateStations(frame.viewport, pinRoot);
-        return drawStationCards(frame, stations, stationPricing);
+        const stationCards = snapshot.viewport && showMapStationCards(index, snapshot.viewport, snapshot.drillDown);
+        return drawStationCards(frame, stations, stationCards ? stationPricing : undefined);
       }, (frame, cards) => {
         for (const { button, station, highlighted } of markers.values()) {
           const point = frame.projectPoint(stationPinPoint(station));

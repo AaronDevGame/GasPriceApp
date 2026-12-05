@@ -19,9 +19,10 @@ chosen level. A card opens the next level within its own area. Nationwide
 recenters the Philippines overview.
 Cities zooms around the current center when a city or municipality will be visible.
 If the view would be empty, the map centers on the nearest city or municipality.
-City and municipality cards appear first. Select a city or zoom in to see its
-nearby fuel stations. Provinces includes independent cities. Controls become
-available after the map reports its first viewport.
+City and municipality cards appear when the map switches to Cities. Station pins
+can share the view. Station price cards appear at street zoom, starting at 14.5.
+Provinces includes independent cities. Controls become available after the map
+reports its first viewport.
 
 ## Required backend deployment
 
