@@ -40,6 +40,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Disable My location when the device resolves outside the Philippines and keep Philippine city browsing available.
 - Keep the selected map outline visible after a card zooms in, from Nationwide through Cities.
 - Restore the Fuel area card above the map on mobile web, including before a map selection.
 - Keep the current fuel map view and selected area when returning to the app or browser tab.

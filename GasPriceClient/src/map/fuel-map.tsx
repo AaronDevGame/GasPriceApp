@@ -67,7 +67,7 @@ export type FuelMapHandle = {
   focusStation(station: StationMarker, cityId: string): boolean;
 };
 
-export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, hideHeading = false, renderLayout }: {
+export default function FuelMap({ ref, foregroundRefreshing = false, onForegroundRefreshChange, location, manualLocation, userLocation, userCoordinates, onReturnToLocation, onRequestLocation, locationPermission, locationNote, locationBusy, outsideCoverage = false, locations = [], onLocationChange, onAreaSelectionChange, active = true, initialLocationPending = false, stationPriceSource, onMapLayout, onNearbyStationFocus, hideHeading = false, renderLayout }: {
   location?: DoePriceLocation | null;
   manualLocation?: DoePriceLocation | null;
   userCoordinates?: Coordinates | null;
@@ -82,6 +82,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   locationPermission?: LocationPermission;
   locationNote?: string;
   locationBusy?: boolean;
+  outsideCoverage?: boolean;
   locations?: DoePriceLocation[];
   onLocationChange?(location: DoePriceLocation, cityId?: string): void;
   onAreaSelectionChange?(area: MapArea | null): void;
@@ -451,9 +452,11 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
   const permissionNote = web
     ? 'Allow Location in your browser’s site settings, then reload.'
     : 'Allow location access in your device settings, then refresh.';
-  const needsPermission = !canLocate && !userCoordinates && locationPermission !== 'granted';
-  const positionLabel = blocked ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
-  const myLocationDisabled = !canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation);
+  const needsPermission = !outsideCoverage && !canLocate && !userCoordinates && locationPermission !== 'granted';
+  const showPermissionHelp = blocked && !outsideCoverage;
+  const positionLabel = showPermissionHelp ? 'Location blocked' : needsPermission ? 'Allow location' : 'My location';
+  const myLocationDisabled = outsideCoverage || (!canLocate && !blocked && (!!userCoordinates || !!locationBusy || !onRequestLocation));
+  const permissionHelpExpanded = showPermissionHelp ? locationHelp === 'blocked' : undefined;
   const hideAreaBoundaries = positionView && !selectionOverride && !manualArea;
   const myLocationActive = locationActive && hideAreaBoundaries;
   const lookup = useMemo(() => stationPriceLookup([]), []);
@@ -714,10 +717,10 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         </Pressable>
         <View style={styles.locationDivider} />
         <Pressable accessibilityRole="button" accessibilityLabel={positionLabel}
-          aria-expanded={blocked ? locationHelp === 'blocked' : undefined}
-          accessibilityHint={blocked ? 'Show how to restore location access.' : canLocate ? 'Zoom in on your detected position.'
+          aria-expanded={permissionHelpExpanded}
+          accessibilityHint={outsideCoverage ? locationNote : showPermissionHelp ? 'Show how to restore location access.' : canLocate ? 'Zoom in on your detected position.'
             : needsPermission ? 'Ask for access to your location.' : 'Find your current position.'}
-          accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled, expanded: blocked ? locationHelp === 'blocked' : undefined }}
+          accessibilityState={{ selected: myLocationActive, disabled: myLocationDisabled, expanded: permissionHelpExpanded }}
           disabled={myLocationDisabled}
           onPress={() => {
             if (myLocationDisabled || focusLocation('position')) return;
@@ -738,7 +741,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
             style={[styles.locationButtonText, compactLevelButtons && styles.compactLocationText, blocked && styles.locationButtonMuted]}>{positionLabel}</ThemedText>
         </Pressable>
       </View>}
-      {showLocationControl && blocked && locationHelp === 'blocked' && <View style={styles.locationHelp}>
+      {showLocationControl && permissionHelpExpanded && <View style={styles.locationHelp}>
         <ThemedText type="small" style={styles.locationButtonText} accessibilityLiveRegion="polite">{permissionNote}</ThemedText>
       </View>}
       {canFindCheapest && <View style={styles.cheapestActions} pointerEvents="box-none">
@@ -789,7 +792,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
         <ThemedText type="small" themeColor="textSecondary">Routes by Geoapify · © OpenStreetMap contributors</ThemedText>
       </Pressable>}
     </View>}
-    {!canLocate && !blocked && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText} accessibilityLiveRegion="polite">
+    {!canLocate && !blocked && !outsideCoverage && locationHelp === 'request' && <ThemedText type="small" themeColor="textSecondary" style={web && styles.webMutedText} accessibilityLiveRegion="polite">
       {userCoordinates ? 'Your location is outside the Philippine map coverage.' : locationNote}
     </ThemedText>}
     <View style={styles.footer}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/auth/auth-provider';
-import { errorMessage } from '@/auth/http';
+import { ApiError, errorMessage } from '@/auth/http';
 import { getHistory, refreshLocation, type Area, type Coordinates, type DoeFuelPriceFeed, type FeedItem, type PricePoint } from './api';
 import { requestLocation } from './location';
 import { locationErrorMessage, type LocationPermission, type LocationRequestMode } from './location-error';
@@ -20,6 +20,7 @@ export function useFuelPrices(startupEnabled = true) {
   const [resolvedArea, setResolvedArea] = useState<Area | null>(null);
   const [initialLocationPending, setInitialLocationPending] = useState(true);
   const [locationPermission, setLocationPermission] = useState<LocationPermission>('prompt');
+  const [outsideCoverage, setOutsideCoverage] = useState(false);
   const lastResolvedArea = useRef<Area | null>(null);
   const version = useRef(0);
   const running = useRef(false);
@@ -37,12 +38,15 @@ export function useFuelPrices(startupEnabled = true) {
     );
   }, []);
 
-  const loadLocal = useCallback(async (position: Coordinates, ticket: number) => {
+  const loadLocal = useCallback(async (position: Coordinates, ticket: number, onLocated?: () => void) => {
     const next = await refreshLocation(position, (area, estimate) => {
       if (ticket !== version.current) return;
+      setOutsideCoverage(false);
+      setUserCoordinates(position);
       lastResolvedArea.current = area;
       setResolvedArea(area);
       setHeaderLocation(area, estimate);
+      onLocated?.();
     });
     if (ticket !== version.current) return;
     const local = next.feed.items.find(item => item.isLocal) ?? null;
@@ -82,17 +86,25 @@ export function useFuelPrices(startupEnabled = true) {
         : 'Use your location to see prices near you.');
       return;
     }
-    setUserCoordinates(position);
-    onLocated?.();
     setLocationNote('Location received. Updating prices near you…');
     try {
-      await loadLocal(position, ticket);
+      await loadLocal(position, ticket, onLocated);
     } catch (failure) {
-      if (ticket === version.current) {
-        if (!lastResolvedArea.current) setHeaderLocation(null);
-        setError(errorMessage(failure));
-        setLocationNote('Your location was received, but local prices could not be updated. Try refreshing prices.');
+      if (ticket !== version.current) return;
+      if (failure instanceof ApiError && failure.code === 'outside_fuel_coverage') {
+        setOutsideCoverage(true);
+        setUserCoordinates(null);
+        lastResolvedArea.current = null;
+        setResolvedArea(null);
+        setHeaderLocation(null);
+        publishLocal(null, ticket);
+        setDoePrices(null);
+        return;
       }
+      setUserCoordinates(position);
+      if (!lastResolvedArea.current) setHeaderLocation(null);
+      setError(errorMessage(failure));
+      setLocationNote('Your location was received, but local prices could not be updated. Try refreshing prices.');
     }
   }, [loadLocal, publishLocal, setHeaderLocation]);
 
@@ -137,13 +149,18 @@ export function useFuelPrices(startupEnabled = true) {
     if (!authenticated || authError) return restore();
     return run(ticket => locate(ticket, false));
   };
-  const useLocation = (onLocated?: () => void) => run(ticket => locate(ticket, true, onLocated));
+  const useLocation = (onLocated?: () => void) => {
+    if (!outsideCoverage) return run(ticket => locate(ticket, true, onLocated));
+  };
   const signOut = async () => {
     cancel();
     await logout();
   };
-  return { localItem, doePrices, updates, historyError, userCoordinates, resolvedArea,
+  return { localItem, doePrices, updates, historyError, userCoordinates: outsideCoverage ? null : userCoordinates, resolvedArea,
     initialLocationPending: authLoading || (authenticated && initialLocationPending),
     busy: busy || authLoading, error: authError ?? error,
-    locationNote, locationPermission, authenticated, refresh, useLocation, signOut };
+    locationNote: outsideCoverage
+      ? 'GasUp covers fuel prices in the Philippines. Choose a Philippine city to browse prices.'
+      : locationNote,
+    locationPermission, outsideCoverage, authenticated, refresh, useLocation, signOut };
 }

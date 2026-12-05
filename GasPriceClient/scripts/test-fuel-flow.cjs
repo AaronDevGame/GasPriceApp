@@ -9,7 +9,11 @@ const point = (date, value) => ({ dataAsOf: date, prices: { diesel: range(value)
 const feed = { items: [{ ...point('2026-09-28', 60), area: { level: 'province', name: 'Cebu', province: 'Cebu' } }] };
 function harness(options = {}) {
   const calls = [], effects = [], states = [], modules = new Map();
-  let onForeground;
+  const refs = [];
+  let onForeground, stateIndex, refIndex;
+  class ApiError extends Error {
+    constructor(code) { super(code); this.code = code; }
+  }
   const auth = { session: { state: options.state ?? 'authenticated' }, loading: false, error: null,
     restore: async () => calls.push('restore'), logout: async () => calls.push('logout') };
   const client = {
@@ -25,6 +29,7 @@ function harness(options = {}) {
           prices: [{ oilCompany: 'Shell', fuelGrade: 'RON 91', minPricePerLiter: 61, maxPricePerLiter: 63 }] };
       }
       if (url === '/ai/fuel-prices') {
+        if (options.outsideCoverage) throw new ApiError('outside_fuel_coverage');
         if (options.aiFailure) throw new Error('AI unavailable');
         return { result: {
           location: { city: 'Cebu City', province: 'Cebu', region: 'Central Visayas', resolved_area: 'Cebu City, Cebu' },
@@ -54,7 +59,12 @@ function harness(options = {}) {
       require: name => {
         if (name === 'react') return {
           createContext: () => ({ Provider: 'AuthProvider' }), useCallback: fn => fn, useEffect: fn => effects.push(fn),
-          useRef: current => ({ current }), useState: initial => { const cell = { value: initial }; states.push(cell); return [initial, value => { cell.value = value; }]; },
+          useRef: current => refIndex === undefined ? { current } : (refs[refIndex++] ??= { current }),
+          useState: initial => {
+            const index = stateIndex === undefined ? states.length : stateIndex++;
+            const cell = states[index] ??= { value: initial };
+            return [cell.value, value => { cell.value = value; }];
+          },
         };
         if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }) };
         if (name === './foreground') return { subscribeToForeground: callback => {
@@ -67,7 +77,7 @@ function harness(options = {}) {
         if (name === './location' && relative === 'fuel/use-fuel-prices' && options.locationReason) return {
           requestLocation: async () => { throw new (load('fuel/location-error').LocationError)(options.locationReason); },
         };
-        if (name === './http' || name === '@/auth/http') return { ApiError: class extends Error {}, errorMessage: () => 'Connection unavailable' };
+        if (name === './http' || name === '@/auth/http') return { ApiError, errorMessage: () => 'Connection unavailable' };
         if (name === 'expo-location') return {
           Accuracy: { Balanced: 3 },
           getForegroundPermissionsAsync: async () => {
@@ -84,7 +94,12 @@ function harness(options = {}) {
     }, { filename });
     return exports;
   }
-  return { load, calls, effects, states, returnToForeground: () => onForeground?.() };
+  const renderFuelPrices = () => {
+    stateIndex = refIndex = 0;
+    try { return load('fuel/use-fuel-prices').useFuelPrices(); }
+    finally { stateIndex = refIndex = undefined; }
+  };
+  return { load, calls, effects, states, renderFuelPrices, returnToForeground: () => onForeground?.() };
 }
 async function settle(h) {
   for (let i = 0; i < 50; i++) {
@@ -187,6 +202,39 @@ async function settle(h) {
     assert.ok(!h.calls.some(call => call.url?.startsWith('/fuel-prices?')));
   }
   console.log('PASS denial, GPS and AI failures skip location GET');
+  const coverageOptions = {};
+  const coverage = harness(coverageOptions);
+  coverage.renderFuelPrices();
+  coverage.effects[0](); await settle(coverage);
+  assert.equal(coverage.renderFuelPrices().resolvedArea.city, 'Cebu City');
+  coverageOptions.outsideCoverage = true;
+  const beforeTravel = coverage.calls.length;
+  await coverage.renderFuelPrices().useLocation(() => assert.fail('Outside coverage must preserve the browsing selection'));
+  const abroad = coverage.renderFuelPrices();
+  assert.equal(abroad.outsideCoverage, true);
+  assert.equal(abroad.locationPermission, 'granted');
+  assert.equal(abroad.userCoordinates, null);
+  assert.equal(abroad.resolvedArea, null);
+  assert.equal(abroad.localItem, null);
+  assert.equal(abroad.doePrices, null);
+  assert.equal(abroad.error, null);
+  assert.match(abroad.locationNote, /Choose a Philippine city/);
+  assert.ok(!coverage.calls.slice(beforeTravel).some(call => call.url?.startsWith('/fuel-prices?')));
+  const beforeDisabledPress = coverage.calls.length;
+  await abroad.useLocation();
+  assert.equal(coverage.calls.length, beforeDisabledPress, 'Disabled location cannot trigger a fresh fix');
+  coverageOptions.outsideCoverage = false;
+  coverageOptions.aiFailure = true;
+  await abroad.refresh();
+  assert.equal(coverage.renderFuelPrices().outsideCoverage, true, 'An inconclusive recheck keeps the known coverage state');
+  assert.equal(coverage.renderFuelPrices().userCoordinates, null);
+  coverageOptions.aiFailure = false;
+  await coverage.renderFuelPrices().refresh();
+  const backHome = coverage.renderFuelPrices();
+  assert.equal(backHome.outsideCoverage, false);
+  assert.equal(backHome.resolvedArea.city, 'Cebu City');
+  assert.equal(backHome.error, null);
+  console.log('PASS overseas location clears local results and disables location until a refresh resolves a Philippine area');
   for (const reason of ['timeout', 'unavailable']) {
     const h = harness({ locationReason: reason });
     h.load('fuel/use-fuel-prices').useFuelPrices(); h.effects[0](); await settle(h);

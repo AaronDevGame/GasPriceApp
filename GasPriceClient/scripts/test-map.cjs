@@ -293,6 +293,19 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const grantedLocation = { locationPermission: 'granted', userCoordinates: position };
   const browserMap = props => lifecycle(harness(), props, undefined, browserStorage);
   const pressMapButton = (ui, label) => ui.nodes().find(node => node.props.accessibilityLabel === label).props.onPress();
+  const abroad = browserMap({ locationPermission: 'granted', outsideCoverage: true,
+    onRequestLocation: () => assert.fail('My location must be disabled outside coverage') });
+  await abroad.settle();
+  const abroadButton = label => abroad.nodes().find(node => node.props.accessibilityLabel === label).props;
+  assert.equal(abroadButton('My location').disabled, true);
+  assert.equal(abroadButton('My location').accessibilityState.disabled, true);
+  pressMapButton(abroad, 'My location');
+  assert.equal(abroadButton('My city').disabled, false, 'Philippine city browsing remains available');
+  abroad.change({ ...grantedLocation, outsideCoverage: false });
+  await abroad.settle();
+  assert.equal(abroadButton('My location').disabled, false);
+  abroad.dispose();
+  console.log('PASS My location is disabled outside coverage and re-enabled after a Philippine fix');
   const firstVisit = browserMap(grantedLocation);
   await firstVisit.settle();
   assert.equal(firstVisit.camera().props.locationFocus.zoom, 12, 'A first visit starts at city scale');

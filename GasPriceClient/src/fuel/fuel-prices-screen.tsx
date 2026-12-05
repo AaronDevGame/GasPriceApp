@@ -457,8 +457,11 @@ export default function FuelPricesScreen() {
           {toolbar}
         </View>
         <View style={[dashboard.content, gutters]}>
-          {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
-            <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText}>{fuel.locationNote}</ThemedText>}
+          {!!fuel.locationNote && (fuel.outsideCoverage ||
+            (fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error))) &&
+            <ThemedText type="small" themeColor="textSecondary" style={web && dashboard.webMutedText} accessibilityLiveRegion="polite">
+              {fuel.locationNote}
+            </ThemedText>}
           {authenticated && !manual && fuel.error && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{fuel.error}</ThemedText>}
           {localPending && !refreshing && <View style={styles.loading}>
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
@@ -583,6 +586,7 @@ export default function FuelPricesScreen() {
         }}
         onRequestLocation={authenticated ? requestMapLocation : undefined}
         locationPermission={fuel.locationPermission} locationNote={fuel.locationNote} locationBusy={fuel.busy}
+        outsideCoverage={fuel.outsideCoverage}
         onReturnToLocation={returnToLocation}
         locations={areaDirectory?.locations} onLocationChange={chooseOnMap}
         initialLocationPending={fuel.initialLocationPending} foregroundRefreshing={refreshing || mapRefreshing} onForegroundRefreshChange={setMapRefreshing}
