@@ -1,3 +1,4 @@
+import { polygons } from './geometry';
 import type { MapLevel } from './hierarchy';
 import type { Feature, Point } from './types';
 
@@ -47,4 +48,21 @@ export function areaBoundaries(level: MapLevel, version: string) {
       return feature;
     },
   };
+}
+
+export function countryBoundary(version: string): Feature | undefined {
+  const islands = areaBoundaries('island', version);
+  if (!islands) return;
+  const id = 'country:PH';
+  const existing = decoded.get(id);
+  if (existing) return existing;
+  const coordinates = ['Luzon', 'Visayas', 'Mindanao'].flatMap(name => {
+    const boundary = islands.get(`island:${name}`);
+    return boundary ? polygons(boundary.geometry) : [];
+  });
+  if (!coordinates.length) return;
+  const feature: Feature = { type: 'Feature', id, properties: { areaId: id },
+    geometry: { type: 'MultiPolygon', coordinates } };
+  decoded.set(id, feature);
+  return feature;
 }

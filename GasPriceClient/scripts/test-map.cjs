@@ -1189,14 +1189,34 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   const hierarchy = h.load('hierarchy');
   for (const [width, height] of [[400, 600], [1200, 560]]) {
     const base = geometry.fitZoom(index.bbox, width, height, 35);
+    const provinceDrillDown = { parentLevel: 'region', parentZoom: 6.2, level: 'province', zoom: 8.25 };
+    const southernLuzon = { bounds: [119.5, 13.25, 123.1, 15.05], width, height };
+    const levelsAt = (zoom, drillDown) => hierarchy.mapLevel(index, { ...southernLuzon, zoom }, drillDown);
+    assert.equal(levelsAt(9.14, provinceDrillDown), 'province', 'The transition in the recording keeps province cards');
+    assert.equal(levelsAt(9.56, provinceDrillDown), 'province', 'Wait for a closer basemap before showing city cards');
+    assert.equal(levelsAt(10, provinceDrillDown), 'city', 'Manual zoom reaches Cities at local scale');
+    for (const zoom of [10.20, 10.41, 10.62, 10.83, 11.03]) {
+      const viewport = { ...southernLuzon, zoom };
+      assert.equal(hierarchy.mapLevel(index, viewport, provinceDrillDown), 'city');
+      assert(hierarchy.showMapStations(index, viewport, provinceDrillDown), 'Station pins may appear alongside city cards');
+      assert(!hierarchy.showMapStationCards(index, viewport, provinceDrillDown), 'Station cards cannot replace city cards at this zoom');
+      const labels = mapLabels({ ...snap, index, viewport, drillDown: provinceDrillDown, prices: new Map([[imus.id, imusPrices]]) }, imus.id);
+      const positions = placeFuelMapLabels({ labels, viewport, level: 'city', selected: imus.id, compact: width < 900,
+        projectPoint: point => geometry.project(point, viewport), sizes: new Map(labels.map(label => [label.id, label])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert(labels.some(label => positions.has(label.id) && !positions.get(label.id).pin), 'Cities has visible city cards');
+    }
+    assert(!hierarchy.showMapStationCards(index, { ...southernLuzon, zoom: 14.49 }, provinceDrillDown));
+    assert(hierarchy.showMapStationCards(index, { ...southernLuzon, zoom: 14.5 }, provinceDrillDown), 'Station cards start at street zoom');
     for (const level of ['country', 'island', 'region', 'province', 'city']) {
       const zoom = hierarchy.zoomForLevel(index, { width, height }, level);
       assert.equal(hierarchy.mapLevel(index, { bounds: imus.bbox, width, height, zoom }), level, `Level button must reach ${level} at ${width}px`);
       assert.equal(hierarchy.mapLevel(index, { bounds: imus.bbox, width, height, zoom: Math.round(zoom) }), level, 'Native whole-number zoom must stay within the requested band');
     }
-    for (const [offset, expected] of [[0, 'country'], [1, 'island'], [2.5, 'region'], [4, 'province'], [5.5, 'city']]) {
+    for (const [offset, expected] of [[0, 'country'], [1, 'island'], [2.5, 'region'], [4, 'province']]) {
       assert.equal(hierarchy.mapLevel(index, { bounds: index.bbox, width, height, zoom: base + offset }), expected);
     }
+    assert.equal(levelsAt(Math.max(10, base + 5.5)), 'city');
   }
   assert.equal(hierarchy.mapAreas(index, 'country').length, 1);
   const islands = hierarchy.mapAreas(index, 'island');
@@ -1204,6 +1224,22 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   assert.equal(islands.reduce((sum, area) => sum + area.members.length, 0), index.cities.length);
   assert.equal(hierarchy.areaIdentity(imus, 'province')[1], 'Cavite');
   assert.equal(hierarchy.areaIdentity(manila, 'province')[0], manila.id, 'Manila has no administrative province');
+  const palawan = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Palawan');
+  const palawanViewport = { width: 390, height: 560, zoom: 7 };
+  assert(geometry.fitZoom(palawan.bbox, palawanViewport.width, palawanViewport.height, geometry.AREA_FIT_PADDING) < 10);
+  const palawanCamera = hierarchy.areaCamera(palawan, palawanViewport, 'province');
+  assert.equal(palawanCamera.zoom, geometry.DETAIL_ZOOM, 'Opening a large province zooms past the whole-province fit');
+  const [palawanX, palawanY] = geometry.world(palawanCamera.center);
+  const palawanScale = 256 * 2 ** palawanCamera.zoom;
+  assert(palawan.members.some(city => {
+    const [x, y] = geometry.world(city.labelPoint);
+    return Math.abs(x - palawanX) * palawanScale < palawanViewport.width / 2 &&
+      Math.abs(y - palawanY) * palawanScale < palawanViewport.height / 2;
+  }), 'The closer camera still frames a city or municipality in the selected province');
+  const caviteProvince = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Cavite');
+  const browseZoom = (width, height) => hierarchy.areaCamera(caviteProvince, { width, height, zoom: 7 }, 'province').zoom;
+  assert(browseZoom(320, 640) < browseZoom(1200, 560), 'A narrow map uses a wider view');
+  assert(browseZoom(1200, 260) < browseZoom(1200, 560), 'A short map uses a wider view');
   assert.equal(hierarchy.mapAreas(index, 'region').length, 18);
   const country = hierarchy.mapAreas(index, 'country')[0];
   const ranges = hierarchy.areaPrices(country, { prices: new Map([
@@ -1249,6 +1285,19 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     assert.equal(narrowCard.id, card.id, level);
     assert.equal(narrowCard.height, card.height, level);
     assert.equal(narrowCard.width, Math.min(card.width, 184), level);
+    if (level === 'region') {
+      const [first, second, third] = labelsAtWidth(1200);
+      const labels = [first, { ...second, labelPoint: first.labelPoint }, third];
+      const positions = placeFuelMapLabels({ labels, viewport: overview.viewport, level, selected: null,
+        projectPoint: point => point === third.labelPoint ? [950, 280] : [600, 280],
+        sizes: new Map(labels.map(label => [label.id, { width: 160, height: 60 }])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert.deepEqual([...positions.keys()], labels.map(label => label.id), 'All region cards are rendered');
+      assert.equal(positions.get(first.id).opacity, 1, 'The front region card stays fully opaque');
+      assert.equal(positions.get(second.id).opacity, 0.5, 'A background region card is shown at 50% opacity');
+      assert(positions.get(second.id).y > positions.get(first.id).y, 'A fully covered card gains an exposed tap target');
+      assert.equal(positions.get(third.id).opacity, 1, 'A separate region card stays fully opaque');
+    }
   }
   const denseCities = Array.from({ length: 30 }, (_, i) => ({ ...city, id: String(i), bbox: [4.99, 4.99, 5.01, 5.01] }));
   const dense = { ...snap, index: { ...snap.index, cities: denseCities }, cities: denseCities,
@@ -1265,7 +1314,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   nc.idle(overview.viewport, true); await national.advance(0);
   assert.equal(national.calls.prices[0].length, index.cities.length);
   assert.equal(national.calls.files.length, 0, 'Overview does not download unselected city polygons');
-  assert.equal(nc.snapshot.features.length, 0, 'The initial national overview has no selected boundary');
+  assert.deepEqual(Array.from(nc.snapshot.features, feature => feature.id), [country.id],
+    'The national outline is available to tap before selection');
 
   const baguio = index.cities.find(city => city.name === 'City of Baguio');
   const tuba = index.cities.find(city => city.name === 'Tuba' && city.groupName === 'Benguet');
@@ -1274,10 +1324,22 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
   for (const width of [390, 1200]) {
     const drill = harness();
     const locationChanges = [];
-    const ui = lifecycle(drill, { onLocationChange: (location, cityId) => locationChanges.push([location, cityId]) });
+    const areaSelections = [];
+    const ui = lifecycle(drill, {
+      onLocationChange: (location, cityId) => locationChanges.push([location, cityId]),
+      onAreaSelectionChange: name => areaSelections.push(name),
+    });
     await ui.settle();
     const renderer = () => ui.camera().props;
     const viewport = { ...overview.viewport, width };
+    const cameraViewport = (center, zoom) => {
+      const [x, y] = geometry.world(center);
+      const scale = 256 * 2 ** zoom;
+      const dx = viewport.width / (2 * scale), dy = viewport.height / (2 * scale);
+      const longitude = x => x * 360 - 180;
+      const latitude = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+      return { ...viewport, zoom, bounds: [longitude(x - dx), latitude(y + dy), longitude(x + dx), latitude(y - dy)] };
+    };
     const resetTo = async (level, button) => {
       pressMapButton(ui, button);
       await ui.settle();
@@ -1285,22 +1347,63 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       await ui.settle();
       assert.equal(renderer().snapshot.drillDown, undefined);
     };
+    const openFromPill = async (button, expectedFocus) => {
+      pressMapButton(ui, button);
+      await ui.settle();
+      const focus = renderer().zoomFocus;
+      assert.deepEqual([focus.zoom, ...focus.center], [expectedFocus.zoom, ...expectedFocus.center],
+        `${button} uses the same zoom and center as its parent card`);
+      renderer().onIdle({ ...viewport, zoom: focus.zoom }, focus);
+      await ui.settle();
+      assert(ui.nodes().find(node => node.props.accessibilityLabel === button).props['aria-pressed']);
+      assert.equal(renderer().snapshot.drillDown.parentId, undefined, 'Level pills clear the area filter');
+    };
+    const tapMapArea = async areaId => {
+      const { snapshot, zoomFocus, focusBounds } = renderer();
+      const locationCount = locationChanges.length;
+      const areaCount = areaSelections.length;
+      renderer().onAreaPress(areaId);
+      await ui.settle();
+      assert.equal(renderer().selected, areaId, 'A map tap highlights the area immediately');
+      await new Promise(resolve => setTimeout(resolve, 280));
+      await ui.settle();
+      assert.equal(renderer().zoomFocus, zoomFocus, 'A map tap schedules no camera move');
+      assert.equal(renderer().focusBounds, focusBounds);
+      assert.equal(renderer().snapshot.viewport, snapshot.viewport);
+      assert.equal(renderer().snapshot.drillDown, snapshot.drillDown, 'A map tap stays at the current level and scope');
+      assert.equal(locationChanges.length, locationCount, 'A map tap keeps the fuel price location');
+      assert.equal(areaSelections.length, areaCount, 'A map tap keeps the Fuel area heading');
+    };
     const tapArea = async (level, areaId, nextButton) => {
       const area = hierarchy.mapAreas(index, level).find(area => area.id === areaId);
-      const startingZoom = renderer().snapshot.viewport.zoom;
       assert(mapLabels(renderer().snapshot, null).some(label => label.id === areaId));
-      renderer().onSelect(areaId, true);
+      const startingZoom = renderer().snapshot.viewport.zoom;
+      renderer().onSelect(areaId);
       await ui.settle();
       assert.equal(renderer().selected, areaId, 'The tapped area is highlighted before the zoom command');
+      assert.equal(areaSelections.at(-1), area.name, 'The first tap updates the Fuel area');
       assert.equal(renderer().zoomFocus, null);
+      if (level !== 'city') assert(renderer().snapshot.features.some(feature => feature.id === areaId),
+        'The selected area has a boundary to highlight before the camera moves');
       assert.equal(hierarchy.mapLevel(index, renderer().snapshot.viewport, renderer().snapshot.drillDown), level);
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 280));
       await ui.settle();
       const focus = renderer().zoomFocus;
       const { zoom, center, animate } = focus;
-      if (level === 'country') assert(zoom > startingZoom, 'Tapping Philippines zooms in from Nationwide');
-      else assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
-      assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+      if (areaId === 'island:Luzon') {
+        assert.equal(zoom, 6.2, 'Luzon opens at the reference zoom');
+        assert.deepEqual([...center], [121.68, 14.35]);
+      } else {
+        if (level === 'country') assert(zoom > startingZoom && zoom <= startingZoom + 0.4, 'Nationwide zooms in only slightly');
+        if (level === 'province') {
+          assert(zoom <= 11, `${area.name} opens Cities within the browse zoom cap`);
+          const view = cameraViewport(center, zoom);
+          assert(area.members.some(city => geometry.inBox(city.labelPoint, view.bounds)), 'The browse view frames a member city');
+        } else {
+          if (level !== 'country') assert.equal(zoom, geometry.fitZoom(area.bbox, viewport.width, viewport.height, geometry.AREA_FIT_PADDING));
+          assert.deepEqual([...center], [...geometry.boundsCenter(area.bbox)]);
+        }
+      }
       assert.equal(animate, true);
       renderer().onMove({ ...viewport, zoom });
       renderer().onIdle({ ...viewport, zoom });
@@ -1310,44 +1413,150 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
       renderer().onIdle({ ...viewport, zoom }, focus);
       await ui.settle();
       assert.equal(renderer().areaZooming, false);
+      if (level === 'province') {
+        const view = cameraViewport(center, zoom);
+        const { snapshot, selected } = renderer();
+        assert(!hierarchy.showMapStations(index, view, snapshot.drillDown),
+          `${area.name} keeps station groups hidden at the browse zoom`);
+        const labels = mapLabels({ ...snapshot, viewport: view }, selected);
+        const positions = placeFuelMapLabels({ labels, viewport: view, level: 'city', compact: width < 900, selected,
+          projectPoint: point => geometry.project(point, view), sizes: new Map(labels.map(label => [label.id, label])),
+          locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+        assert([...positions.values()].some(position => !position.pin), `${area.name} shows a city card to tap`);
+      }
+      if (['country', 'island', 'region'].includes(level)) assert.notEqual(renderer().selected, areaId);
       assert(ui.nodes().find(node => node.props.accessibilityLabel === nextButton).props['aria-pressed']);
     };
-    renderer().onIdle({ ...viewport, zoom: hierarchy.zoomForLevel(index, viewport, 'country') });
+    const countryZoom = hierarchy.zoomForLevel(index, viewport, 'country');
+    const manualZoom = async zoom => {
+      renderer().onCameraGesture();
+      renderer().onMove({ ...viewport, zoom });
+      await ui.settle();
+      renderer().onIdle({ ...viewport, zoom });
+      await ui.settle();
+    };
+    const cardIds = () => Array.from(mapLabels(renderer().snapshot, renderer().selected), label => label.id);
+    const openCities = async () => {
+      pressMapButton(ui, 'Show cities');
+      await ui.settle();
+      const focus = renderer().zoomFocus;
+      const view = cameraViewport(focus.center, focus.zoom);
+      renderer().onIdle(view, focus);
+      await ui.settle();
+      const { snapshot, selected } = renderer();
+      assert.equal(hierarchy.mapLevel(index, view, snapshot.drillDown), 'city');
+      assert.equal(snapshot.drillDown.parentId, undefined);
+      assert.equal(hierarchy.showMapStations(index, view, snapshot.drillDown), false, 'The Cities pill gives city cards priority');
+      const labels = mapLabels(snapshot, selected);
+      const positions = placeFuelMapLabels({ labels, viewport: view, level: 'city', compact: width < 900, selected,
+        projectPoint: point => geometry.project(point, view), sizes: new Map(labels.map(label => [label.id, label])),
+        locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert(labels.some(label => label.name && positions.has(label.id) && !positions.get(label.id).pin),
+        'The Cities pill displays a city or municipality name in the settled viewport');
+      assert(hierarchy.showMapStations(index, { ...view, zoom: view.zoom + 1 }, snapshot.drillDown), 'Zooming in reveals stations');
+      return focus;
+    };
+    const oceanCenter = [118.7, 16.5];
+    const emptyCityView = cameraViewport(oceanCenter, Math.round(hierarchy.zoomForLevel(index, viewport, 'city')));
+    assert.equal(hierarchy.visibleAreas(index, emptyCityView).length, 0, 'This view would zoom into water');
+    renderer().onIdle(cameraViewport(oceanCenter, countryZoom));
     await ui.settle();
-    renderer().onSelect(country.id, true);
+    const oceanFocus = await openCities();
+    assert.notDeepEqual([...oceanFocus.center], oceanCenter, 'Cities moves from water to a nearby city or municipality');
+    const landView = cameraViewport(imus.labelPoint, emptyCityView.zoom + 1);
+    renderer().onIdle(landView);
+    await ui.settle();
+    const landFocus = await openCities();
+    assert.deepEqual([...landFocus.center], [...geometry.boundsCenter(landView.bounds)], 'Cities keeps the current center over land');
+    assert(cardIds().includes(imus.id));
+    const settledCityView = renderer().snapshot.viewport;
+    await resetTo('country', 'Show nationwide');
+    await manualZoom(settledCityView.zoom);
+    renderer().onIdle(settledCityView);
+    await ui.settle();
+    assert(hierarchy.showMapStations(index, settledCityView, renderer().snapshot.drillDown));
+    pressMapButton(ui, 'Show cities');
+    await ui.settle();
+    assert.equal(renderer().zoomFocus, null, 'An already-framed Cities view needs no camera movement');
+    assert(!hierarchy.showMapStations(index, settledCityView, renderer().snapshot.drillDown), 'Cities restores city cards at the same zoom');
+    renderer().onIdle({ ...viewport, zoom: countryZoom });
+    await ui.settle();
+    await resetTo('country', 'Show nationwide');
+    const countryDrillCamera = hierarchy.areaCamera(country, { ...viewport, zoom: countryZoom }, 'country');
+    await openFromPill('Show island groups', countryDrillCamera);
+    await resetTo('country', 'Show nationwide');
+    renderer().onSelect(country.id);
     await ui.settle();
     renderer().onCameraGesture();
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await new Promise(resolve => setTimeout(resolve, 280));
     await ui.settle();
     assert.equal(renderer().zoomFocus, null, 'A manual gesture cancels the pending zoom');
+    assert.equal(renderer().selected, country.id, 'An interrupted zoom keeps the country selected');
+    await tapArea('country', country.id, 'Show island groups');
+    const islandFocus = renderer().zoomFocus;
+    await manualZoom(countryZoom);
+    assert.deepEqual(cardIds(), [country.id], 'Zooming out from a single-tap drill-down restores the Philippines card');
+    assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show nationwide').props['aria-pressed']);
+    await manualZoom(hierarchy.zoomForLevel(index, viewport, 'city'));
+    await openFromPill('Show island groups', islandFocus);
+    await resetTo('country', 'Show nationwide');
     for (const sample of [cebu, davao, imus]) {
       await tapArea('country', country.id, 'Show island groups');
       assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.name)), new Set(['Luzon', 'Visayas', 'Mindanao']));
       const [islandId] = hierarchy.areaIdentity(sample, 'island');
       await tapArea('island', islandId, 'Show regions');
       const regions = hierarchy.mapAreas(index, 'region').filter(area => hierarchy.areaIdentity(area.members[0], 'island')[0] === islandId);
-      assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), new Set(regions.map(area => area.id)));
+      const labels = mapLabels(renderer().snapshot, null);
+      assert.deepEqual(new Set(labels.map(label => label.id)), new Set(regions.map(area => area.id)));
+      const { center, zoom } = renderer().zoomFocus;
+      const [centerX, centerY] = geometry.world(center);
+      const scale = 256 * 2 ** zoom;
+      const positions = placeFuelMapLabels({ labels, viewport: { ...viewport, zoom }, level: 'region', selected: null,
+        projectPoint: point => {
+          const [x, y] = geometry.world(point);
+          return [(x - centerX) * scale + viewport.width / 2, (y - centerY) * scale + viewport.height / 2];
+        }, sizes: new Map(), locationControlWidth: 0, hasZoomControl: false, collisionHidden: new Set() });
+      assert.deepEqual(new Set(positions.keys()), new Set(regions.map(area => area.id)), `${islandId} shows all region cards after fitting`);
+      await openCities();
+      await openFromPill('Show regions', { center, zoom });
+      const allRegionIds = new Set(hierarchy.mapAreas(index, 'region').map(area => area.id));
+      assert.deepEqual(new Set(cardIds()), allRegionIds, 'Regions after Cities includes cards outside the last island group');
+      assert.deepEqual(new Set(Array.from(renderer().snapshot.features, feature => feature.id)), allRegionIds);
       await resetTo('country', 'Show nationwide');
     }
     await tapArea('country', country.id, 'Show island groups');
     await tapArea('island', 'island:Luzon', 'Show regions');
-    await tapArea('region', hierarchy.areaIdentity(imus, 'region')[0], 'Show provinces');
-    assert(!mapLabels(renderer().snapshot, null).some(label => label.id === manila.id));
+    const [regionId] = hierarchy.areaIdentity(imus, 'region');
+    await tapArea('region', regionId, 'Show provinces');
+    assert(!cardIds().includes(manila.id), 'The region card scopes Provinces to that region');
+    const provinceFocus = renderer().zoomFocus;
+    await openFromPill('Show provinces', provinceFocus);
+    assert.deepEqual(new Set(cardIds()), new Set(hierarchy.mapAreas(index, 'province').map(area => area.id)),
+      'The Provinces pill includes areas outside the last region even when pressed at the active level');
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
+    await tapMapArea(provinceId);
     await tapArea('province', provinceId, 'Show cities');
+    assert.equal(locationChanges.at(-1)[0].scope, 'province', 'The province tap updates the shared location');
     const cities = new Set(index.cities.filter(city => hierarchy.areaIdentity(city, 'province')[0] === provinceId).map(city => city.id));
     assert.deepEqual(new Set(mapLabels(renderer().snapshot, null).map(label => label.id)), cities);
-    const cityView = renderer().snapshot;
-    assert(!hierarchy.showMapStations(index, cityView.viewport, cityView.drillDown), 'City cards are visible at the province fit');
+    await tapMapArea(imus.id);
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
-    await resetTo('province', 'Show provinces');
-    await tapArea('province', baguio.id, 'Show cities');
-    assert.equal(locationChanges.at(-1)[1], baguio.id, 'Independent cities open directly from Provinces');
+    const laguna = hierarchy.mapAreas(index, 'province').find(area => area.name === 'Laguna');
+    await openFromPill('Show provinces', provinceFocus);
+    await tapArea('province', laguna.id, 'Show cities');
+    const caloocan = index.cities.find(city => city.name === 'City of Caloocan');
+    await openFromPill('Show provinces', provinceFocus);
+    await tapArea('province', caloocan.id, 'Show cities');
+    assert.equal(locationChanges.at(-1)[1], caloocan.id, 'Independent cities still update the shared location');
+    const caloocanBrowseZoom = renderer().snapshot.viewport.zoom;
+    await tapArea('city', caloocan.id, 'Show cities');
+    assert(renderer().snapshot.viewport.zoom > caloocanBrowseZoom, 'Caloocan zooms in when tapped from Cities');
+    assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     ui.dispose();
   }
-  console.log('PASS fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
+  console.log('PASS map tap highlights, fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');
   for (const [level, offset] of [['island', 1], ['region', 2.5], ['province', 4]]) {
     nc.idle({ ...overview.viewport, zoom: overview.viewport.zoom + offset }, true);
     const displayed = nc.snapshot.features;
@@ -1388,6 +1597,37 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
 })().catch(error => { console.error(error); process.exitCode = 1; });
 
 const stationHarness = harness();
+const { guardMapClicks } = stationHarness.load('map-drag.web');
+const dragDocument = new EventTarget();
+const dragHost = Object.assign(new EventTarget(), { ownerDocument: dragDocument });
+const clickGuard = guardMapClicks(dragHost);
+const pointer = (target, type, x, y, detail = 0) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
+  pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, detail,
+}));
+const pressCard = () => pointer(dragHost, 'pointerdown', 100, 100);
+const releaseCard = (x, y) => pointer(dragDocument, 'pointerup', x, y);
+const clickCard = () => pointer(dragHost, 'click', 100, 100, 1);
+pressCard();
+assert(pointer(dragDocument, 'pointermove', 100, 64), 'Movement is still available to pan the map');
+pointer(dragDocument, 'pointermove', 100, 100);
+releaseCard(100, 100);
+assert(dragHost.dispatchEvent(new Event('click', { cancelable: true })), 'Keyboard activation still works after dragging');
+assert(!clickCard(), 'Releasing back on the original card after dragging does not activate it');
+pressCard();
+releaseCard(102, 102);
+assert(clickCard(), 'A fresh click with slight movement activates the card');
+pressCard();
+releaseCard(100, 84);
+assert(!clickCard(), 'Release coordinates also detect a drag when the browser coalesces movement');
+pressCard();
+clickGuard.dragStarted();
+releaseCard(100, 100);
+assert(!clickCard(), 'A map-reported drag suppresses the release click');
+pressCard();
+pointer(dragDocument, 'pointercancel', 100, 100);
+assert(!clickCard(), 'Cancelling a pointer gesture prevents activation');
+clickGuard.dispose();
+
 const { cityForStation, cityStations, stationBoundary, stationClusterZoom, stationMarkers, stationOverlayCandidates } = stationHarness.load('stations');
 const { containsFeature, MAX_ZOOM, world } = stationHarness.load('geometry');
 const stationFeatures = [...new Set([imus.fileId, bacoor.fileId])].flatMap(file =>
@@ -1533,9 +1773,6 @@ class Element {
     this.children = [];
     this.style = {};
     this.attributes = {};
-    const classes = new Set();
-    this.classList = { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
-      contains: name => classes.has(name) };
   }
   getBoundingClientRect() {
     assert.equal(this.hidden, false, 'Measure cards even when a previous draw hid them');
@@ -1560,9 +1797,13 @@ const webCards = webHarness.load('station-cards.web');
 const { createStationPin, renderStationPin } = webHarness.load('station-marker.web');
 const webFan = createStationPin(fiveStations, true);
 assert.equal(webFan.tag, 'button');
+assert.match(webFan.style.cssText, /position:absolute/, 'Station pins remain positioned without the stylesheet');
 assert.equal(webFan.children.length, 4, 'A group has three branded layers and one count badge');
 assert.equal(webFan.children.at(-1).textContent, '5', 'The badge shows every station in the group');
 assert.match(webFan.children.at(-2).children[1].children[0].children[0].src, /petron\.png$/, 'The first brand is in front');
+const pinLogoFrame = webFan.children.at(-2).children[1].children[0];
+assert.match(pinLogoFrame.style.cssText, /overflow:hidden/);
+assert.equal(pinLogoFrame.children[0].width, 16, 'A station pin logo has an explicit size');
 const webMixedFan = createStationPin(mixedFan, true);
 assert.equal(webMixedFan.children.length, 4, 'The selected fan renders three pin layers and its badge');
 assert.equal(webMixedFan.children[0].children.length, 1, 'The generic layer renders without a logo');
@@ -1591,8 +1832,10 @@ assert.equal(opened, namedStation, 'An unpriced station card still opens station
 assert.equal(unpricedElement.children[0].children[0].textContent, namedStation.name);
 assert.equal(unpricedElement.children[1].textContent, 'Prices unavailable');
 assert.equal(pricedElement.tag, 'button');
+assert.match(pricedElement.style.cssText, /width:max-content;position:absolute/, 'Station cards remain positioned without the stylesheet');
 const [logoFrame, branchName] = pricedElement.children[0].children;
 assert.match(logoFrame.children[0].src, /flyingv\.png$/, 'Unselected station cards resolve logos from branch names');
+assert.equal(logoFrame.children[0].width, 14, 'A station price card logo has an explicit size');
 assert.equal(branchName.textContent, pricedStation.name);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false');
 assert.deepEqual(pricedElement.children.slice(1).map(row => row.children.map(child => child.textContent)),
@@ -1663,7 +1906,7 @@ assert.deepEqual(fanBrands({ ...namedStation, id: 'group:traffic_a/13704802', na
 draw(frame, [namedStation, pricedStation], { ...webPricing, selection: { ...pricedStation, id: 'group:flying-v' } });
 assert.equal(rootElement.children[1], pricedElement, 'Selection updates the mounted card');
 assert.equal(pricedElement.attributes['aria-pressed'], 'true', 'Selection persists when zoom changes a single pin ID');
-assert.equal(unpricedElement.classList.contains('stationCardSelected'), false);
+assert.equal(unpricedElement.style.borderColor, '#65778e');
 draw(frame, [namedStation, pricedStation], webPricing);
 assert.equal(pricedElement.attributes['aria-pressed'], 'false', 'Closing details clears card selection');
 draw({ ...frame, viewport: { ...frame.viewport, width: 580 } }, [namedStation, pricedStation], webPricing);

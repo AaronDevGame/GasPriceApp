@@ -12,8 +12,9 @@ import { createStationCards, type StationCardFrame } from './station-cards.web';
 import { stationPairFrontId, stationPinTitle } from './station-prices';
 import { AREA_FIT_PADDING, cameraBounds, fitZoom, MAP_CAMERA_DURATION_MS, MAX_ZOOM, polygons } from './geometry';
 import { LOCATION_PULSE_DURATION_MS } from './location-pulse-timing';
-import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStations, type MapLevel } from './hierarchy';
+import { areaIdentity, defaultMapCamera, fuelCardEdgeIndicatorsEnabled, mapLevel, showMapStationCards, showMapStations, type MapLevel } from './hierarchy';
 import { loadGoogleMaps } from './google-loader.web';
+import { guardMapClicks } from './map-drag.web';
 import { edgeMarker, type LabelRectangle, type MapLabel, mapLabelCard, mapLabelAppearance, mapLabelCoverage, mapLabelFuelColors, mapLabelLayer, mapLabelPriceGap, mapLabelShimmer, mapLabels, placeFuelMapLabels } from './labels';
 import { cityCardInset, cityPinDotSize, cityPinSize } from './mobile-city-labels';
 import classes from './map-renderer.module.css';
@@ -292,6 +293,7 @@ function createLabels(map: google.maps.Map, onSelect: (label: MapLabel) => void,
             const position = positions?.get(label.id);
             const edge = position?.tailAngle !== undefined;
             positioner.className = edge ? classes.edgePositioner : position?.pin ? classes.cityPin : position ? classes.contentCard : '';
+            positioner.classList.toggle(classes.regionCard, this.level === 'region');
             positioner.style.visibility = position ? 'visible' : 'hidden';
             if (position) {
               if (cities && !position.atEdge && !position.pin) cityCards.push(position);
@@ -383,6 +385,7 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     if (!key || !host.current) return;
     const element = host.current;
+    const clicks = guardMapClicks(element);
     const interruptCamera = () => {
       const wasMoving = cameraFrame.current !== null;
       cancelCameraAnimation();
@@ -418,10 +421,11 @@ export default function MapRenderer(props: MapRendererProps) {
       map.current = instance; focusedBounds.current = null; focusedLocation.current = null; focusedZoom.current = null;
       const markers = new Map<string, { button: HTMLButtonElement; station: StationMarker; highlighted: boolean; frontId?: string }>();
       const drawStationCards = createStationCards();
-      const labels = createLabels(instance, label => latest.current.onSelect(label.id, true), (frame, pinRoot) => {
-        const { stationPricing } = latest.current;
+      const labels = createLabels(instance, label => latest.current.onSelect(label.id), (frame, pinRoot) => {
+        const { stationPricing, snapshot } = latest.current;
         const stations = updateStations(frame.viewport, pinRoot);
-        return drawStationCards(frame, stations, stationPricing);
+        const stationCards = snapshot.viewport && showMapStationCards(index, snapshot.viewport, snapshot.drillDown);
+        return drawStationCards(frame, stations, stationCards ? stationPricing : undefined);
       }, (frame, cards) => {
         for (const { button, station, highlighted } of markers.values()) {
           const point = frame.projectPoint(stationPinPoint(station));
@@ -497,7 +501,10 @@ export default function MapRenderer(props: MapRendererProps) {
           latest.current.onIdle(viewport, focusedZoom.current);
         }
       }));
-      listeners.push(instance.addListener('dragstart', interruptCamera));
+      listeners.push(instance.addListener('dragstart', () => {
+        clicks.dragStarted();
+        interruptCamera();
+      }));
       const updateSize = () => {
         const width = host.current?.clientWidth, height = host.current?.clientHeight;
         if (!width || !height) return;
@@ -514,6 +521,7 @@ export default function MapRenderer(props: MapRendererProps) {
       resize = new ResizeObserver(updateSize); resize.observe(host.current); updateSize();
     }).catch(() => { if (active) setError(true); });
     return () => {
+      clicks.dispose();
       element.removeEventListener('wheel', interruptCamera);
       element.removeEventListener('pointerdown', interruptCamera, true);
       cancelCameraAnimation();
@@ -589,7 +597,7 @@ export default function MapRenderer(props: MapRendererProps) {
         map: map.current, clickable: true,
         paths: polygons(feature.geometry).flatMap(rings => rings.map(ring => ring.map(([lng, lat]) => ({ lat, lng })))),
       });
-      shape.addListener('click', () => latest.current.onSelect(areaId, true));
+      shape.addListener('click', () => latest.current.onAreaPress(areaId));
       return { shape, areaId, hasOutline: feature.id === areaId };
     });
     return () => {
@@ -603,14 +611,15 @@ export default function MapRenderer(props: MapRendererProps) {
   useEffect(() => {
     for (const { shape, areaId, hasOutline } of shapes.current) {
       const selected = areaId === props.selected;
-      const area = selected ? fuelMapAreas.selected : fuelMapAreas.neutral;
+      const showBoundary = !props.hideAreaBoundaries && (areaId !== 'country:PH' || selected);
+      const area = selected ? (props.areaZooming ? fuelMapAreas.drilling : fuelMapAreas.selected) : fuelMapAreas.neutral;
       shape.setOptions({
-        strokeColor: area.stroke, strokeWeight: !props.hideAreaBoundaries && hasOutline ? (selected ? 2.5 : 1) : 0,
-        fillColor: area.fill, fillOpacity: props.hideAreaBoundaries ? 0 : area.opacity,
+        strokeColor: area.stroke, strokeWeight: showBoundary && hasOutline ? (selected ? 2.5 : 1) : 0,
+        fillColor: area.fill, fillOpacity: showBoundary ? area.opacity : 0,
         zIndex: selected ? 1 : 0,
       });
     }
-  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries]);
+  }, [ready, props.snapshot.features, areaIds, props.selected, props.hideAreaBoundaries, props.areaZooming]);
   useEffect(() => {
     if (ready) refreshStations.current?.();
   }, [ready, props.active, props.areaZooming, props.snapshot.drillDown, props.stationPricing, props.stationExpansion]);

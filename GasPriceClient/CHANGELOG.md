@@ -9,10 +9,12 @@
 - Add verified fuel company logos to map pins, station cards, and station details, including Gasso and confirmed Fuel Express branches.
 
 ### Changed
-- Highlight a tapped map area before zooming and reveal the next geographic level when the camera settles.
-- Tap a fuel map price card to fit the selected area and browse the next level, from Nationwide through Cities.
+- Open Island groups, Regions, and Provinces from the navigation pills with the same map framing as the cards and with all areas available to browse.
+- Keep overlapping region cards visible, with the cards behind shown at 50% opacity.
+- Tap a price card to open the next fuel map level. Highlight the area before zooming and show its name in the Fuel area. Keep the first zoom small from Nationwide to Island groups.
+- Tap an area directly on the map to highlight it at the current zoom.
 - Use a single-row Fuel Prices header on mobile web. Show the city and province in the location picker and move estimated price ranges below the map when available.
-- Fit the city when tapping its boundary or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
+- Fit the city when tapping its price card or **My city**. Show its map price card only when zoomed out to compare cities within the Cities level.
 - Tap a station pin to zoom in and open details. Tap a pin for two or three stations to zoom in and show individual pins. Tap a map card to open details at the current zoom.
 - Keep street-level station pins separate when their visible shapes fit.
 - Add peso signs to station detail prices and match fuel labels to their nozzle colors.
@@ -25,6 +27,13 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Frame province and independent city cards for the map size so users can pick a city before seeing station groups.
+- Keep web map cards from opening when you start a drag on a card and release the pointer.
+- Show city and municipality price cards when the map switches to Cities. Show station price cards at street zoom.
+- Keep province cards visible until the map reaches city scale, and zoom in far enough when opening Cities from a province.
+- Show city and municipality names when opening the Fuel Map from the **Cities** pill, including from the nationwide view.
+- Restore the Philippines price card when zooming back out after opening Island groups from the map.
+- Keep web station pins, logos, and price cards at their intended size if the map stylesheet fails to load.
 - Restore **My location** at street level when reopening the website with location access.
 - Draw a full fan for three-station map groups, using generic pins for slots without a distinct company logo.
 - Show a red Gasoline 95 nozzle and white amounts in station details, and remove the repeated station name from the price source line.
@@ -32,7 +41,7 @@
 - Keep neighboring station cards from changing sides or covering pins as they pan across the map edge.
 - Keep partially visible station pins and fuel cards on the map until their last pixels leave the viewport.
 - Keep station pins and fuel cards anchored as they reach the map edge while panning.
-- Show a bottom shadow beneath the header and give the Fuel area card a more visible shadow above the map on mobile and web, including before the card pins.
+- Extend the Fuel area background and its pinned bottom shadow across the viewport while keeping the card aligned with the map.
 
 ### Removed
 - Remove the tagline and separate Fuel area card from the mobile web Fuel Prices screen.

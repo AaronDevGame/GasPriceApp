@@ -1,7 +1,9 @@
 export const fuelMapBackground = '#1A2029';
+const areaAccent = '#FF8A3D';
 
 export const fuelMapAreas = {
-  selected: { stroke: '#FF8A3D', fill: '#FF8A3D', opacity: 0.12 },
+  selected: { stroke: areaAccent, fill: areaAccent, opacity: 0.12 },
+  drilling: { stroke: areaAccent, fill: areaAccent, opacity: 0.28 },
   neutral: { stroke: '#65778E', fill: '#526176', opacity: 0.06 },
 };
 

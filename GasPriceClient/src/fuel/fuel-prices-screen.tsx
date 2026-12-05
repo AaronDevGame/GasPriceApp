@@ -24,7 +24,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, NativeHeaderShadow, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -111,6 +111,7 @@ export default function FuelPricesScreen() {
   const stickyHeight = useRef(0);
   const mapLayout = useRef<{ y: number; height: number }>(null);
   const [topHeight, setTopHeight] = useState(0);
+  const [selectedMapArea, setSelectedMapArea] = useState<string | null>(null);
   const [areaAnchored, setAreaAnchored] = useState(false);
   const panelSeparation = useSharedValue(0);
   const previousPanelSeparation = useRef(0);
@@ -403,26 +404,28 @@ export default function FuelPricesScreen() {
             </Animated.View>
           </View>}
         </View>
-        {!mobileWeb && <View style={[styles.dashboardWidth, styles.stickyBar, gutters,
+        {!mobileWeb && <View style={[styles.stickyBar, areaAnchored && styles.anchoredAreaShadow,
           { backgroundColor: web ? WebHeaderBackground : areaAnchored ? theme.background : undefined }]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
-            priceGroupColors, styles.areaShadow, areaPanelStyle]}>
-            <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
-              <View style={styles.areaHeading}>
-                <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                  {areaTitle}
-                </ThemedText>
+          <View style={[styles.dashboardWidth, gutters]}>
+            <Animated.View style={[styles.priceGroup, hasNews && !areaAnchored && styles.joinedAreaPanel,
+              priceGroupColors, styles.areaShadow, areaPanelStyle]}>
+              <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
+                <View style={styles.areaHeading}>
+                  <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
+                  <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
+                    {selectedMapArea ?? areaTitle}
+                  </ThemedText>
+                </View>
+                {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+                  onPress={scrollToMap}
+                  style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+                  <AppIcon name="map" color={dispenserColors.plate} />
+                  {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+                </Pressable>}
               </View>
-              {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                onPress={scrollToMap}
-                style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-                <AppIcon name="map" color={dispenserColors.plate} />
-                {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-              </Pressable>}
-            </View>
-          </Animated.View>
+            </Animated.View>
+          </View>
         </View>}
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
@@ -432,7 +435,11 @@ export default function FuelPricesScreen() {
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
-          <FuelMap ref={map} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
+          {mobileWeb && selectedMapArea && <View style={styles.areaHeading}>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
+            <ThemedText accessibilityRole="header" aria-level={2} style={styles.areaTitle}>{selectedMapArea}</ThemedText>
+          </View>}
+          <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
             onMapLayout={event => {
               mapLayout.current = event.nativeEvent.layout;
@@ -563,7 +570,8 @@ const styles = StyleSheet.create({
   mobileHeader: { alignSelf: 'center', width: '100%', maxWidth: 1200, paddingHorizontal: scrollPadding, paddingTop: scrollPadding, paddingBottom: 10 },
   dashboardWidth: { alignSelf: 'center', width: '100%', maxWidth: 1200 },
   dashboardTopSpacing: { paddingTop: 10 },
-  stickyBar: { paddingBottom: 10 },
+  stickyBar: { width: '100%', paddingBottom: 10 },
+  anchoredAreaShadow: { boxShadow: Platform.OS === 'web' ? WebHeaderShadow : NativeHeaderShadow },
   areaShadow: {
     boxShadow: Platform.OS === 'web'
       ? '0px 4px 6px -2px rgba(16, 24, 40, 0.32), 0px 9px 14px -5px rgba(16, 24, 40, 0.38)'
