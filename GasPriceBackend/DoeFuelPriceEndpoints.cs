@@ -28,7 +28,7 @@ public static class DoeFuelPriceEndpoints
             if (!geoapify.IsConfigured)
                 return ApiResults.ServiceUnavailable("geocoding_not_configured", instanceId);
             ResolvedFuelLocation? location;
-            try { location = await geoapify.ResolveAsync(latitude, longitude, cancellationToken); }
+            try { (location, _) = await geoapify.ResolveAsync(latitude, longitude, cancellationToken); }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             { return ApiResults.GatewayTimeout("geocoding_timeout", instanceId); }
             catch (HttpRequestException)

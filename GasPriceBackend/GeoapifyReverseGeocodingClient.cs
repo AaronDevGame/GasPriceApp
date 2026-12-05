@@ -17,7 +17,7 @@ public sealed class GeoapifyReverseGeocodingClient
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
 
-    public async Task<ResolvedFuelLocation?> ResolveAsync(
+    public async Task<(ResolvedFuelLocation? Location, bool OutsidePhilippines)> ResolveAsync(
         double latitude,
         double longitude,
         CancellationToken cancellationToken)
@@ -40,7 +40,7 @@ public sealed class GeoapifyReverseGeocodingClient
             throw new JsonException("Geoapify response was not a feature collection.");
 
         if (features.GetArrayLength() == 0)
-            return null;
+            return (null, false);
 
         var feature = features[0];
         if (feature.ValueKind != JsonValueKind.Object ||
@@ -48,8 +48,9 @@ public sealed class GeoapifyReverseGeocodingClient
             properties.ValueKind != JsonValueKind.Object)
             throw new JsonException("Geoapify feature had no properties.");
 
-        if (!string.Equals(ReadString(properties, "country_code"), "ph", StringComparison.OrdinalIgnoreCase))
-            return null;
+        var countryCode = ReadString(properties, "country_code");
+        if (!string.Equals(countryCode, "ph", StringComparison.OrdinalIgnoreCase))
+            return (null, countryCode is { Length: 2 } && countryCode.All(char.IsAsciiLetter));
 
         var city = ReadString(properties, "city") ??
                    ReadString(properties, "town") ??
@@ -78,9 +79,9 @@ public sealed class GeoapifyReverseGeocodingClient
             province = county;
 
         if (city is null && province is null && region is null)
-            return null;
+            return (null, false);
 
-        return new ResolvedFuelLocation(city, province, region);
+        return (new ResolvedFuelLocation(city, province, region), false);
     }
 
     private static bool IsNcr(string? value)

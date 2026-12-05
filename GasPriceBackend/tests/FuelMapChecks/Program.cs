@@ -26,9 +26,18 @@ builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddSingleton<FuelMapGeography>();
 builder.Services.AddScoped<FuelMapPriceService>();
 builder.Services.AddHttpClient<DoeFuelPriceImporter>();
+builder.Configuration["GEOAPIFY_API_KEY"] = "fixture";
+builder.Services.AddSingleton<FuelPriceSourcePolicy>();
+builder.Services.AddSingleton<FuelPriceWebsiteCatalog>();
+builder.Services.AddHttpClient<FuelPriceWebsiteClient>();
+builder.Services.AddHttpClient<OpenAiResponsesClient>();
+builder.Services.AddHttpClient<GeoapifyReverseGeocodingClient>(
+    client => client.BaseAddress = new Uri("https://geocoding.example"))
+    .ConfigurePrimaryHttpMessageHandler(() => new CoverageGeocoder());
 await using var app = builder.Build();
 app.MapFuelMapEndpoints(new AuthService(), "map-fixture");
 app.MapDoePriceBrowseEndpoints(new AuthService(), "map-fixture");
+app.MapFuelPriceEndpoints(new AuthService(), "map-fixture");
 var geo = app.Services.GetRequiredService<FuelMapGeography>();
 Check(geo.Cities.Count == 1642 && geo.Index.Files.Length == 93, "National catalog coverage");
 Check(geo.Cities["1380600000"].ProvinceId is null && geo.Cities["0730600000"].CityClass == "HUC" &&
@@ -226,14 +235,30 @@ try
     Check((await http.GetAsync(ApiRoutes.FuelMapIndex + "?extra=1")).StatusCode == HttpStatusCode.BadRequest, "Index query validation");
 
     string Body(params string[] ids) => JsonSerializer.Serialize(new { boundaryVersion = FuelMapGeography.Version, cityIds = ids });
-    async Task<HttpResponseMessage> Post(string body, bool credentials = true, string contentType = "application/json", bool instance = true, string? bearer = null)
+    async Task<HttpResponseMessage> Post(string body, bool credentials = true, string contentType = "application/json",
+        bool instance = true, string? bearer = null, string route = ApiRoutes.FuelMapPrices)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post, ApiRoutes.FuelMapPrices)
+        using var req = new HttpRequestMessage(HttpMethod.Post, route)
             { Content = new StringContent(body, Encoding.UTF8, contentType) };
         if (credentials) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + (bearer ?? token));
         if (instance) req.Headers.TryAddWithoutValidation("X-App-Instance-Id", installation);
         return await http.SendAsync(req);
     }
+    foreach (var (latitude, error) in new[]
+    {
+        (1, "outside_fuel_coverage"),
+        (2, "No Philippine city, province, or region was found for these coordinates."),
+        (3, "No Philippine city, province, or region was found for these coordinates.")
+    })
+    {
+        using var response = await Post(JsonSerializer.Serialize(new { latitude, longitude = 104 }),
+            route: ApiRoutes.AiFuelPrices);
+        using var envelope = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Check(response.StatusCode == HttpStatusCode.BadRequest &&
+            envelope.RootElement.GetProperty("error").GetProperty("error").GetString() == error,
+            "Only a resolved foreign country returns outside_fuel_coverage");
+    }
+    Console.WriteLine("PASS local fuel endpoint distinguishes foreign, unknown, and unresolved Philippine coordinates");
     using var result = await Post(Body("1380600000", "1380200000", "1380600000", imusId));
     Check(result.StatusCode == HttpStatusCode.OK && result.Headers.CacheControl?.NoStore == true, "Authenticated batch read");
     using var prices = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
@@ -352,4 +377,22 @@ finally { await rateApp.StopAsync(); }
 static void Check(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
+}
+
+sealed class CoverageGeocoder : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var properties = request.RequestUri?.Query.Split('&')[0] switch
+        {
+            "?lat=1" => """{"country_code":"sg"}""",
+            "?lat=2" => """{"city":"Unknown"}""",
+            "?lat=3" => """{"country_code":"PH"}""",
+            _ => throw new InvalidOperationException("Unexpected coordinates.")
+        };
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent($$"""{"features":[{"properties":{{properties}} }]}""", Encoding.UTF8, "application/json")
+        });
+    }
 }

@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Let admins publish their own reports and inspect, approve, or reject pending guest reports.
 
 ### Fixed
+- Distinguish locations outside the Philippines from unresolved coordinates in the local fuel prices API.
 - Read segmented display prices when their fuel grades are clear, and match prices beneath their labels or on a shared line.
 
 ## [1.18.0] - 2026-12-02

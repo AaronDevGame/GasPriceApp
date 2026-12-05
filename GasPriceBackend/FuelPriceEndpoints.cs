@@ -74,9 +74,10 @@ public static class FuelPriceEndpoints
                     "The reverse-geocoding service has not been configured.");
 
             ResolvedFuelLocation? location;
+            bool outsidePhilippines;
             try
             {
-                location = await geoapify.ResolveAsync(
+                (location, outsidePhilippines) = await geoapify.ResolveAsync(
                     coordinates.Latitude,
                     coordinates.Longitude,
                     cancellationToken);
@@ -102,6 +103,12 @@ public static class FuelPriceEndpoints
                     instanceId,
                     "The reverse-geocoding service returned invalid JSON.");
             }
+
+            if (outsidePhilippines)
+                return ApiResults.BadRequest(
+                    "outside_fuel_coverage",
+                    instanceId,
+                    "GasUp covers fuel prices in the Philippines. Choose a Philippine city to browse prices.");
 
             if (location is null)
                 return ApiResults.BadRequest(
