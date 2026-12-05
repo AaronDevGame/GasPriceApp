@@ -1472,6 +1472,8 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     pressMapButton(ui, 'Show provinces');
     await ui.settle();
     const initialProvinceFocus = renderer().zoomFocus;
+    const manilaCenter = geometry.boundsCenter(manila.bbox);
+    assert.deepEqual([...initialProvinceFocus.center], [...manilaCenter], 'Provinces centers on Manila without location access');
     renderer().onIdle(cameraViewport(initialProvinceFocus.center, initialProvinceFocus.zoom), initialProvinceFocus);
     await ui.settle();
     assert(ui.nodes().find(node => node.props.accessibilityLabel === 'Show provinces').props['aria-pressed']);
@@ -1484,13 +1486,13 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     renderer().onIdle(cameraViewport(oceanCenter, countryZoom));
     await ui.settle();
     const oceanFocus = await openCities();
-    assert.notDeepEqual([...oceanFocus.center], oceanCenter, 'Cities moves from water to a nearby city or municipality');
+    assert.deepEqual([...oceanFocus.center], [...manilaCenter], 'Cities centers on Manila when the map was over water');
     const landView = cameraViewport(imus.labelPoint, emptyCityView.zoom + 1);
     renderer().onIdle(landView);
     await ui.settle();
     const landFocus = await openCities();
-    assert.deepEqual([...landFocus.center], [...geometry.boundsCenter(landView.bounds)], 'Cities keeps the current center over land');
-    assert(cardIds().includes(imus.id));
+    assert.deepEqual([...landFocus.center], [...manilaCenter], 'Cities centers on Manila after panning to a different city');
+    assert(cardIds().includes(manila.id));
     const settledCityView = renderer().snapshot.viewport;
     await resetTo('country', 'Show nationwide');
     await manualZoom(settledCityView.zoom);
@@ -1551,8 +1553,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     const [regionId] = hierarchy.areaIdentity(imus, 'region');
     await tapArea('region', regionId, 'Show provinces');
     assert(!cardIds().includes(manila.id), 'The region card scopes Provinces to that region');
-    const provinceFocus = renderer().zoomFocus;
-    await openFromPill('Show provinces', provinceFocus);
+    await openFromPill('Show provinces', initialProvinceFocus);
     assert.deepEqual(new Set(cardIds()), new Set(hierarchy.mapAreas(index, 'province').map(area => area.id)),
       'The Provinces pill includes areas outside the last region even when pressed at the active level');
     const [provinceId] = hierarchy.areaIdentity(imus, 'province');
@@ -1565,7 +1566,7 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await tapArea('city', imus.id, 'Show cities');
     assert(hierarchy.showMapStations(index, renderer().snapshot.viewport, renderer().snapshot.drillDown));
     assert.equal(locationChanges.at(-1)[1], imus.id);
-    await openFromPill('Show provinces', provinceFocus);
+    await openFromPill('Show provinces', initialProvinceFocus);
     assert(!cardIds().includes(lucena.id), 'Provinces has no separate Lucena card');
     await tapArea('province', quezon.id, 'Show cities');
     assert.equal(locationChanges.at(-1)[0].province, 'Quezon', 'The map title does not change the DOE location key');
@@ -1584,6 +1585,21 @@ function lifecycle(h, initial = {}, requestLocation = async () => null, localSto
     await tapArea('region', ncr, 'Show cities');
     assert(cardIds().includes(manila.id), 'NCR opens its cities directly');
     assert(!cardIds().includes(lucena.id));
+
+    const cavite = hierarchy.mapAreas(index, 'province').find(area => area.id === provinceId);
+    const imusLocation = { city: 'Imus', province: 'Cavite' };
+    ui.change({ locationPermission: 'granted', userLocation: imusLocation,
+      userCoordinates: { longitude: imus.labelPoint[0], latitude: imus.labelPoint[1] } });
+    await ui.settle();
+    await openFromPill('Show provinces', hierarchy.areaCamera(cavite, viewport, 'region'));
+    const localCityFocus = await openCities();
+    assert.deepEqual([...localCityFocus.center], [...geometry.boundsCenter(imus.bbox)], 'Cities centers on the device city');
+
+    ui.change({ locationPermission: 'blocked', location: imusLocation, manualLocation: imusLocation });
+    await ui.settle();
+    await openFromPill('Show provinces', initialProvinceFocus);
+    const deniedCityFocus = await openCities();
+    assert.deepEqual([...deniedCityFocus.center], [...manilaCenter], 'Blocked access uses Manila even with a previous fix and manual selection');
     ui.dispose();
   }
   console.log('PASS map tap highlights, fuel card drill-down, scoped children, direct tabs, and city selection at desktop and mobile widths');

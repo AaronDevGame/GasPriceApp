@@ -22,7 +22,7 @@ import { locationControl } from './mobile-city-labels';
 import { StationPriceDetails, type StationDirectionsState } from './station-price-cards';
 import { estimatedStationSource, stationPinOpensDetails, stationPriceLookup, type StationPricing, type StationPriceSource } from './station-prices';
 import { cityForStation, expandStationGroup, stationClusterZoom, type Station, type StationExpansion, type StationMarker } from './stations';
-import { areaCamera, areaIdentity, cityBrowseCamera, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, provinceBrowseBounds, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
+import { areaCamera, areaIdentity, defaultMapCamera, levelNames, mapAreas, mapLevel, mapLevelButtons, metroManilaBounds, nextMapLevel, provinceBrowseBounds, provinceBrowseId, viewportAreas, zoomForLevel, type MapDrillDown, type MapLevel } from './hierarchy';
 import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, inBox, MAX_ZOOM } from './geometry';
 import { mapAreaForLocation, locationForCity, locationForMapArea } from '@/fuel/selection';
 import type { LocationPermission } from '@/fuel/location-error';
@@ -533,10 +533,23 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     openStation(null);
     setMapSelection(null);
     onAreaSelectionChange?.(null);
-    if (nextLevel === 'city') {
-      const focus = cityBrowseCamera(index, viewport);
-      const drillDown: MapDrillDown = { parentLevel: 'province', parentZoom: viewport.zoom, level: nextLevel, zoom: focus.zoom };
-      if (Math.abs(focus.zoom - viewport.zoom) < 0.01 && focus.center[0] === viewportCenter?.[0] && focus.center[1] === viewportCenter[1]) {
+    if (nextLevel === 'province' || nextLevel === 'city') {
+      const devicePoint = locationPermission === 'granted' ? userPoint : null;
+      const deviceCity = devicePoint ? userArea?.members[0] : undefined;
+      const city = devicePoint ? deviceCity : index.cities.find(city => city.id === index.defaultCityId);
+      const province = nextLevel === 'province' && deviceCity
+        ? mapAreas(index, 'province').find(area => area.id === provinceBrowseId(deviceCity)) : undefined;
+      const parentLevel = nextLevel === 'province' ? 'region' : 'province';
+      const levelZoom = zoomForLevel(index, viewport, nextLevel);
+      const focus = province ? { ...areaCamera(province, viewport, parentLevel), animate: true } : {
+        center: city ? boundsCenter(city.bbox) : devicePoint ?? cameraCenter(index.bbox),
+        // Use a whole zoom level for Cities so providers agree on the starting scale.
+        zoom: nextLevel === 'city' ? Math.round(levelZoom) : levelZoom,
+        animate: true,
+      };
+      const drillDown: MapDrillDown = { parentLevel, parentZoom: viewport.zoom, level: nextLevel, zoom: focus.zoom };
+      if (viewportCenter && Math.abs(focus.zoom - viewport.zoom) < 0.01 &&
+        Math.abs(focus.center[0] - viewportCenter[0]) < 0.00001 && Math.abs(focus.center[1] - viewportCenter[1]) < 0.00001) {
         setZoomCommand(null);
         controller.current?.setDrillDown(drillDown);
       } else {
@@ -551,8 +564,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     };
     const parentLevel = mapLevelButtons[mapLevelButtons.findIndex(item => item.level === nextLevel) - 1]?.level;
     if (parentLevel) {
-      const parents = mapAreas(index, parentLevel).filter(area =>
-        nextLevel !== 'province' || area.members.some(city => city.provinceId));
+      const parents = mapAreas(index, parentLevel);
       const selectedParent = parents.find(area => area.id === selected);
       const saved = lastAreaViews.current[nextLevel];
       if (saved && parents.some(area => area.id === saved.drillDown.parentId) && (!selectedParent || selectedParent.id === saved.drillDown.parentId)) {
@@ -563,13 +575,6 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
       const parentId = city && areaIdentity(city, parentLevel)[0];
       const parent = selectedParent ?? parents.find(area => area.id === parentId) ??
         parents.find(area => viewportCenter && inBox(viewportCenter, area.bbox));
-      if (!parent && nextLevel === 'province') {
-        const center = city?.labelPoint ?? viewportCenter ?? cameraCenter(index.bbox);
-        const focus = { center, zoom: zoomForLevel(index, viewport, nextLevel), animate: true };
-        beginAreaZoom({ location: locationFocus, focus },
-          { parentLevel, parentZoom: viewport.zoom, level: nextLevel, zoom: focus.zoom });
-        return;
-      }
       const browseParent = parent ?? parents[0];
       if (browseParent) {
         const parentZoom = level === parentLevel ? viewport.zoom : zoomForLevel(index, viewport, parentLevel);

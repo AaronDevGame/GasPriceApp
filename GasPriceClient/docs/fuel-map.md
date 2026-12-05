@@ -12,14 +12,16 @@ The geographic level buttons above the map follow its actual zoom: Nationwide,
 Island groups, Regions, Provinces and Cities. They use the same responsive zoom
 bands as boundaries and labels, so manual zoom automatically updates the active
 button. Cities starts at zoom 10 or closer, where the basemap shows more local detail.
-Island groups, Regions, and Provinces use the same center and zoom as the
+Island groups and Regions use the same center and zoom as the
 cards, based on the selected parent or most recent card view at that level.
 Navigation pills clear area filters so you can browse the entire country at the
 chosen level. Tap an area on the map to highlight it at the current zoom.
 A price card opens the next level within its own area. Nationwide
 recenters the Philippines overview.
-Cities zooms around the current center when a city or municipality will be visible.
-If the view would be empty, the map centers on the nearest city or municipality.
+Provinces centers on your province and Cities centers on your city or municipality
+when location is available. In Metro Manila, Provinces centers on your local city
+or municipality at province scale. Both buttons center on the City of Manila when
+location is unavailable.
 City and municipality cards appear when the map switches to Cities. Station pins
 can share the view. Station price cards appear at street zoom, starting at 14.5.
 Provinces shows province cards only. Open NCR from Regions or choose Cities to see NCR’s city and municipality cards. Controls become available after the map reports its first viewport.

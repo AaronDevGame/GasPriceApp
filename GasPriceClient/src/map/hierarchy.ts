@@ -1,4 +1,4 @@
-import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM, world } from './geometry';
+import { AREA_FIT_PADDING, boundsCenter, cameraCenter, fitZoom, intersects, midpoint, MAX_ZOOM, OVERVIEW_PADDING, OVERVIEW_ZOOM_OFFSET, project, STATION_STREET_ZOOM } from './geometry';
 import type { Bounds, City, CityPrices, GeographicIndex, LocationFocus, MapSnapshot, Point, PriceRange, Viewport } from './types';
 
 export type MapLevel = 'country' | 'island' | 'region' | 'province' | 'city';
@@ -24,32 +24,6 @@ export function zoomForLevel(index: GeographicIndex, viewport: Pick<Viewport, 'w
   const offsets: Record<MapLevel, number> = { country: 0.15, island: 1.375, region: 2.75, province: 4.25, city: 5.75 };
   const zoom = Math.min(MAX_ZOOM, overviewZoom(index, viewport.width, viewport.height) + offsets[level]);
   return level === 'city' ? Math.max(minimumCityZoom, zoom) : zoom;
-}
-export function cityBrowseCamera(index: GeographicIndex, viewport: Viewport) {
-  const center = boundsCenter(viewport.bounds);
-  // Match map providers that support only whole zoom levels.
-  const zoom = Math.round(zoomForLevel(index, viewport, 'city'));
-  return { center: cityBrowseCenter(index.cities, center, zoom, viewport), zoom };
-}
-function cityBrowseCenter(cities: City[], center: Point, zoom: number, viewport: Pick<Viewport, 'width' | 'height'>) {
-  const [centerX, centerY] = world(center);
-  const scale = 256 * 2 ** zoom;
-  let nearest = center;
-  let distance = Infinity;
-  for (const city of cities) {
-    const point = fuelCardPointOverride(city) ?? city.labelPoint;
-    const [x, y] = world(point);
-    const dx = Math.abs(x - centerX) * scale;
-    const dy = Math.abs(y - centerY) * scale;
-    // Leave room for a readable card around its anchor.
-    if (dx < viewport.width / 3 && dy < viewport.height / 3) return center;
-    const candidateDistance = Math.hypot(dx, dy);
-    if (candidateDistance < distance) {
-      nearest = point;
-      distance = candidateDistance;
-    }
-  }
-  return nearest;
 }
 export function areaCamera(area: Pick<MapArea, 'id' | 'bbox'>, viewport: Pick<Viewport, 'width' | 'height' | 'zoom'>, parentLevel: MapLevel) {
   if (area.id === 'island:Luzon') return luzonRegionCamera;
@@ -143,7 +117,7 @@ export function mapAreas(index: GeographicIndex, level: MapLevel): MapArea[] {
   }
   return [...areas.values()];
 }
-const provinceBrowseId = (city: City) => `province:${city.provinceId ?? city.groupId}`;
+export const provinceBrowseId = (city: City) => `province:${city.provinceId ?? city.groupId}`;
 
 export function provinceBrowseBounds(index: GeographicIndex, province: MapArea): Bounds {
   return index.cities.filter(city => provinceBrowseId(city) === province.id).reduce<Bounds>((bounds, city) => [
