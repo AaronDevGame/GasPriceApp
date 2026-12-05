@@ -1,3 +1,4 @@
+import classes from './map-renderer.module.css';
 import { fuelMapAreas } from './map-style';
 
 const tileSize = 10;
@@ -5,7 +6,8 @@ const tileSize = 10;
 export function createAreaDots(map: google.maps.Map, paths: google.maps.LatLngLiteral[][], zooming: boolean) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;pointer-events:none;';
+  canvas.className = classes.areaDots;
+  canvas.style.setProperty('--area-dots-opacity', zooming ? '0.8' : '0.6');
   const tile = document.createElement('canvas');
   tile.width = tile.height = tileSize * 2;
   const tileContext = tile.getContext('2d');
@@ -41,7 +43,6 @@ export function createAreaDots(map: google.maps.Map, paths: google.maps.LatLngLi
     context.clearRect(0, 0, width, height);
     dots.setTransform(new DOMMatrix().translate(-origin.x % tileSize, -origin.y % tileSize).scale(0.5));
     context.fillStyle = dots;
-    context.globalAlpha = zooming ? 0.8 : 0.6;
     // The same opposite ring winding used by Maps keeps holes clear.
     context.fill(fill);
   };
