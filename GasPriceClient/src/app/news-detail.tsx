@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/auth/http';
+import { AppearanceToggle } from '@/components/appearance-toggle';
+import { RoadsideArt } from '@/components/roadside-art';
 import { AppFooter } from '@/components/app-footer';
 import { DashboardAction } from '@/components/dashboard-action';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
@@ -37,8 +39,15 @@ function FuelNewsArticle({ validId }: { validId: string | null }) {
     return () => { active = false; };
   }, [validId, retry]);
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}><SafeAreaView style={dashboard.page}>
-    <ScrollView contentContainerStyle={dashboard.scroll}><View style={[dashboard.content, styles.content]}>
-      <Link href="/(tabs)/news" style={link}>← All news</Link>
+    <ScrollView contentContainerStyle={dashboard.scroll}>
+    <View style={dashboard.hero}>
+      <RoadsideArt scene="news" />
+      <View style={[dashboard.content, styles.articleHeader]}>
+        <Link href="/(tabs)/news" style={link}>← All news</Link>
+        <AppearanceToggle />
+      </View>
+    </View>
+    <View style={[dashboard.content, styles.content]}>
       {loading && <ActivityIndicator color={web ? WebHeaderAccent : undefined} accessibilityLabel="Loading article" />}
       {error && <><ThemedText accessibilityRole="alert" style={text}>{error}</ThemedText>{validId && <DashboardAction lightBackground={web} title="Retry" onPress={() => { setError(null); setLoading(true); setRetry(n => n + 1); }} />}</>}
       {item && <>
@@ -61,6 +70,7 @@ function FuelNewsArticle({ validId }: { validId: string | null }) {
   </SafeAreaView></ThemedView>;
 }
 const styles = StyleSheet.create({
-  content: { maxWidth: 900, padding: 20, paddingTop: 24 },
+  content: { maxWidth: 900, padding: 20 },
+  articleHeader: { maxWidth: 900, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20 },
   link: { color: '#76B4FF', fontWeight: '600', paddingVertical: 8, alignSelf: 'flex-start' }, source: { gap: 4, alignItems: 'flex-start' },
 });

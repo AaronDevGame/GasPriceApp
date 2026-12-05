@@ -643,6 +643,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
                 !snapshot.viewport && styles.levelButtonDisabled]}>
               <ThemedText type="smallBold" numberOfLines={1}
                 style={[compactLevelButtons && styles.compactLevelButtonText, web && pill.webLabel,
+                  web && !!snapshot.viewport && level === item.level && pill.webLabelSelected,
                   !web && !!snapshot.viewport && level === item.level && styles.levelButtonTextSelected]}>
                 {compactLevelButtons && item.level === 'island' ? 'Islands' : narrow && item.level === 'country' ? 'Country' : item.label}
               </ThemedText>

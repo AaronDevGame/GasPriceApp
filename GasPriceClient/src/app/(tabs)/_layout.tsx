@@ -1,13 +1,14 @@
 import { Link, Tabs, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type PressableProps } from 'react-native';
 
+import { AppearanceToggle } from '@/components/appearance-toggle';
 import { AppFooter } from '@/components/app-footer';
 import { FuelAreaHeader } from '@/components/fuel-area-header';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
+import { WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow } from '@/constants/theme';
 import { DesktopFuelAreaHost, DesktopFuelAreaProvider } from '@/fuel/desktop-fuel-area-slot';
 import { FuelAreaProvider } from '@/fuel/fuel-area';
 import { HeaderPricesProvider } from '@/fuel/header-prices';
@@ -51,7 +52,7 @@ export default function TabLayout() {
       ]}>{destinations.map(item => {
         const route = state.routes.find(r => r.name === item.name);
         const selected = state.routes[state.index].name === item.name;
-        const color = selected ? WebHeaderText : WebHeaderMutedText;
+        const color = selected ? pill.webLabelSelected.color : WebHeaderMutedText;
         return <Link key={item.name} href={item.href} asChild>
           <WebNavLink compact={!desktop} selected={selected} accessibilityRole="link" aria-current={selected ? 'page' : undefined} onPress={event => {
             if (!route) return;
@@ -59,12 +60,14 @@ export default function TabLayout() {
             if (emitted.defaultPrevented) event.preventDefault();
           }}>
             {!desktop && <AppIcon name={item.icon} color={color} />}
-            <ThemedText type="smallBold" style={desktop ? pill.webLabel : [styles.mobileLabel, { color }]}>{item.title}</ThemedText>
+            <ThemedText type="smallBold" style={desktop ? [pill.webLabel, selected && pill.webLabelSelected] : [styles.mobileLabel, { color }]}>{item.title}</ThemedText>
           </WebNavLink>
         </Link>;
       })}</View>
-      {desktop && state.routes[state.index].name === 'index' &&
-        <View style={styles.fuelAreaSlot}><FuelAreaHeader desktop summary={<DesktopFuelAreaHost />} /></View>}
+      {desktop && <View style={styles.headerActions}>
+        {state.routes[state.index].name === 'index' && <FuelAreaHeader desktop summary={<DesktopFuelAreaHost />} />}
+        <AppearanceToggle />
+      </View>}
       {!desktop && <AppFooter compact lightBackground />}
     </View>
   </View> : undefined}>
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, paddingVertical: 12,
   },
   brand: { position: 'absolute', left: 24 },
-  fuelAreaSlot: { position: 'absolute', right: 24, width: '29%' },
+  headerActions: { position: 'absolute', right: 24, maxWidth: '29%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   mobileNavInner: { width: '100%', alignItems: 'center', paddingHorizontal: 12, paddingTop: 6 },
   mobileCapsule: { width: '100%', maxWidth: 408, padding: 4 },
   mobileTab: { flex: 1, minHeight: 52, paddingHorizontal: 2, gap: 2 },

@@ -4,6 +4,7 @@ import Animated, {
   cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated';
 
+import { WebBorder } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export function LoadingSkeleton({ label, children }: { label: string; children: ReactNode }) {
@@ -30,7 +31,7 @@ export function SkeletonBlock({ width, height, radius = 6 }: {
 }) {
   const theme = useTheme();
   return <View style={{ width, height, borderRadius: radius,
-    backgroundColor: Platform.OS === 'web' ? '#D5DEE9' : theme.backgroundSelected }} />;
+    backgroundColor: Platform.OS === 'web' ? WebBorder : theme.backgroundSelected }} />;
 }
 
 const styles = StyleSheet.create({

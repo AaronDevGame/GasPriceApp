@@ -2,6 +2,8 @@ import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
+import { RoadsideArt } from '@/components/roadside-art';
+import { FuelAccent } from '@/constants/theme';
 import { AppIcon } from '@/components/app-icon';
 import { stationBrand } from '@/components/station-brand';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,7 +24,7 @@ function companyCount(count: number) {
 }
 
 export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFuelChange, weeklyAdjustments, adjustmentHistory,
-  weeklyAdjustmentsLoading, weeklyAdjustmentsUnavailable, initiallyShowDetails = false, onNavigate, onCompare, priceDetails }: {
+  weeklyAdjustmentsLoading, weeklyAdjustmentsUnavailable, initiallyShowDetails = false, onNavigate, onCompare, priceDetails, roadside = false, light = false }: {
   advice: FuelAdvice | null; loading: boolean; error: boolean; reload: () => Promise<void>;
   fuelType: AdviceFuel; onFuelChange: (fuel: AdviceFuel) => void;
   weeklyAdjustments?: FuelAdjustmentWeek | null;
@@ -32,6 +34,8 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
   onNavigate?: () => void;
   onCompare?: () => void;
   priceDetails?: ReactNode;
+  roadside?: boolean;
+  light?: boolean;
 }) {
   const theme = useTheme();
   const [showDetails, setShowDetails] = useState(initiallyShowDetails);
@@ -59,8 +63,8 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
   const sources = [...new Set(sourceEvidence.flatMap(e => e.sourceUrls))]
     .filter(url => { try { return new URL(url).protocol === 'https:'; } catch { return false; } });
   const newsId = sourceEvidence.find(e => e.newsId && newsIdPattern.test(e.newsId))?.newsId;
-  const compareStyle = StyleSheet.flatten([styles.primaryAction, { backgroundColor: theme.backgroundSelected, borderColor: accent }]);
-  const compareLabel = <ThemedText type="smallBold" style={{ color: accent }}>Compare fuel prices →</ThemedText>;
+  const compareStyle = StyleSheet.flatten([styles.primaryAction, { backgroundColor: light ? FuelAccent : theme.backgroundSelected, borderColor: light ? FuelAccent : accent }]);
+  const compareLabel = <ThemedText type="smallBold" style={{ color: light ? '#132944' : accent }}>Compare fuel prices →</ThemedText>;
   return <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: accent }]}>
     <View style={styles.topline}>
       <View style={styles.label} accessibilityLiveRegion="polite">
@@ -123,25 +127,28 @@ export function FuelAdviceCard({ advice, loading, error, reload, fuelType, onFue
           <ThemedText type="small" themeColor="textSecondary">₱{impact.amount.toFixed(2)}/L {evidence!.minChangePerLiter < 0 ? 'decrease' : 'increase'} · Example fill</ThemedText>
         </View>}
       </View>
-      {weeklyAdjustments !== undefined && <View style={[styles.companyList, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-        <ThemedText accessibilityRole="header" type="smallBold">Weekly adjustment summary</ThemedText>
-        {weeklyAdjustments?.adjustments.length && weeklySummary ? <>
-          <ThemedText type="small" themeColor="textSecondary">{weekDate(weeklyAdjustments.weekStart)} – {weekDate(weeklyAdjustments.weekEnd)}</ThemedText>
-          {weeklySummary.groups.map(({ min, max, count }) => <ThemedText key={min} type="smallBold"
-            style={{ color: min < 0 ? theme.advicePositive : min > 0 ? theme.priceIncrease : theme.textSecondary }}>
-            {weeklyAdjustmentLabel(min, max)} · {companyCount(count)} reported
+      {(weeklyAdjustments !== undefined || previous.length > 0) && <View style={styles.sidebar}>
+        {weeklyAdjustments !== undefined && <View style={[styles.companyList, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          <ThemedText accessibilityRole="header" type="smallBold">Weekly adjustment summary</ThemedText>
+          {weeklyAdjustments?.adjustments.length && weeklySummary ? <>
+            <ThemedText type="small" themeColor="textSecondary">{weekDate(weeklyAdjustments.weekStart)} – {weekDate(weeklyAdjustments.weekEnd)}</ThemedText>
+            {weeklySummary.groups.map(({ min, max, count }) => <ThemedText key={min} type="smallBold"
+              style={{ color: min < 0 ? theme.advicePositive : min > 0 ? theme.priceIncrease : theme.textSecondary }}>
+              {weeklyAdjustmentLabel(min, max)} · {companyCount(count)} reported
+            </ThemedText>)}
+            {weeklySummary.missing > 0 && <ThemedText type="small" themeColor="textSecondary">
+              {companyCount(weeklySummary.missing)} had no {fuelType} amount listed.
+            </ThemedText>}
+          </> : <ThemedText type="small" themeColor="textSecondary">{weeklyAdjustmentsLoading ? 'Loading weekly adjustments…'
+            : weeklyAdjustmentsUnavailable ? 'Company adjustments unavailable' : 'No weekly adjustments to display yet'}</ThemedText>}
+        </View>}
+        {previous.length > 0 && <View style={[styles.companyList, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+          <ThemedText accessibilityRole="header" type="smallBold">Previous rollback</ThemedText>
+          {previous.map(row => <ThemedText key={row.id} type="small" themeColor="textSecondary">
+            {stationBrand(row.oilCompany).name} · {weeklyAdjustmentLabel(row.amount, row.amount)} · {weekDate(row.effectiveDatePhilippines)}
           </ThemedText>)}
-          {weeklySummary.missing > 0 && <ThemedText type="small" themeColor="textSecondary">
-            {companyCount(weeklySummary.missing)} had no {fuelType} amount listed.
-          </ThemedText>}
-        </> : <ThemedText type="small" themeColor="textSecondary">{weeklyAdjustmentsLoading ? 'Loading weekly adjustments…'
-          : weeklyAdjustmentsUnavailable ? 'Company adjustments unavailable' : 'No weekly adjustments to display yet'}</ThemedText>}
-      </View>}
-      {previous.length > 0 && <View style={[styles.companyList, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-        <ThemedText accessibilityRole="header" type="smallBold">Previous rollback</ThemedText>
-        {previous.map(row => <ThemedText key={row.id} type="small" themeColor="textSecondary">
-          {stationBrand(row.oilCompany).name} · {weeklyAdjustmentLabel(row.amount, row.amount)} · {weekDate(row.effectiveDatePhilippines)}
-        </ThemedText>)}
+        </View>}
+        {roadside && <RoadsideArt scene="advice" />}
       </View>}
     </View>
 
@@ -183,7 +190,8 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   fuels: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 12, padding: 4, gap: 4 },
   fuel: { minHeight: 44, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 9, justifyContent: 'center' },
-  companyList: { flexGrow: 1, flexShrink: 1, flexBasis: 270, minWidth: 0, padding: 14, gap: 7, borderWidth: 1, borderRadius: 12 },
+  sidebar: { flexGrow: 1, flexShrink: 1, flexBasis: 270, minWidth: 0, gap: 14 },
+  companyList: { padding: 14, gap: 7, borderWidth: 1, borderRadius: 12 },
   body: { flexDirection: 'row', flexWrap: 'wrap', gap: 24, alignItems: 'flex-start' },
   recommendation: { flexGrow: 1, flexShrink: 1, flexBasis: 360, gap: 12, minWidth: 0 },
   currentContext: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 8 },

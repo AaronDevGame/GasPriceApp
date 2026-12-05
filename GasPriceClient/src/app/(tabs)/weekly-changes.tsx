@@ -14,6 +14,7 @@ import { navigationPillStyles as pill } from '@/components/navigation-pill.style
 import { ThemedView } from '@/components/themed-view';
 import { getFuelAdjustments, type FuelAdjustment, type FuelAdjustmentFeed } from '@/fuel/api';
 import { estimatedAdjustmentWeek } from '@/fuel/weekly-adjustment-estimate';
+import { WebBorder, WebSurface } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useForegroundRefresh } from '@/hooks/use-foreground-refresh';
 import { getNewsPage, type NewsItem } from '@/news/api';
@@ -269,7 +270,7 @@ export default function WeeklyChangesScreen() {
     }).start();
   };
 
-  return <DashboardPage title="Weekly Changes" description="Announced fuel price increases and decreases by oil company, in pesos per liter."
+  return <DashboardPage scene="weekly" title="Weekly Changes" description="Announced fuel price increases and decreases by oil company, in pesos per liter."
     refreshing={refreshing} onRefresh={refresh} refreshEnabled={authenticated && !loading}>
     {(authLoading || (authenticated && loading)) && !activeWeek && <WeeklyChangesSkeleton wide={width >= 1000} web={web} />}
     {!authenticated && !authLoading && <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>{authError ?? 'You are signed out. Open Fuel Prices and tap Reconnect.'}</ThemedText>}
@@ -295,8 +296,8 @@ export default function WeeklyChangesScreen() {
                 ? [pill.frame, styles.webWeekTab, pill.item, selected && pill.webItemSelected]
                 : [styles.weekTab, { backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
                   selected && styles.selectedWeekTab]}>
-            <ThemedText type="smallBold" style={web ? dashboard.webText : selected && styles.selectedWeekTabText}>
-              {label}{estimated && <ThemedText themeColor="textSecondary" style={[styles.estimateLabel, web && (selected ? dashboard.webText : dashboard.webMutedText)]}> (estimate)</ThemedText>}
+            <ThemedText type="smallBold" style={web ? selected ? pill.webLabelSelected : dashboard.webText : selected && styles.selectedWeekTabText}>
+              {label}{estimated && <ThemedText themeColor="textSecondary" style={[styles.estimateLabel, web && (selected ? pill.webLabelSelected : dashboard.webMutedText)]}> (estimate)</ThemedText>}
             </ThemedText>
           </Pressable>;
         })}
@@ -312,7 +313,7 @@ export default function WeeklyChangesScreen() {
             style={[pill.frame, pill.item, web ? styles.webWeekTab : {
               backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected,
             }, selected && (web ? pill.webItemSelected : styles.selectedWeekTab)]}>
-            <ThemedText type="smallBold" style={web ? dashboard.webText : selected && styles.selectedWeekTabText}>
+            <ThemedText type="smallBold" style={web ? selected ? pill.webLabelSelected : dashboard.webText : selected && styles.selectedWeekTabText}>
               {label}
             </ThemedText>
           </Pressable>;
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
   weekTabs: { gap: 8, paddingBottom: 8 },
   sortOptions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   weekTab: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 2, borderColor: 'transparent' },
-  webWeekTab: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9' },
+  webWeekTab: { backgroundColor: WebSurface, borderColor: WebBorder },
   selectedWeekTab: { borderColor: '#76B4FF' },
   selectedWeekTabText: { color: '#76B4FF' },
   estimateLabel: { fontSize: 12, lineHeight: 16 },

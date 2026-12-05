@@ -43,7 +43,7 @@ export default function NewsScreen() {
     const unsubscribe = subscribeToForeground(() => void load(undefined, true));
     return () => { requests.current++; unsubscribe(); };
   }, [load]);
-  return <DashboardPage title="News" description="Fuel announcements, forecasts, and the context behind price changes."
+  return <DashboardPage scene="news" title="News" description="Fuel announcements, forecasts, and the context behind price changes."
     refreshing={refreshing} onRefresh={() => load(undefined, true)} refreshEnabled={!loading}>
     <NewsAlerts />
     {error && <View style={styles.message}>

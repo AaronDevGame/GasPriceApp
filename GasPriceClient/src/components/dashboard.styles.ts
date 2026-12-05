@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 
-import { Fonts, FuelAccent, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
+import { Fonts, FuelAccent, WebBorder, WebSurface, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderShadow, WebHeaderText } from '@/constants/theme';
 
 export const dashboardStyles = StyleSheet.create({
   page: { flex: 1 },
@@ -9,7 +9,7 @@ export const dashboardStyles = StyleSheet.create({
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   webLink: { color: WebHeaderAccent },
-  hero: { alignItems: 'center' },
+  hero: { alignItems: 'center', position: 'relative', overflow: 'hidden' },
   mobileBrandArea: { gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4,
     backgroundColor: WebHeaderBackground, boxShadow: WebHeaderShadow, zIndex: 1 },
   mobileBrandBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
@@ -22,7 +22,7 @@ export const dashboardStyles = StyleSheet.create({
   content: { alignSelf: 'center', width: '100%', maxWidth: 1200, gap: 14, paddingTop: 7, paddingBottom: 20 },
   gutters: { paddingHorizontal: 12 },
   wideGutters: { paddingHorizontal: 24 },
-  webPanel: { backgroundColor: '#FAFBFD', borderColor: '#D5DEE9', borderWidth: 1, borderRadius: 16, padding: 14 },
+  webPanel: { backgroundColor: WebSurface, borderColor: WebBorder, borderWidth: 1, borderRadius: 16, padding: 14 },
   desktopPanel: { padding: 24 },
   webSectionHeading: { borderLeftWidth: 3, borderLeftColor: FuelAccent, paddingLeft: 10 },
   sectionTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
@@ -31,7 +31,7 @@ export const dashboardStyles = StyleSheet.create({
 });
 
 export const webChangeStyles = StyleSheet.create({
-  advicePositive: { color: '#236348' },
-  priceIncrease: { color: '#A42D39' },
+  advicePositive: { color: 'var(--gasup-positive)' },
+  priceIncrease: { color: 'var(--gasup-increase)' },
   textSecondary: { color: WebHeaderMutedText },
 });

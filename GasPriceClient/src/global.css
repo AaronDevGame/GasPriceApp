@@ -23,7 +23,7 @@
 #adjustment-week-tabs:has(:focus-visible),
 #adjustment-week-tabs:active,
 #adjustment-week-tabs.is-dragging {
-  scrollbar-color: #AF410B transparent;
+  scrollbar-color: var(--gasup-link) transparent;
 }
 
 #adjustment-week-tabs.is-dragging,
@@ -44,7 +44,7 @@
 #adjustment-week-tabs:has(:focus-visible)::-webkit-scrollbar-thumb,
 #adjustment-week-tabs:active::-webkit-scrollbar-thumb,
 #adjustment-week-tabs.is-dragging::-webkit-scrollbar-thumb {
-  background: #AF410B;
+  background: var(--gasup-link);
 }
 
 #map-level-tabs {
@@ -64,4 +64,166 @@
 #map-level-tabs::-webkit-scrollbar-thumb {
   background: #208aef;
   border-radius: 8px;
+}
+
+:root {
+  color-scheme: light;
+  --gasup-page: #ebeff4;
+  --gasup-surface: #fafbfd;
+  --gasup-text: #1b345a;
+  --gasup-muted: #526380;
+  --gasup-border: #d5dee9;
+  --gasup-link: #af410b;
+  --gasup-hover: #dce6f1;
+  --gasup-positive: #236348;
+  --gasup-increase: #a42d39;
+  --gasup-shadow: 0 6px 14px -6px rgb(27 52 90 / 28%);
+  --roadside-canopy: url('/roadside/day-canopy.webp');
+  --roadside-sign: url('/roadside/day-sign.webp');
+  --roadside-news: url('/roadside/day-news.webp');
+  --roadside-weekly: url('/roadside/day-weekly.webp');
+}
+
+:root[data-appearance='dark'] {
+  color-scheme: dark;
+  --gasup-page: #0d1926;
+  --gasup-surface: #172635;
+  --gasup-text: #f1f5fa;
+  --gasup-muted: #b7c7d9;
+  --gasup-border: #405267;
+  --gasup-link: #ffab73;
+  --gasup-hover: #263b52;
+  --gasup-positive: #75d9a2;
+  --gasup-increase: #ff9292;
+  --gasup-shadow: 0 6px 14px -6px rgb(0 0 0 / 65%);
+  --roadside-canopy: url('/roadside/night-canopy.webp');
+  --roadside-sign: url('/roadside/night-sign.webp');
+  --roadside-news: url('/roadside/night-news.webp');
+  --roadside-weekly: url('/roadside/night-weekly.webp');
+}
+
+body {
+  background: var(--gasup-page);
+}
+
+.appearance-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--gasup-border);
+  border-radius: 50%;
+  background: var(--gasup-surface);
+  color: var(--gasup-text);
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.appearance-toggle:hover {
+  background: var(--gasup-hover);
+}
+
+.appearance-toggle:focus-visible {
+  outline: 2px solid var(--gasup-link);
+  outline-offset: 2px;
+}
+
+.roadside-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.roadside-art > div {
+  position: absolute;
+  background: center / contain no-repeat;
+}
+
+.roadside-art--home .roadside-art__primary {
+  background-image: var(--roadside-canopy);
+  inset: 0 auto 0 0;
+  width: clamp(155px, calc((100% - 1072px) / 2 + 64px), 400px);
+  background-position: left bottom;
+  mask-image: linear-gradient(to right, black 55%, transparent 100%);
+}
+
+.roadside-art--home .roadside-art__secondary {
+  background-image: var(--roadside-sign);
+  inset: 0 0 0 auto;
+  width: clamp(155px, calc((100% - 1072px) / 2 + 64px), 400px);
+  background-position: right bottom;
+  mask-image: linear-gradient(to left, black 55%, transparent 100%);
+}
+
+.roadside-art--news .roadside-art__primary,
+.roadside-art--weekly .roadside-art__primary {
+  inset: 0 max(0px, calc((100% - 1200px) / 2)) 0 auto;
+  width: min(38%, 440px);
+  background-position: right bottom;
+  mask-image: linear-gradient(to left, black 62%, transparent 100%);
+}
+
+.roadside-art--news .roadside-art__primary {
+  background-image: var(--roadside-news);
+}
+
+.roadside-art--weekly .roadside-art__primary {
+  background-image: var(--roadside-weekly);
+}
+
+.roadside-art--compare .roadside-art__primary {
+  inset: 0 0 0 auto;
+  width: min(41%, 420px);
+  background-image: url('/roadside/night-canopy.webp');
+  background-position: right bottom;
+  mask-image: linear-gradient(to left, black 48%, transparent 100%);
+}
+
+.roadside-art--advice {
+  position: relative;
+  height: 220px;
+}
+
+.roadside-art--advice .roadside-art__primary {
+  inset: 0;
+  background-image: var(--roadside-canopy);
+  opacity: 0.8;
+}
+
+@media (max-width: 899px) {
+  .roadside-art--home .roadside-art__primary {
+    inset: 0 0 auto auto;
+    width: min(44vw, 230px);
+    height: 110px;
+    background-position: right top;
+    mask-image: linear-gradient(to left, black 25%, transparent);
+    opacity: 0.36;
+  }
+
+  .roadside-art--home .roadside-art__secondary,
+  .roadside-art--compare,
+  .roadside-art--advice {
+    display: none;
+  }
+
+  .roadside-art--news .roadside-art__primary,
+  .roadside-art--weekly .roadside-art__primary {
+    width: min(43vw, 240px);
+    opacity: 0.44;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .roadside-art--home .roadside-art__primary,
+  .roadside-art--home .roadside-art__secondary {
+    opacity: 0.45;
+  }
+
+  .roadside-art--news .roadside-art__primary,
+  .roadside-art--weekly .roadside-art__primary {
+    opacity: 0.75;
+  }
 }

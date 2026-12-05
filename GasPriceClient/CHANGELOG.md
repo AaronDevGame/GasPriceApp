@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Modern Roadside Station illustrations and a saved light/dark appearance toggle on desktop and mobile web.
+
 ## [1.8.0] - 2026-12-06
 
 ### Added

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppearanceToggle } from '@/components/appearance-toggle';
+import { RoadsideArt, type RoadsideScene } from '@/components/roadside-art';
 import { AppFooter } from '@/components/app-footer';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
 import { GasUpBrand } from '@/components/gasup-brand';
@@ -14,9 +16,10 @@ type DashboardPageProps = Pick<RefreshableScrollViewProps, 'refreshing' | 'onRef
   title: string;
   description: string;
   children: ReactNode;
+  scene: Extract<RoadsideScene, 'news' | 'weekly'>;
 };
 
-export function DashboardPage({ title, description, children, ...refresh }: DashboardPageProps) {
+export function DashboardPage({ title, description, children, scene, ...refresh }: DashboardPageProps) {
   const { width } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const wide = width >= 900;
@@ -25,11 +28,12 @@ export function DashboardPage({ title, description, children, ...refresh }: Dash
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     <SafeAreaView style={dashboard.page}>
       {web && !desktop && <View style={dashboard.mobileBrandArea}>
-        <View style={dashboard.mobileBrandBar}><GasUpBrand /></View>
+        <View style={dashboard.mobileBrandBar}><GasUpBrand /><AppearanceToggle /></View>
       </View>}
       <RefreshableScrollView {...refresh} lightBackground={web} contentContainerStyle={dashboard.scroll}>
         {!web && <MobileHeader style={styles.nativeHeader} />}
         <View style={dashboard.hero}>
+          <RoadsideArt scene={scene} />
           <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
             <View style={dashboard.heroCopy}>
               <ThemedText type="title" accessibilityRole="header" aria-level={1}
