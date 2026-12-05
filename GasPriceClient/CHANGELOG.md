@@ -27,6 +27,7 @@
 - Show circular company logos on individual and grouped fuel map pins.
 
 ### Fixed
+- Keep the current fuel map view and selected area when returning to the app or browser tab.
 - Frame province and independent city cards for the map size so users can pick a city before seeing station groups.
 - Keep web map cards from opening when you start a drag on a card and release the pointer.
 - Show city and municipality price cards when the map switches to Cities. Show station price cards at street zoom.

@@ -624,6 +624,7 @@ function harness(options = {}) {
   h.foreground(); h.foreground(); await h.settle();
   assert.equal(browserCalls(h).length, beforeRefresh + 1, 'Foreground refresh reloads the visible company report');
   assert.equal(h.calls.filter(value => value === 'news refresh').length, 1);
+  assert(!h.calls.includes('local refresh'), 'Foreground refresh does not request a new GPS fix');
   h.fuel.localItem = { area: { city: 'Manila', province: 'Metro Manila', name: 'Manila' } };
   h.render(); await h.settle();
   assert.equal(map(h).location.city, 'Cebu City', 'Late GPS cannot override manual selection');
@@ -632,6 +633,24 @@ function harness(options = {}) {
   assert(h.nodes().some(n => n.type === 'RecentPriceUpdates'));
   h.auth.session = null; h.render(); await h.settle();
   assert(h.nodes().some(n => n.props?.title === 'Reconnect'));
+
+  const resume = harness({ locationPermission: 'granted' });
+  resume.fuel.userCoordinates = { latitude: 14.6, longitude: 120.98 };
+  resume.fuel.resolvedArea = manila;
+  await resume.settle();
+  map(resume).onLocationChange(cavite);
+  await resume.settle();
+  const mapLocationBeforeReturn = map(resume).location;
+  map(resume).ref.current = { refresh: async () => { resume.calls.push('map refresh'); } };
+  resume.foreground(); await resume.settle();
+  assert.equal(selectedArea(resume), 'Cavite');
+  assert.equal(map(resume).location, mapLocationBeforeReturn, 'Returning preserves the map focus target');
+  assert.equal(browserCalls(resume).at(-1), cavite, 'Returning refreshes prices for the selected province');
+  assert(resume.calls.includes('map refresh'), 'Returning still refreshes map prices');
+  assert(!resume.calls.includes('local refresh'), 'Returning with permission does not request GPS');
+  await resume.nodes().find(node => node.type === 'RefreshableScrollView').props.onRefresh();
+  assert(resume.calls.includes('local refresh'), 'An explicit refresh can still update device location');
+
   let selectedCity;
   const mapProps = { ref: { current: null }, userCoordinates: null, onReturnToLocation: () => { returned++; },
     onLocationChange: (location, id) => { selectedCity = { location, id }; } };

@@ -206,14 +206,15 @@ export default function FuelPricesScreen() {
   }, [authenticated, authLoading, choose, comparison, comparisonY, topHeight, focused, visibleSelection, setComparison]);
 
   const refreshingRef = useRef(false);
-  const refresh = async () => {
+  const refresh = async (source: 'manual' | 'foreground') => {
     if (refreshingRef.current || fuel.busy) return;
     const requests = browseRequests.current;
     refreshingRef.current = true;
     setRefreshing(true);
     try {
       if (!authenticated) { await restore(); return; }
-      await Promise.allSettled([fuel.refresh(), news.reload(), map.current?.refresh(),
+      // A fresh GPS fix can recenter the map while someone is browsing another area.
+      await Promise.allSettled([source === 'manual' && fuel.refresh(), news.reload(), map.current?.refresh(),
         selectedCity && mapCache.loadPrices([selectedCity], true)]);
       if (visibleSelection && requests === browseRequests.current) {
         if (requests.get(reportKey)?.expiresAt !== Infinity) requests.delete(reportKey);
@@ -221,7 +222,7 @@ export default function FuelPricesScreen() {
       }
     } finally { refreshingRef.current = false; setRefreshing(false); }
   };
-  useForegroundRefresh(() => { void refresh(); });
+  useForegroundRefresh(() => { void refresh('foreground'); });
 
   const report = activeDetails?.report;
   const newerCityReport = report?.city && report.scope !== 'province' &&
@@ -369,7 +370,7 @@ export default function FuelPricesScreen() {
           updateScrollPosition();
         }}
         scrollEventThrottle={16}
-        refreshing={refreshing || mapRefreshing} onRefresh={refresh}
+        refreshing={refreshing || mapRefreshing} onRefresh={() => refresh('manual')}
         refreshEnabled={!fuel.busy} stickyHeaderIndices={mobileWeb ? undefined : [1]}>
         <View onLayout={event => setTopHeight(event.nativeEvent.layout.height)}>
           {web ? <View style={dashboard.hero}>
