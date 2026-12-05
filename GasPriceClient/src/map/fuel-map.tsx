@@ -8,7 +8,7 @@ import { isAppForeground, subscribeToAppVisibility } from '@/auth/foreground';
 import { AppIcon } from '@/components/app-icon';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { FuelAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebHeaderAccent, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 import { areaBoundaries, countryBoundary } from './area-boundaries';
 import { MapController } from './controller';
@@ -818,10 +818,10 @@ const styles = StyleSheet.create({
   wideToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
   titleContainer: { flexShrink: 1 },
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  titleBadge: { alignSelf: 'flex-start', marginLeft: 16, marginBottom: -3, zIndex: 1,
-    borderRadius: 999, backgroundColor: FuelAccent, paddingHorizontal: 12, paddingVertical: 4,
+  titleBadge: { alignSelf: 'flex-start', marginLeft: 4, marginBottom: -9, zIndex: 1, pointerEvents: 'none',
+    borderRadius: 999, backgroundColor: WebHeaderAccent, paddingHorizontal: 12, paddingVertical: 4,
     boxShadow: '0px 2px 6px rgba(27, 52, 90, 0.20)' },
-  titleBadgeText: { color: WebHeaderText, fontSize: 14, lineHeight: 20 },
+  titleBadgeText: { color: '#FFFFFF', fontSize: 14, lineHeight: 20 },
   webText: { color: WebHeaderText },
   webMutedText: { color: WebHeaderMutedText },
   toolbarControls: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0 },
