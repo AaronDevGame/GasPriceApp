@@ -78,7 +78,8 @@ function harness(options = {}) {
     initialLocationPending: options.initialLocationPending ?? false, busy: false, authenticated: true,
     locationNote: 'Use your location', locationPermission: options.locationPermission, updates: [],
     refresh: async () => { calls.push('local refresh'); }, useLocation: async () => { calls.push('request location'); } };
-  const news = { items: [], feed: options.news ?? [], now: options.now ?? Date.now(), reload: async () => { calls.push('news refresh'); } };
+  const news = { items: options.headlines ?? [], feed: options.news ?? [], now: options.now ?? Date.now(),
+    reload: async () => { calls.push('news refresh'); } };
   let response = location => Promise.resolve({ locations: [manila, cebu, cavite], selected: {
     ...location, scope: location.city ? 'city' : 'province', weekStart: '2026-11-01', weekEnd: '2026-11-07', prices: [reportedPrice],
   } });
@@ -442,9 +443,16 @@ function harness(options = {}) {
   assert.equal(map(h).location, null, 'Manila leaves the default map camera intact');
   assert(hasText(h, '· Gas 91 60–68'), 'Mobile web can show map estimates without company rows');
   assert(hasText(h, '· Diesel 52–58'));
-  const desktop = harness({ width: 1440 });
+  const desktop = harness({ width: 1440, headlines: [{ id: 'headline-1' }] });
   await desktop.settle();
   assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
+  assert(!h.nodes().some(node => node.type === 'FuelNewsHeadline'), 'An empty feed hides the news strip');
+  const desktopNodes = desktop.nodes();
+  const noticesIndex = desktopNodes.findIndex(node => node.type === 'FuelAdviceNotices');
+  const headlineIndex = desktopNodes.findIndex(node => node.type === 'FuelNewsHeadline');
+  const areaIndex = desktopNodes.findIndex(node => node.type === 'ThemedText' && node.props.children === 'Fuel area');
+  assert(noticesIndex >= 0 && noticesIndex < headlineIndex && headlineIndex < areaIndex,
+    'The news strip follows price adjustments and precedes Fuel area');
   const area = (name, ...locations) => ({ name, members: locations.map(location => selection.mapAreaForLocation(index, location).members[0]) });
   map(desktop).onAreaSelectionChange(area('Luzon', manila));
   await desktop.settle();
@@ -485,6 +493,9 @@ function harness(options = {}) {
   const mapContainerStyle = Object.assign({}, ...desktopScroll().children[2].props.style);
   assert.equal(cardContainerStyle.maxWidth, mapContainerStyle.maxWidth, 'The card follows the map width');
   assert.equal(cardContainerStyle.paddingHorizontal, mapContainerStyle.paddingHorizontal, 'The card follows the map gutters');
+  const areaPanel = Object.assign({}, ...stickyArea().children.props.style);
+  assert(areaPanel.marginTop > 0 && areaPanel.borderRadius > 0 && areaPanel.borderWidth > 0,
+    'Fuel area has a gap and a full rounded border when the news strip is present');
   desktopScroll().children[0].props.onLayout({ nativeEvent: { layout: { height: 100 } } });
   await desktop.settle();
   assert.equal(cardContainerStyle.backgroundColor, undefined, 'The Fuel area container is transparent before it pins');
