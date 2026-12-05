@@ -350,7 +350,7 @@ export default function FuelMap({ ref, foregroundRefreshing = false, onForegroun
     }
   };
   const route: DrivingRoute | undefined = blocked ? undefined : directions?.route;
-  // A browser reload or foreground refresh can provide a new fix while My location is selected.
+  // A browser reload or manual refresh can provide a new fix while My location is selected.
   if (userPoint && locationRequest?.point !== userPoint && trafficMode !== 'off' && !manualLocation) {
     setLocationRequest({ point: userPoint, mode: 'position', animate: false });
   }
