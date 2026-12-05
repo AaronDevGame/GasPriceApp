@@ -35,7 +35,7 @@
 
 ### Fixed
 - Keep the selected map outline visible after a card zooms in, from Nationwide through Cities.
-- Make the Fuel area label and selected map area readable above the map on mobile web.
+- Restore the Fuel area card above the map on mobile web, including before a map selection.
 - Keep the current fuel map view and selected area when returning to the app or browser tab.
 - Frame province and independent city cards for the map size so users can pick a city before seeing station groups.
 - Keep web map cards from opening when you start a drag on a card and release the pointer.
@@ -56,7 +56,7 @@
 ### Removed
 - Stop restoring the last selected fuel area after a browser reload.
 - Remove the background strip behind the sticky Fuel area card so the map shows around it.
-- Remove the tagline and separate Fuel area card from the mobile web Fuel Prices screen.
+- Remove the tagline from the mobile web Fuel Prices screen.
 - Remove the manual traffic toggle from the map.
 - Remove the search button from map navigation. Use the location pin in the header to search for a city or province.
 

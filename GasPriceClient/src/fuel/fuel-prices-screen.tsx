@@ -372,6 +372,25 @@ export default function FuelPricesScreen() {
       </ThemedText>}
     </>}
   </View>;
+  const fuelAreaCard = <View style={[mobileWeb ? dashboard.webPanel : areaPanelColors, styles.areaPanel, styles.areaShadow]}>
+    <View style={[styles.locationHeading, !mobileWeb && { backgroundColor: theme.background }]}>
+      <View style={styles.areaHeading}>
+        <ThemedText type="smallBold" themeColor="textSecondary"
+          style={[styles.areaLabel, mobileWeb && dashboard.webMutedText]}>Fuel area</ThemedText>
+        <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={mobileWeb ? undefined : 1}
+          style={[styles.areaTitle, wide && styles.wideAreaTitle, mobileWeb && dashboard.webText]}>
+          {selectedMapArea?.name ?? areaTitle}
+        </ThemedText>
+        {areaReport}
+      </View>
+      {!mobileWeb && pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
+        onPress={scrollToMap}
+        style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
+        <AppIcon name="map" color={dispenserColors.plate} />
+        {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
+      </Pressable>}
+    </View>
+  </View>;
 
   return <ThemedView style={[dashboard.page, web && dashboard.webBackground]}>
     {desktop && focused && areaPriceSummary && <DesktopFuelAreaSlot>{areaPriceSummary}</DesktopFuelAreaSlot>}
@@ -417,26 +436,11 @@ export default function FuelPricesScreen() {
           {news.items.length > 0 && <View style={[styles.dashboardWidth, styles.newsSpacing, gutters]}>
             <FuelNewsHeadline items={news.items} compact={!desktop} />
           </View>}
+          {mobileWeb && <View style={[styles.dashboardWidth, gutters]}>{fuelAreaCard}</View>}
         </View>
         {!mobileWeb && <View style={[styles.dashboardWidth, gutters, styles.stickyBar]}
           onLayout={event => { stickyHeight.current = event.nativeEvent.layout.height; }}>
-          <View style={[styles.areaPanel, areaPanelColors, styles.areaShadow]}>
-            <View style={[styles.locationHeading, { backgroundColor: theme.background }]}>
-              <View style={styles.areaHeading}>
-                <ThemedText accessibilityRole="header" type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-                <ThemedText accessibilityRole="header" aria-level={2} numberOfLines={1} style={[styles.areaTitle, wide && styles.wideAreaTitle]}>
-                  {selectedMapArea?.name ?? areaTitle}
-                </ThemedText>
-                {areaReport}
-              </View>
-              {pastMap && <Pressable accessibilityRole="button" accessibilityLabel="Show on map"
-                onPress={scrollToMap}
-                style={({ pressed, hovered }) => [styles.control, styles.mapShortcut, hovered && styles.controlActive, pressed && styles.controlDimmed]}>
-                <AppIcon name="map" color={dispenserColors.plate} />
-                {!compactLocationActions && <ThemedText type="smallBold" style={styles.mapShortcutLabel}>Show on map</ThemedText>}
-              </Pressable>}
-            </View>
-          </View>
+          {fuelAreaCard}
         </View>}
         <View style={[dashboard.content, gutters]}>
           {!!fuel.locationNote && fuel.locationPermission !== 'blocked' && !manual && !localPending && (!fuel.userCoordinates || fuel.busy || fuel.error) &&
@@ -445,13 +449,6 @@ export default function FuelPricesScreen() {
           {localPending && !refreshing && <View style={styles.loading}>
             <ActivityIndicator color={web ? WebHeaderText : undefined} />
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
-          </View>}
-          {mobileWeb && selectedMapArea && <View style={styles.areaHeading}>
-            <ThemedText type="smallBold" style={[styles.areaLabel, dashboard.webMutedText]}>Fuel area</ThemedText>
-            <ThemedText accessibilityRole="header" aria-level={2} style={[styles.areaTitle, dashboard.webText]}>
-              {selectedMapArea.name}
-            </ThemedText>
-            {areaReport}
           </View>}
           <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}

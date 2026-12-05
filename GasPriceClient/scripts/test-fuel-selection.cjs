@@ -236,7 +236,8 @@ function harness(options = {}) {
   await dismissed.settle();
   assert(!hasText(dismissed, 'See fuel prices near you'), 'Dismissal leaves the main view free of the location card');
   assert.equal(selectedArea(dismissed), 'Manila');
-  assert(!hasText(dismissed, 'Fuel area'), 'Mobile web uses the header picker as the location display');
+  assert(hasText(dismissed, 'Fuel area'), 'Mobile web shows the Fuel area card without a map selection');
+  assert(hasText(dismissed, 'Manila'), 'The card starts with the active fuel price location');
   assert(!hasText(dismissed, 'Est. ₱/L'), 'Hide the summary without estimates');
   map(dismissed).onRequestLocation(() => {});
   assert(dismissed.calls.includes('request location'));
@@ -436,7 +437,7 @@ function harness(options = {}) {
   assert.equal(browserCalls(comparison).at(-1).city, 'Cebu City');
   assert(hasText(comparison, 'Lowest reported price first'));
 
-  const h = harness();
+  const h = harness({ headlines: [{ id: 'headline-1' }] });
   h.setMapPrice(cityId(cebu), cityPrices);
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
@@ -446,7 +447,13 @@ function harness(options = {}) {
   const desktop = harness({ width: 1440, headlines: [{ id: 'headline-1' }] });
   await desktop.settle();
   assert(hasText(desktop, 'Fuel area'), 'Desktop keeps its Fuel area card');
-  assert(!h.nodes().some(node => node.type === 'FuelNewsHeadline'), 'An empty feed hides the news strip');
+  assert(!dismissed.nodes().some(node => node.type === 'FuelNewsHeadline'), 'An empty feed hides the news strip');
+  const mobileNodes = h.nodes();
+  const mobileHeadlineIndex = mobileNodes.findIndex(node => node.type === 'FuelNewsHeadline');
+  const mobileAreaIndex = mobileNodes.findIndex(node => node.type === 'ThemedText' && node.props.children === 'Fuel area');
+  const mobileMapIndex = mobileNodes.findIndex(node => node.type === 'FuelMap');
+  assert(mobileHeadlineIndex >= 0 && mobileHeadlineIndex < mobileAreaIndex && mobileAreaIndex < mobileMapIndex,
+    'Mobile web shows the Fuel area card between the news strip and the map on first load');
   const desktopNodes = desktop.nodes();
   const noticesIndex = desktopNodes.findIndex(node => node.type === 'FuelAdviceNotices');
   const headlineIndex = desktopNodes.findIndex(node => node.type === 'FuelNewsHeadline');
@@ -485,7 +492,8 @@ function harness(options = {}) {
   map(h).onAreaSelectionChange(null);
   h.setMapPrice(cityId(manila), { ...cityPrices, cityId: cityId(manila) });
   await h.settle();
-  assert(!hasText(h, 'Fuel area'), 'Clearing the selection removes the mobile summary');
+  assert(hasText(h, 'Fuel area') && hasText(h, 'Manila'), 'Clearing the selection restores the active location in the card');
+  assert(!hasText(h, 'DOE reported · Nov 18 · Outdated'), 'Clearing the selection removes the selected area report');
   const desktopScroll = () => desktop.nodes().find(n => n.type === 'RefreshableScrollView').props;
   const stickyArea = () => desktopScroll().children[1].props;
   assert.deepEqual(Array.from(desktopScroll().stickyHeaderIndices), [1]);
@@ -588,8 +596,8 @@ function harness(options = {}) {
   const empty = 'No recent DOE company prices are available for this area.';
   assert(hasText(h, empty));
   assert(!hasText(h, 'Est. ₱/L'), 'Changing to an area without estimates clears the summary');
-  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 2,
-    'The location picker and company section name the selected area');
+  assert.equal(h.nodes().filter(n => n.type === 'ThemedText' && n.props.children === 'Imus').length, 3,
+    'The location picker, Fuel area card, and company section name the selected area');
   assert(areaButton(h).props.children.some(node =>
     node.props?.children?.some?.(label => label.props?.children === 'Cavite')),
   'The mobile picker includes the selected city’s province');
