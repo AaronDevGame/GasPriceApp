@@ -433,8 +433,10 @@ export default function FuelPricesScreen() {
             <ThemedText type="small" style={web && dashboard.webText}>Updating local prices…</ThemedText>
           </View>}
           {mobileWeb && selectedMapArea && <View style={styles.areaHeading}>
-            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.areaLabel}>Fuel area</ThemedText>
-            <ThemedText accessibilityRole="header" aria-level={2} style={styles.areaTitle}>{selectedMapArea}</ThemedText>
+            <ThemedText type="smallBold" style={[styles.areaLabel, dashboard.webMutedText]}>Fuel area</ThemedText>
+            <ThemedText accessibilityRole="header" aria-level={2} style={[styles.areaTitle, dashboard.webText]}>
+              {selectedMapArea}
+            </ThemedText>
           </View>}
           <FuelMap ref={map} onAreaSelectionChange={setSelectedMapArea} location={mapLocation} manualLocation={manual?.location} userCoordinates={fuel.userCoordinates}
             userLocation={deviceLocation} stationPriceSource={stationPriceSource} onNearbyStationFocus={scrollToMapDetails}
