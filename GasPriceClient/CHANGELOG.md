@@ -4,6 +4,7 @@
 
 ### Added
 - Show Gasoline 91, Gasoline 95, and Diesel price ranges and the report type in Fuel area after tapping a map card.
+- Show animated loading placeholders on News and Weekly Changes.
 - Show the current zoom level in the upper-right corner of the fuel map.
 - Find up to three nearby companies with the lowest Gasoline 91 prices after allowing location access. See ranked routes to each company's closest priced branch within a 3 km drive.
 - Compare fuel prices by a 5, 10, or 20 km drive from your location or the map center, with city and brand price ranges and estimated drive times.

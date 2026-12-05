@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { DashboardAction } from '@/components/dashboard-action';
 import { DashboardPage } from '@/components/dashboard-page';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
+import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent } from '@/constants/theme';
 import { subscribeToForeground } from '@/auth/foreground';
-import { FuelNewsCard } from '@/components/fuel-news-card';
+import { FuelNewsCard, FuelNewsCardSkeleton } from '@/components/fuel-news-card';
 import { NewsAlerts } from '@/components/news-alerts';
 import { getNewsPage, type NewsItem } from '@/news/api';
 
@@ -50,11 +50,14 @@ export default function NewsScreen() {
       <ThemedText accessibilityRole="alert" style={web && dashboard.webText}>News is temporarily unavailable. Any loaded articles are retained.</ThemedText>
       <DashboardAction title="Retry" lightBackground={web} disabled={loading} onPress={() => void load(failedCursor)} />
     </View>}
-    {loading && !refreshing && <ActivityIndicator color={web ? WebHeaderAccent : undefined} accessibilityLabel="Loading fuel news" />}
     {!loading && !error && items.length === 0 && <ThemedText themeColor="textSecondary" style={web && dashboard.webMutedText}>
       No fuel news has been published yet.
     </ThemedText>}
     {items.map(item => <FuelNewsCard key={item.id} item={item} />)}
+    {loading && !refreshing && <LoadingSkeleton label="Loading fuel news">
+      <FuelNewsCardSkeleton />
+      {items.length === 0 && <FuelNewsCardSkeleton />}
+    </LoadingSkeleton>}
     {cursor && <View style={styles.message}>
       <DashboardAction title="Load older news" lightBackground={web} onPress={() => void load(cursor)} disabled={loading} />
     </View>}
