@@ -6,9 +6,14 @@ import { GasUpBetaBadge } from '@/components/gasup-beta-badge';
 import { gasUpHomeLabel, GasUpTagline, useCompactGasUpBrand } from '@/components/gasup-tagline';
 import { WebHeaderMutedText } from '@/constants/theme';
 
-const wordmark: number = require('@/assets/images/branding/gasup-wordmark-light.svg');
+import { useWebAppearance } from '@/hooks/use-web-appearance';
+
+const lightWordmark: number = require('@/assets/images/branding/gasup-wordmark-light.svg');
+
+const darkWordmark: number = require('@/assets/images/branding/gasup-wordmark-dark.svg');
 
 export function GasUpBrand({ showTagline = true }: { showTagline?: boolean } = {}) {
+  const wordmark = useWebAppearance() === 'dark' ? darkWordmark : lightWordmark;
   const compact = useCompactGasUpBrand();
   return <Link href="/" style={styles.brandLink} accessibilityLabel={showTagline ? gasUpHomeLabel : 'GasUp Beta home'}>
     <View style={styles.brand}>

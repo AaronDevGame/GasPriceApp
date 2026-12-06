@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { RoadsideArt } from '@/components/roadside-art';
 import { ThemedText } from '@/components/themed-text';
 import { companyFuelGrades } from '@/fuel/company-prices';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
@@ -101,6 +102,7 @@ export default function NearbyFuelComparison({ index, userPoint, getMapCenter, c
   });
 
   return <View style={styles.panel}>
+    {!search && <RoadsideArt scene="compare" />}
     <ThemedText type="subtitle" accessibilityRole="header">Compare fuel prices</ThemedText>
     {routingConfigured ? <>
       <View style={styles.controls}>
@@ -178,7 +180,7 @@ export default function NearbyFuelComparison({ index, userPoint, getMapCenter, c
   </View>;
 }
 const styles = StyleSheet.create({
-  panel: { gap: 9, padding: 14, borderRadius: 12, backgroundColor: colors.panel },
+  panel: { position: 'relative', overflow: 'hidden', gap: 9, padding: 14, borderRadius: 12, backgroundColor: colors.panel },
   controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   button: { alignSelf: 'flex-start', minHeight: 42, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 20,
     borderWidth: 1, borderColor: colors.border },

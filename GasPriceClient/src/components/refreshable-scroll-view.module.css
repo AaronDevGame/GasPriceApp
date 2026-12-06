@@ -18,8 +18,8 @@
 }
 
 .scrollbar {
-  --scrollbar-track: #d5dde7;
-  --scrollbar-thumb: #526380;
+  --scrollbar-track: var(--gasup-border);
+  --scrollbar-thumb: var(--gasup-muted);
   position: fixed;
   z-index: 1000;
   inset: 0 0 0 auto;

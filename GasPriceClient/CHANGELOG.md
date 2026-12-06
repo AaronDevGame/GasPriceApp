@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Modern Roadside Station illustrations and a saved light/dark appearance toggle on desktop and mobile web.
+
 ### Changed
-- Default the fuel map to an ivory basemap with blue roads, and use a navy basemap when the device or browser prefers dark mode.
+
+- Use an ivory fuel basemap with blue roads in light mode and a navy basemap in dark mode. On web, the map follows the saved appearance setting or the browser preference.
 
 ## [1.8.0] - 2026-12-06
 

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fuelNozzles } from '@/fuel/nozzles';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useWebAppearance } from '@/hooks/use-web-appearance';
 import { fuelPriceColors as colors } from '@/fuel/fuel-price-colors';
 
 import { stationOverlayVisibility, stationPinLayout, stationPinOverlaps, stationPinRectangle } from './station-pin';
@@ -337,7 +337,7 @@ export default function MapRenderer(props: MapRendererProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const latest = useRef(props);
   const map = useRef<google.maps.Map | null>(null);
-  const theme = fuelMapTheme(useColorScheme());
+  const theme = fuelMapTheme(useWebAppearance());
   const latestTheme = useRef(theme);
   useEffect(() => {
     latestTheme.current = theme;

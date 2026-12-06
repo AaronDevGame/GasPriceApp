@@ -11,7 +11,7 @@ export function DashboardAction({ title, onPress, disabled = false, primary = fa
       lightBackground ? [pill.frame, pill.webFrame, pill.item, primary && pill.webItemSelected] : [styles.button, primary && styles.primary],
       (hovered || pressed) && styles.hover, disabled && styles.disabled,
     ]}>
-    <ThemedText type="smallBold" style={lightBackground ? dashboard.webText : primary ? styles.primaryText : styles.text}>{title}</ThemedText>
+    <ThemedText type="smallBold" style={lightBackground ? primary ? pill.webLabelSelected : dashboard.webText : primary ? styles.primaryText : styles.text}>{title}</ThemedText>
   </Pressable>;
 }
 const styles = StyleSheet.create({

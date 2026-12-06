@@ -16,14 +16,28 @@ const palette = {
   priceIncrease: '#FF9292',
 } as const;
 
+export const LightAdvicePalette = {
+  text: '#1B345A',
+  background: '#FAFBFD',
+  backgroundElement: '#EAF2FA',
+  backgroundSelected: '#CBDCEC',
+  textSecondary: '#526380',
+  advicePositive: '#17613D',
+  adviceWait: '#874200',
+  priceIncrease: '#A42D39',
+};
+
 export const Colors = { light: palette, dark: palette } as const;
-export const WebHeaderBackground = '#EBEFF4';
-export const WebHeaderShadow = '0px 6px 14px -6px rgba(27, 52, 90, 0.28)';
+export const WebHeaderBackground = Platform.OS === 'web' ? 'var(--gasup-page)' : '#EBEFF4';
+export const WebSurface = Platform.OS === 'web' ? 'var(--gasup-surface)' : '#FAFBFD';
+export const WebBorder = Platform.OS === 'web' ? 'var(--gasup-border)' : '#D5DEE9';
+export const WebHover = 'var(--gasup-hover)';
+export const WebHeaderShadow = 'var(--gasup-shadow)';
 export const NativeHeaderShadow = '0px 6px 12px -4px rgba(0, 0, 0, 0.75)';
-export const WebHeaderText = '#1B345A';
-export const WebHeaderMutedText = '#526380';
+export const WebHeaderText = Platform.OS === 'web' ? 'var(--gasup-text)' : '#1B345A';
+export const WebHeaderMutedText = Platform.OS === 'web' ? 'var(--gasup-muted)' : '#526380';
 export const FuelAccent = '#FF8A3D';
-export const WebHeaderAccent = '#AF410B';
+export const WebHeaderAccent = Platform.OS === 'web' ? 'var(--gasup-link)' : '#AF410B';
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 

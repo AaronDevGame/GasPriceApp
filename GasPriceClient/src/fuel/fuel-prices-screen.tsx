@@ -1,3 +1,4 @@
+import { RoadsideArt } from '@/components/roadside-art';
 import { AppIcon } from '@/components/app-icon';
 import { dashboardStyles as dashboard, webChangeStyles } from '@/components/dashboard.styles';
 import { FuelAdviceNotices } from '@/components/fuel-advice-notices';
@@ -24,7 +25,7 @@ import { useHeaderComparison } from '@/fuel/header-prices';
 import { RecentPriceUpdates } from '@/components/recent-price-updates';
 import { DashboardAction } from '@/components/dashboard-action';
 import { FuelNewsHeadline } from '@/components/fuel-news-headline';
-import { Fonts, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { Fonts, WebBorder, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { useLatestNews } from '@/news/use-latest-news';
 import { mapAreaForLocation, sameLocation } from '@/fuel/selection';
 import { mapCache } from '@/map/cache';
@@ -439,6 +440,7 @@ export default function FuelPricesScreen() {
           setScrollContentWidth(layout.width);
         }}>
           {web ? <View style={dashboard.hero}>
+            <RoadsideArt scene="home" />
             <View style={[dashboard.heroContent, desktop && dashboard.desktopHeroContent]}>
               <View style={[styles.heroLead, desktop && styles.desktopHeroLead]}>
                 <View style={[styles.heroIntro, desktop && styles.desktopHeroIntro]}>
@@ -674,8 +676,8 @@ const styles = StyleSheet.create({
   gasoline: { backgroundColor: '#E2F4E9', borderColor: '#C1E5CF' },
   gasoline95: { backgroundColor: '#FBE8E8', borderColor: '#F1CDCF' },
   diesel: { backgroundColor: '#FFF2D3', borderColor: '#F1DDA8' },
-  areaFuelName: { color: WebHeaderText, fontSize: 10, lineHeight: 13, textAlign: 'center' },
-  areaFuelAmount: { color: WebHeaderText, fontSize: 12, lineHeight: 15, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  areaFuelName: { color: '#1B345A', fontSize: 10, lineHeight: 13, textAlign: 'center' },
+  areaFuelAmount: { color: '#1B345A', fontSize: 12, lineHeight: 15, fontVariant: ['tabular-nums'], textAlign: 'center' },
   narrowFuelAmount: { fontSize: 10, lineHeight: 13 },
   mapShortcutLabel: { color: '#EDECE7', fontSize: 11, lineHeight: 15 },
   mapShortcut: { alignSelf: 'center', backgroundColor: dispenserColors.cabinet, borderColor: '#77796E', paddingHorizontal: 4 },
@@ -693,7 +695,7 @@ const styles = StyleSheet.create({
   webTable: { borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent' },
   webTableHeader: { backgroundColor: WebHeaderBackground, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   tableRow: { borderTopWidth: 1, borderColor: colors.border },
-  webTableRow: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#D5DEE9' },
+  webTableRow: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: WebBorder },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 12, paddingHorizontal: 7 },
   company: { flex: 0.85, minWidth: 0 }, amount: { flex: 1, minWidth: 0, textAlign: 'right', fontVariant: ['tabular-nums'] },
   companyLink: { color: colors.accent, textDecorationLine: 'underline' },

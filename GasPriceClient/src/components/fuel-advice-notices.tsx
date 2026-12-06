@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Link, usePathname, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,7 +14,9 @@ import { formatPrice, getFuelAdjustments, type FuelAdjustmentWeek } from '@/fuel
 import { headerPrice, useHeaderComparison, useHeaderPrices, type HeaderFuel } from '@/fuel/header-prices';
 import { fuelNozzles } from '@/fuel/nozzles';
 import { useAuth } from '@/auth/auth-provider';
-import { useTheme } from '@/hooks/use-theme';
+import { LightAdvicePalette, WebHeaderAccent } from '@/constants/theme';
+import { useWebAppearance } from '@/hooks/use-web-appearance';
+import { ThemePalette, useTheme } from '@/hooks/use-theme';
 import { reportDate } from '@/map/labels';
 
 function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onOpen: () => void; active: boolean; compact: boolean }) {
@@ -87,7 +89,7 @@ function AdviceNotice({ fuel, onOpen, active, compact }: { fuel: HeaderFuel; onO
   </Pressable>;
 }
 
-function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClose: () => void }) {
+function AdvicePanel({ initialFuel, onClose, light }: { initialFuel: HeaderFuel; onClose: () => void; light: boolean }) {
   const theme = useTheme();
   const pathname = usePathname();
   const router = useRouter();
@@ -132,7 +134,7 @@ function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClos
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.panelContent} keyboardShouldPersistTaps="handled">
-        <FuelAdviceCard {...advice} reload={reload} fuelType={fuel} onFuelChange={setFuel}
+        <FuelAdviceCard {...advice} roadside light={light} reload={reload} fuelType={fuel} onFuelChange={setFuel}
           weeklyAdjustments={authenticated ? weeks?.[0] ?? null : null}
           adjustmentHistory={authenticated ? weeks : undefined}
           weeklyAdjustmentsLoading={authenticated && weeks === undefined && !weekUnavailable}
@@ -150,20 +152,23 @@ function AdvicePanel({ initialFuel, onClose }: { initialFuel: HeaderFuel; onClos
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">Actual prices vary by station.</ThemedText>
           </View>} />
-        <Link href="/weekly-changes" onPress={onClose} style={styles.weeklyLink}>Weekly adjustments ↗</Link>
+        <Link href="/weekly-changes" onPress={onClose} style={[styles.weeklyLink, light && { color: WebHeaderAccent }]}>Weekly adjustments ↗</Link>
       </ScrollView>
     </View>
   </SafeAreaView>;
 }
 
 export function FuelAdviceNotices({ compact = false, active = true }: { compact?: boolean; active?: boolean }) {
+  const light = useWebAppearance() === 'light' && Platform.OS === 'web';
   const [selectedFuel, setSelectedFuel] = useState<HeaderFuel | null>(null);
   const close = () => setSelectedFuel(null);
   return <View style={[styles.notices, compact ? styles.compactNotices : styles.desktopNotices]}>
     <AdviceNotice active={active} compact={compact} fuel="gasoline" onOpen={() => setSelectedFuel('gasoline')} />
     <AdviceNotice active={active} compact={compact} fuel="diesel" onOpen={() => setSelectedFuel('diesel')} />
     <Modal visible={selectedFuel !== null} transparent animationType="fade" onRequestClose={close}>
-      {selectedFuel && <AdvicePanel initialFuel={selectedFuel} onClose={close} />}
+      {selectedFuel && <ThemePalette.Provider value={light ? LightAdvicePalette : null}>
+        <AdvicePanel initialFuel={selectedFuel} onClose={close} light={light} />
+      </ThemePalette.Provider>}
     </Modal>
   </View>;
 }

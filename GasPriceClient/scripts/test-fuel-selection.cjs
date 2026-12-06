@@ -474,9 +474,9 @@ function harness(options = {}) {
   assert(hasText(h, 'Visayas'), 'Mobile web shows the selected map card above the map');
   const mobileAreaText = text => h.nodes().find(n => n.type === 'ThemedText' && n.props.children === text);
   const areaHeadingStyle = Object.assign({}, ...mobileAreaText('Fuel area').props.style);
-  assert.equal(areaHeadingStyle.color, '#1B345A', 'Fuel area uses the dark web heading color');
+  assert.equal(areaHeadingStyle.color, 'var(--gasup-text)', 'Fuel area uses the active web theme text color');
   assert.equal(areaHeadingStyle.borderLeftColor, '#FF8A3D', 'Fuel area uses the shared orange heading accent');
-  assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, '#1B345A', 'The mobile area name uses the light web palette');
+  assert.equal(Object.assign({}, ...mobileAreaText('Visayas').props.style).color, 'var(--gasup-text)', 'The mobile area name uses the active web theme text color');
   const mobileName = h.nodes().find(n => n.type === 'View' && n.props.children?.[0] === mobileAreaText('Visayas'));
   const areaCardHeight = screen => screen.nodes()
     .filter(n => n.type === 'View' && Array.isArray(n.props.style))
@@ -537,11 +537,19 @@ function harness(options = {}) {
     const [intro, card, mapHeading, toolbar] = pageScroll().children;
     const flatten = node => Object.assign({}, ...node.props.style.flat());
     assert.equal(intro.props.children.at(-1).props.children.props.children, 'Fuel area');
-    assert.equal(mapHeading.props.children.props.children, 'Fuel map');
-    assert.equal(toolbar.props.children.type, 'MapToolbar');
     assert.equal(flatten(intro.props.children.at(-1)).paddingTop, 24);
-    assert.equal(flatten(mapHeading).paddingTop, 24);
-    assert.equal(flatten(mapHeading).position, undefined, 'The map heading scrolls normally');
+    if (screen === desktop) {
+      assert.equal(mapHeading, false, 'Desktop places the map heading inside the sticky toolbar');
+      const [headingContainer, controlsContainer] = toolbar.props.children.props.children;
+      assert.equal(headingContainer.props.children.props.children, 'Fuel map');
+      assert.equal(controlsContainer.props.children.type, 'MapToolbar');
+      assert.equal(flatten(toolbar).flexDirection, 'row');
+    } else {
+      assert.equal(mapHeading.props.children.props.children, 'Fuel map');
+      assert.equal(toolbar.props.children.type, 'MapToolbar');
+      assert.equal(flatten(mapHeading).paddingTop, 12);
+      assert.equal(flatten(mapHeading).position, undefined, 'The mobile map heading scrolls normally');
+    }
     assert.equal(flatten(card).position, 'sticky');
     assert.equal(flatten(card).top, 0);
     intro.props.onLayout({ nativeEvent: { layout: { height: 100 } } });

@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppearanceToggle } from '@/components/appearance-toggle';
 import { AppIcon } from '@/components/app-icon';
 import { dashboardStyles as dashboard } from '@/components/dashboard.styles';
 import { GasUpBrand } from '@/components/gasup-brand';
 import { navigationPillStyles as pill } from '@/components/navigation-pill.styles';
 import { ThemedText } from '@/components/themed-text';
-import { WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
+import { WebBorder, WebSurface, WebHeaderAccent, WebHeaderBackground, WebHeaderMutedText, WebHeaderText } from '@/constants/theme';
 import { keepSearchOpen, useFuelArea } from '@/fuel/fuel-area';
 
 export function FuelAreaHeader({ brand, summary, desktop = false, compact = false, active = true, onShowMap }: {
@@ -95,6 +96,7 @@ export function FuelAreaHeader({ brand, summary, desktop = false, compact = fals
         style={({ pressed, hovered }) => [styles.button, styles.iconButton, hovered && styles.hovered, pressed && styles.pressed]}>
         <AppIcon name="map" color={WebHeaderAccent} />
       </Pressable>}
+      {web && compact && <AppearanceToggle />}
     </View> : selector}
     {mobileExpanded && (web ? <View pointerEvents="box-none" style={styles.webSearchOverlay}>{mobilePanel}</View> :
       <Modal transparent onRequestClose={dismissSearch}>
@@ -121,7 +123,7 @@ const styles = StyleSheet.create({
   compactBrandBar: { alignItems: 'center', gap: 8 },
   button: { minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center',
     gap: 5, paddingHorizontal: 10, borderWidth: 1, borderRadius: pill.frame.borderRadius,
-    borderColor: '#D5DEE9', backgroundColor: '#FAFBFD' },
+    borderColor: WebBorder, backgroundColor: WebSurface },
   hovered: { borderColor: WebHeaderAccent },
   pressed: { opacity: 0.65 },
   locationText: { flexShrink: 1, minWidth: 0 },
